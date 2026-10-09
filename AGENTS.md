@@ -24,3 +24,12 @@
 ## CI
 
 When you upgrade `playwright` or `@playwright/test`, also update the Playwright container image in `.github/workflows/playwright.yml` to the same version. The image is pinned by digest: get the new digest from `https://mcr.microsoft.com/v2/playwright/manifests/v<version>-noble` (`Docker-Content-Digest` header) and update the version in the comment.
+
+## Skill: `skills/migrate-v5-experimental-router`
+
+This skill documents the migration to file-based routing, the experimental router, param parsers, and scroll restoration. Keep it in sync with the code:
+
+- When you add, remove, or rename an export in `packages/router/src/experimental/index.ts`, update `skills/migrate-v5-experimental-router/references/exports.md` and the reference that covers the feature. Then run `node skills/migrate-v5-experimental-router/scripts/check-exports.mjs`. It must pass.
+- When you change behavior of `experimental_createRouter`, the resolver, matchers, param parsers, `definePage()` codegen for the resolver, `ScrollRestoration`, or `onRouteRendered`, update the matching reference file.
+- When you implement a missing feature (for example `addRoute()`, `props`, or `definePage()` path overrides), remove it from `references/limitations.md` and document the new API.
+- When you add a diagnostic used by these features, add it to `references/diagnostics.md`.
