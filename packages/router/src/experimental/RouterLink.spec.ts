@@ -177,6 +177,19 @@ describe('experimental RouterLink', () => {
       expect(router.currentRoute.value.matched).toHaveLength(1)
       expect(classes()).toEqual([])
     })
+
+    // same result as the classic RouterLink: only the raw path of the
+    // current record is compared with the parent path
+    it('is exact active when an alias of the parent is displayed', async () => {
+      const { classes } = await factory(
+        `<RouterLink to="/users">users</RouterLink>`,
+        { initial: '/u' }
+      )
+      expect(classes()).toEqual([
+        'router-link-active',
+        'router-link-exact-active',
+      ])
+    })
   })
 
   it('is exact active on an alias of the target', async () => {
