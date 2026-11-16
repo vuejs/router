@@ -174,7 +174,10 @@ export {
   stripBase as _stripBase,
   stringifyURL as _stringifyURL,
 } from './location'
-export { shouldHandleLinkClick as _shouldHandleLinkClick } from './RouterLink'
+export {
+  getLinkActiveState as _getLinkActiveState,
+  shouldHandleLinkClick as _shouldHandleLinkClick,
+} from './RouterLink'
 
 // Global extensions for Vue
 import type { TypesConfig } from './config'
