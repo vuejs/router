@@ -445,9 +445,10 @@ export class TreeNodeValueStatic extends _TreeNodeValueBase {
   constructor(
     rawSegment: string,
     parent: TreeNodeValue | undefined,
-    pathSegment = rawSegment
+    pathSegment = rawSegment,
+    subSegments?: PathSubSegment[]
   ) {
-    super(rawSegment, parent, pathSegment)
+    super(rawSegment, parent, pathSegment, subSegments)
   }
 }
 
@@ -706,7 +707,7 @@ export function createTreeNodeValue(
     return new TreeNodeValueParam(segment, parent, pathSegment, subSegments)
   }
 
-  return new TreeNodeValueStatic(segment, parent, pathSegment)
+  return new TreeNodeValueStatic(segment, parent, pathSegment, subSegments)
 }
 
 /**

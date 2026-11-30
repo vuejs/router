@@ -1591,6 +1591,21 @@ describe('generateRouteResolver', () => {
       `)
     })
 
+    it('unescapes a static path override', () => {
+      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const node = tree.insert('foo', 'foo.vue')
+      node.value.setOverride('foo', { path: '/foo\\:bar' })
+
+      expect(
+        generateRouteResolver(
+          tree,
+          DEFAULT_OPTIONS,
+          new ImportsMap(),
+          new Map()
+        )
+      ).toContain(`new MatcherPatternPathStatic('/foo:bar')`)
+    })
+
     it.each([
       ['users/index', undefined],
       ['users/settings', ''],

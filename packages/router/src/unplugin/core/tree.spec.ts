@@ -1465,6 +1465,16 @@ describe('Tree', () => {
       )
     })
 
+    it('unescapes static parts of a parsed path', () => {
+      const node = new PrefixTree(RESOLVED_OPTIONS).insertParsedPath(
+        'foo\\:bar'
+      )
+      expect(node.regexp).toBe('/^\\/foo:bar$/')
+      expect(node.matcherPatternPathDynamicParts).toEqual(['foo:bar'])
+      // legacy routes are parsed at runtime
+      expect(node.fullPath).toBe('/foo\\:bar')
+    })
+
     it('keeps the slash in the group of a leading optional param of a parsed path', () => {
       const node = new PrefixTree(RESOLVED_OPTIONS).insertParsedPath(':id?/foo')
       expect(node.regexp).toBe('/^(?:\\/([^/]+?))?\\/foo$/')
