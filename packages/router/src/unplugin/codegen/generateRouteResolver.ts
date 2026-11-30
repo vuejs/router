@@ -354,8 +354,14 @@ function generatePathCode(
     ${node.endsWithSplat || trailingSlash === 'ignore' ? 'null,' : trailingSlash === 'always' ? 'true,' : '/* trailingSlash */'}
   ),`
   } else {
+    // unlike `fullPath`, the parts have no escapes, e.g. `\:`
+    const path =
+      '/' +
+      node.matcherPatternPathDynamicParts
+        .map(part => (Array.isArray(part) ? part.join('') : part))
+        .join('/')
     return `path: new MatcherPatternPathStatic(${toStringLiteral(
-      trailingSlash === 'always' ? joinPath(fullPath, '/') : fullPath
+      trailingSlash === 'always' ? joinPath(path, '/') : path
     )}${node.options.caseSensitive ? '' : ', true'}),`
   }
 }
