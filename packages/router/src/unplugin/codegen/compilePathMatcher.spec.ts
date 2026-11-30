@@ -52,7 +52,7 @@ describe('compileFilePathMatcher', () => {
 describe('compileStringPathMatcher', () => {
   it('compiles a static path', () => {
     expect(compileStringPathMatcher('/users/list')).toMatchObject({
-      code: `new MatcherPatternPathStatic('/users/list', true)`,
+      code: `new MatcherPatternPathStatic('/users/list')`,
       imports: ['MatcherPatternPathStatic'],
       params: [],
     })
