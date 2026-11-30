@@ -2102,12 +2102,32 @@ describe('trailingSlash', () => {
     `)
   })
 
+  it('omits default args of a static path', () => {
+    const options = resolveOptions({
+      trailingSlash: 'ignore',
+      caseSensitive: false,
+    })
+    const tree = new PrefixTree(options)
+    tree.insert('index', 'index.vue')
+    tree.insert('users', 'users.vue')
+    const code = generateRouteResolver(
+      tree,
+      options,
+      new ImportsMap(),
+      new Map()
+    )
+    expect(code).toContain(`new MatcherPatternPathStatic('/'),`)
+    expect(code).toContain(
+      `new MatcherPatternPathStatic('/users', true, null),`
+    )
+  })
+
   it('ignores the trailing slash', () => {
     expect(generate('ignore')).toMatchInlineSnapshot(`
       "
       const __route_0 = normalizeRouteRecord({
         name: '/',
-        path: new MatcherPatternPathStatic('/', false, null),
+        path: new MatcherPatternPathStatic('/'),
         components: {
           'default': () => import('index.vue')
         },

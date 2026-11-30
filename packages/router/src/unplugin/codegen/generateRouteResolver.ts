@@ -364,13 +364,15 @@ export function generatePathMatcher(
       node.matcherPatternPathDynamicParts
         .map(part => (Array.isArray(part) ? part.join('') : part))
         .join('/')
+    // case and trailing slash do not matter for the root path
+    const isRoot = node.fullPath === '/'
     const args = [
       toStringLiteral(trailingSlash === 'always' ? joinPath(path, '/') : path),
+      String(!isRoot && !node.options.caseSensitive),
+      !isRoot && trailingSlash === 'ignore' ? 'null' : 'false',
     ]
-    if (!node.options.caseSensitive || trailingSlash === 'ignore') {
-      args.push(String(!node.options.caseSensitive))
-    }
-    if (trailingSlash === 'ignore') args.push('null')
+    // omit trailing default args to keep the generated code small
+    while (args.length > 1 && args.at(-1) === 'false') args.pop()
     return `new MatcherPatternPathStatic(${args.join(', ')})`
   }
 }
