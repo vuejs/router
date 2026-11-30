@@ -3,6 +3,7 @@ import { decode, encodeParam, encodePath } from '../../encoding'
 import { warn } from '../../../warning'
 import { diagnostics } from '../../../diagnostics'
 import { miss } from './errors'
+import { removeTrailingSlash } from '../../../location'
 import type { ParamParser } from './param-parsers/types'
 import type { Simplify } from '../../../types/utils'
 
@@ -68,6 +69,8 @@ export interface MatcherPatternPath<
  *
  * @param path - path to match
  * @param caseInsensitive - match the path case insensitively
+ * @param trailingSlash - `false` matches `path` exactly, `true` requires a
+ * trailing slash and adds it on build, `null` matches with or without it
  */
 export class MatcherPatternPathStatic implements MatcherPatternPath<EmptyParams> {
   /**
@@ -82,18 +85,30 @@ export class MatcherPatternPathStatic implements MatcherPatternPath<EmptyParams>
 
   constructor(
     readonly path: string,
-    caseInsensitive?: boolean
+    caseInsensitive?: boolean,
+    readonly trailingSlash: boolean | null = false
   ) {
     this.i = caseInsensitive
-    this._path = caseInsensitive ? path.toLowerCase() : path
+    this._path = this.n(path)
+  }
+
+  /**
+   * Normalizes a path to compare it with {@link _path}.
+   */
+  private n(path: string): string {
+    path = this.i ? path.toLowerCase() : path
+    return this.trailingSlash === false ? path : removeTrailingSlash(path)
   }
 
   match(path: string): EmptyParams | null {
-    return (this.i ? path.toLowerCase() : path) === this._path ? {} : null
+    return (!this.trailingSlash || path.endsWith('/')) &&
+      this.n(path) === this._path
+      ? {}
+      : null
   }
 
   build(): string {
-    return this.path
+    return this.trailingSlash ? removeTrailingSlash(this.path) + '/' : this.path
   }
 }
 

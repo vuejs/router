@@ -364,9 +364,14 @@ export function generatePathMatcher(
       node.matcherPatternPathDynamicParts
         .map(part => (Array.isArray(part) ? part.join('') : part))
         .join('/')
-    return `new MatcherPatternPathStatic(${toStringLiteral(
-      trailingSlash === 'always' ? joinPath(path, '/') : path
-    )}${node.options.caseSensitive ? '' : ', true'})`
+    const args = [
+      toStringLiteral(trailingSlash === 'always' ? joinPath(path, '/') : path),
+    ]
+    if (!node.options.caseSensitive || trailingSlash === 'ignore') {
+      args.push(String(!node.options.caseSensitive))
+    }
+    if (trailingSlash === 'ignore') args.push('null')
+    return `new MatcherPatternPathStatic(${args.join(', ')})`
   }
 }
 
