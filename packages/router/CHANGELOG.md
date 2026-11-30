@@ -1,3 +1,48 @@
+# [5.6.0](https://github.com/vuejs/router/compare/v5.5.3...v5.6.0) (2026-11-30)
+
+- feat(data-loaders)!: define colada loaders with query options (#2973) ([ee3cf31](https://github.com/vuejs/router/commit/ee3cf31c78784d60272e5f597553d45479c392b9)), closes [#2973](https://github.com/vuejs/router/issues/2973)
+
+### Code Refactoring
+
+- data loaders rewrite ([#2962](https://github.com/vuejs/router/issues/2962)) ([db91777](https://github.com/vuejs/router/commit/db917774e29940e76b0df330693b6e10e215017d)), closes [#2684](https://github.com/vuejs/router/issues/2684)
+
+### Features
+
+- default caseSensitive to false and warn when unset ([#2972](https://github.com/vuejs/router/issues/2972)) ([c02b98a](https://github.com/vuejs/router/commit/c02b98a4e5f3f204ca5f533f517b7b8b724ef2a4))
+- **unplugin:** add trailingSlash option ([#2968](https://github.com/vuejs/router/issues/2968)) ([140d407](https://github.com/vuejs/router/commit/140d4078940adee8b5950b2e674a245eedc4412f))
+- warn about unmatched locations on navigation only ([#2974](https://github.com/vuejs/router/issues/2974)) ([279f3d5](https://github.com/vuejs/router/commit/279f3d5f23ab24f0f5e9eea554275034c12cf6bc))
+
+### BREAKING CHANGES
+
+- `defineColadaLoader()` now takes a function that returns Pinia Colada query options. Loader options (`lazy`, `server`, `errors`) move to the last argument. The `signal` passed to `query` is now the one from Pinia Colada. The navigation signal is in the second argument of the function.
+
+  ```ts
+  // before
+  defineColadaLoader('/users/[id]', {
+    key: to => ['users', to.params.id],
+    query: (to, { signal }) => getUser(to.params.id, { signal }),
+    staleTime: 10_000,
+    lazy: true,
+  })
+
+  // after
+  defineColadaLoader(
+    '/users/[id]',
+    to => ({
+      key: ['users', to.params.id],
+      query: ({ signal }) => getUser(to.params.id, { signal }),
+      staleTime: 10_000,
+    }),
+    { lazy: true }
+  )
+  ```
+
+- the `commit` option of data loaders has been removed.
+  The `'immediate'` mode is gone and `'after-load'` is now the only
+  behavior. Remove the option from `defineBasicLoader()` and
+  `defineColadaLoader()` calls. The internal `DefineDataLoaderCommit`
+  type no longer exists.
+
 ## [5.5.3](https://github.com/vuejs/router/compare/v5.5.2...v5.5.3) (2026-11-26)
 
 ### Bug Fixes
@@ -37,7 +82,7 @@
 
 - **experimental:** normalize string locations with new URL ([#2932](https://github.com/vuejs/router/issues/2932)) ([d0343fa](https://github.com/vuejs/router/commit/d0343faf3716c6d0c137e0bff4fe05018ca7c029)), closes [#561](https://github.com/vuejs/router/issues/561)
 - expose encoding helpers with _ prefix ([#2910](https://github.com/vuejs/router/issues/2910)) ([7d465db](https://github.com/vuejs/router/commit/7d465db97da3e20f37ec4d588c0a8957b6ba76d2))
-- expose internal _parseURL and _stringifyURL ([#2912](https://github.com/vuejs/router/issues/2912)) ([d293d6d](https://github.com/vuejs/router/commit/d293d6d5260464ea800341b49a705c40031600f6))
+- expose internal _parseURL and_stringifyURL ([#2912](https://github.com/vuejs/router/issues/2912)) ([d293d6d](https://github.com/vuejs/router/commit/d293d6d5260464ea800341b49a705c40031600f6))
 - expose internal _stripBase helper ([#2911](https://github.com/vuejs/router/issues/2911)) ([6d76a8b](https://github.com/vuejs/router/commit/6d76a8b7b4c62538359a6855221cadc2ae89e20b))
 - expose internal RouterLink click guard helper ([#2913](https://github.com/vuejs/router/issues/2913)) ([89b72fb](https://github.com/vuejs/router/commit/89b72fb19ab84e3def83ddd2e00b6dc9ef9cce0f))
 - **types:** export RouterLinkSlotScope type ([#2917](https://github.com/vuejs/router/issues/2917)) ([2c73755](https://github.com/vuejs/router/commit/2c73755d2ad33ee9ef5b93fd182b1763fbaea663))
@@ -245,7 +290,7 @@
 - **experimental:** these are now replaced by `defineParamParser` and
   `defineParamParserRaw`. They should cover more use cases in a more
   intuitive way. Feedback is welcome. See
-  https://router.vuejs.org/experimental/param-parsers.html
+  <https://router.vuejs.org/experimental/param-parsers.html>
 
 ## [5.0.7](https://github.com/vuejs/router/compare/v5.0.6...v5.0.7) (2026-05-13)
 
