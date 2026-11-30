@@ -1000,6 +1000,8 @@ const enum ParseRawPathSegmentState {
 }
 
 const IS_MODIFIER_RE = /[+*?]/
+// `%` encoded by `encodePath()` in front of a valid escape, e.g. `%25C3`
+const ENC_PERCENT_SEQUENCE_RE = /%25([0-9A-Fa-f]{2})/g
 
 /**
  * Parses a raw path segment like the `:id` in a route `/users/:id`.
@@ -1025,8 +1027,12 @@ function parseRawPathSegment(
   function consumeBuffer() {
     if (state === ParseRawPathSegmentState.static) {
       // skip empty parts around params, like the file parser. Matchers compare
-      // encoded urls, the path keeps the characters as written
-      if (buffer) subSegments.push(encodePath(buffer))
+      // encoded urls, the path keeps the characters as written. Existing
+      // percent encoded sequences are kept, like `new URL()` does
+      if (buffer)
+        subSegments.push(
+          encodePath(buffer).replace(ENC_PERCENT_SEQUENCE_RE, '%$1')
+        )
     } else if (
       state === ParseRawPathSegmentState.param ||
       state === ParseRawPathSegmentState.regexp ||

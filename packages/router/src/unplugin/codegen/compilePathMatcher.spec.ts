@@ -104,6 +104,15 @@ describe('compilePathMatcher', () => {
     expect(code).toContain(`/^\\/caf%C3%A9\\/([^/]+?)$/i`)
     expect(code).toContain(`["caf%C3%A9",1]`)
   })
+
+  it('keeps encoded characters in static parts', () => {
+    expect(compilePathMatcher('/caf%C3%A9').code).toContain(`'/caf%C3%A9'`)
+    // a lone `%` is not a valid escape
+    expect(compilePathMatcher('/100%').code).toContain(`'/100%25'`)
+    const { code } = compilePathMatcher('/caf%C3%A9/:id')
+    expect(code).toContain(`/^\\/caf%C3%A9\\/([^/]+?)$/i`)
+    expect(code).toContain(`["caf%C3%A9",1]`)
+  })
 })
 
 describe('comparePathScore', () => {
