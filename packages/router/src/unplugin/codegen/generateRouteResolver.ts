@@ -42,10 +42,17 @@ function isLastScoreNegative(score: number[][]): boolean {
 }
 
 /**
- * Compare two score arrays for sorting routes by priority.
- * Ported from pathParserRanker.ts comparePathParserScore.
+ * Compares two path scores, e.g. the `score` returned by
+ * {@link compilePathMatcher}. Use it with `Array.prototype.sort()` to order
+ * the records given to `createFixedResolver()`.
+ *
+ * @param a - score of the first path
+ * @param b - score of the second path
+ * @returns `< 0` if `a` must be matched first, `> 0` if `b` must be matched
+ * first, `0` if they have the same priority
  */
-function compareRouteScore(a: number[][], b: number[][]): number {
+// Ported from pathParserRanker.ts comparePathParserScore.
+export function comparePathScore(a: number[][], b: number[][]): number {
   let i = 0
   while (i < a.length && i < b.length) {
     const comp = compareScoreArray(a[i], b[i])
@@ -117,7 +124,7 @@ export const resolver = createFixedResolver([
 ${state.matchableRecords
   .sort(
     (a, b) =>
-      compareRouteScore(a.score, b.score) ||
+      comparePathScore(a.score, b.score) ||
       // fallback to sorting by path depth to ensure consistent order between routes with the same score
       b.path.split('/').filter(Boolean).length -
         a.path.split('/').filter(Boolean).length
@@ -335,24 +342,33 @@ ${indentStr}},`
 }
 
 /**
- * Generates the dynamic/static `path: ...` property from a TreeNode.
+ * Whether the node needs `MatcherPatternPathDynamic` instead of
+ * `MatcherPatternPathStatic`.
  */
-function generatePathCode(
+export function usesDynamicPathMatcher(node: TreeNode): boolean {
+  // the static matcher is strict, it cannot ignore the trailing slash
+  return (
+    node.pathParams.length > 0 ||
+    (node.options.trailingSlash === 'ignore' && node.fullPath !== '/')
+  )
+}
+
+/**
+ * Generates the `new MatcherPatternPath*()` expression of a TreeNode.
+ */
+export function generatePathMatcher(
   node: TreeNode,
   importsMap: ImportsMap,
   paramParsersMap: ParamParsersMap
 ): string {
-  const params = node.pathParams
-  const { fullPath } = node
   const { trailingSlash } = node.options
-  // the static matcher is strict, it cannot ignore the trailing slash
-  if (params.length > 0 || (trailingSlash === 'ignore' && fullPath !== '/')) {
-    return `path: new MatcherPatternPathDynamic(
+  if (usesDynamicPathMatcher(node)) {
+    return `new MatcherPatternPathDynamic(
     ${node.regexp},
-    ${generatePathParamsOptions(params, importsMap, paramParsersMap)},
+    ${generatePathParamsOptions(node.pathParams, importsMap, paramParsersMap)},
     ${JSON.stringify(node.matcherPatternPathDynamicParts)},
     ${node.endsWithSplat || trailingSlash === 'ignore' ? 'null,' : trailingSlash === 'always' ? 'true,' : '/* trailingSlash */'}
-  ),`
+  )`
   } else {
     // unlike `fullPath`, the parts have no escapes, e.g. `\:`
     const path =
@@ -360,10 +376,21 @@ function generatePathCode(
       node.matcherPatternPathDynamicParts
         .map(part => (Array.isArray(part) ? part.join('') : part))
         .join('/')
-    return `path: new MatcherPatternPathStatic(${toStringLiteral(
+    return `new MatcherPatternPathStatic(${toStringLiteral(
       trailingSlash === 'always' ? joinPath(path, '/') : path
-    )}${node.options.caseSensitive ? '' : ', true'}),`
+    )}${node.options.caseSensitive ? '' : ', true'})`
   }
+}
+
+/**
+ * Generates the dynamic/static `path: ...` property from a TreeNode.
+ */
+function generatePathCode(
+  node: TreeNode,
+  importsMap: ImportsMap,
+  paramParsersMap: ParamParsersMap
+): string {
+  return `path: ${generatePathMatcher(node, importsMap, paramParsersMap)},`
 }
 
 /**

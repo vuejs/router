@@ -1024,8 +1024,9 @@ function parseRawPathSegment(
 
   function consumeBuffer() {
     if (state === ParseRawPathSegmentState.static) {
-      // skip empty parts around params, like the file parser
-      if (buffer) subSegments.push(buffer)
+      // skip empty parts around params, like the file parser. Matchers compare
+      // encoded urls, the path keeps the characters as written
+      if (buffer) subSegments.push(encodePath(buffer))
     } else if (
       state === ParseRawPathSegmentState.param ||
       state === ParseRawPathSegmentState.regexp ||
