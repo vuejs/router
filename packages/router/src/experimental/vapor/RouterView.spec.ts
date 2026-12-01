@@ -15,6 +15,7 @@ import {
   VaporKeepAlive,
   VaporTransition,
   vaporInteropPlugin,
+  watch,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from '../../history/memory'
@@ -512,6 +513,113 @@ describe('Vapor RouterView', () => {
       )
       await go('/a')
       expect(view.value.msg).toBe('hi')
+    })
+
+    it('keeps cached route props isolated across unmatched routes and deactivations', async () => {
+      const seenA: Array<string | undefined> = []
+      const PageA = defineVaporComponent({
+        props: { label: String },
+        setup(props) {
+          watch(
+            () => props.label,
+            val => seenA.push(val),
+            { immediate: true }
+          )
+        },
+        render: compileVapor('<p>A:{{ $props.label }}</p>'),
+      })
+      const PageB = defineVaporComponent({
+        props: { label: String },
+        render: compileVapor('<p>B:{{ $props.label }}</p>'),
+      })
+      const { go, router } = await setup(
+        [
+          { path: '/a', component: PageA, props: { label: 'a' } },
+          { path: '/b', component: PageB, props: { label: 'b' } },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <KeepAlive><component v-if="Component" :is="Component" /></KeepAlive>
+        </RouterView>`
+      )
+      await go('/a')
+      expect(dom()).toBe('A:a')
+      await go('/b')
+      expect(dom()).toBe('B:b')
+      await router.push('/nope')
+      await nextTick()
+      await nextTick()
+      expect(seenA).toEqual(['a'])
+      await go('/a')
+      expect(dom()).toBe('A:a')
+      expect(seenA).toEqual(['a'])
+    })
+
+    it('exposes VDOM route component API and restores ref/onRouteRendered across KeepAlive', async () => {
+      const enterCalls: string[] = []
+      const VdomA = defineComponent({
+        name: 'VdomA',
+        beforeRouteEnter(_to, _from, next) {
+          next(vm => {
+            enterCalls.push((vm as any).id)
+          })
+        },
+        setup(_props, { expose }) {
+          trackNavigations()
+          onActivated(() => events.push('activated:VdomA'))
+          expose({ id: 'A', msg: 'hi' })
+          return () => h('p', 'VdomA')
+        },
+      })
+      const VdomB = defineComponent({
+        name: 'VdomB',
+        setup(_props, { expose }) {
+          trackNavigations()
+          expose({ id: 'B' })
+          return () => h('p', 'VdomB')
+        },
+      })
+      const view = ref()
+      const history = createMemoryHistory()
+      const router = createRouter({
+        history,
+        routes: [
+          { path: '/a', component: VdomA },
+          { path: '/b', component: VdomB },
+        ],
+      })
+      app = createVaporApp(
+        defineVaporComponent({
+          setup: () => ({ view }),
+          render: compileVapor(
+            `<RouterView v-slot="{ Component }">
+              <KeepAlive><component :is="Component" ref="view" /></KeepAlive>
+            </RouterView>`
+          ),
+        })
+      )
+      app.use(vaporInteropPlugin).use(router)
+      app.component('RouterView', RouterView)
+      app.component('KeepAlive', VaporKeepAlive)
+      app.mount(host)
+
+      await router.push('/a')
+      await nextTick()
+      await nextTick()
+      expect(view.value.msg).toBe('hi')
+
+      events = []
+      await router.push('/b')
+      await nextTick()
+      await nextTick()
+      expect(view.value.id).toBe('B')
+
+      events = []
+      await router.push('/a')
+      await nextTick()
+      await nextTick()
+      expect(view.value.msg).toBe('hi')
+      expect(enterCalls).toEqual(['A', 'A'])
+      expect(events).toEqual(['activated:VdomA', 'settled:0:/a dom="VdomA"'])
     })
   })
 

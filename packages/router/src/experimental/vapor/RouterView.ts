@@ -10,6 +10,7 @@ import {
   onDeactivated,
   onMounted,
   onUnmounted,
+  shallowRef,
   watch,
   type Block,
   type VaporComponent,
@@ -99,37 +100,78 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
           (Component as { name?: string; __name?: string }).__name,
         inheritAttrs: false,
         setup(_wrapperProps, { attrs: slotAttrs, expose }) {
+          const readRouteProps = (): Record<string, any> | null | undefined => {
+            const matchedRoute = matchedRouteRef.value
+            if (
+              !matchedRoute ||
+              matchedRoute.components?.[props.name] !== Component
+            ) {
+              return undefined
+            }
+            const route = routeToDisplay.value
+            const routePropsOption = matchedRoute.props[props.name]
+            return routePropsOption
+              ? routePropsOption === true
+                ? route.params
+                : typeof routePropsOption === 'function'
+                  ? routePropsOption(route)
+                  : routePropsOption
+              : null
+          }
+          const routeProps = shallowRef(readRouteProps() ?? null)
+          let childExposed: any
+          const setChildRef = (value: unknown) => {
+            childExposed = value
+            viewRef.value = value as any
+          }
           const instance = createComponent(Component, {
-            $: [
-              () => {
-                const route = routeToDisplay.value
-                const routePropsOption =
-                  matchedRouteRef.value!.props[props.name]
-                return assign(
-                  {},
-                  routePropsOption
-                    ? routePropsOption === true
-                      ? route.params
-                      : typeof routePropsOption === 'function'
-                        ? routePropsOption(route)
-                        : routePropsOption
-                    : null,
-                  attrs,
-                  slotAttrs
-                )
-              },
-            ],
+            $: [() => assign({}, routeProps.value, attrs, slotAttrs)],
           })
-          setRef(instance, viewRef)
           const interop = !isVaporComponent(instance)
+          const childRef = interop ? setChildRef : viewRef
+          setRef(instance, childRef)
           const state: ViewState = {
             mounted: interop,
             deactivated: false,
             interop,
           }
           view = state
+          const syncRouteProps = () => {
+            const next = readRouteProps()
+            if (next !== undefined) {
+              routeProps.value = next
+            }
+          }
+          watch(
+            [routeToDisplay, matchedRouteRef],
+            () => {
+              if (!state.deactivated && view === state) {
+                syncRouteProps()
+              }
+            },
+            { flush: 'post' }
+          )
+          const exposed = interop
+            ? new Proxy(
+                {},
+                {
+                  get: (_, key) =>
+                    childExposed ? Reflect.get(childExposed, key) : undefined,
+                  set: (_, key, value) =>
+                    !!childExposed && Reflect.set(childExposed, key, value),
+                  has: (_, key) =>
+                    !!childExposed && Reflect.has(childExposed, key),
+                  ownKeys: () =>
+                    childExposed ? Reflect.ownKeys(childExposed) : [],
+                  getOwnPropertyDescriptor: (_, key) =>
+                    childExposed
+                      ? Reflect.getOwnPropertyDescriptor(childExposed, key)
+                      : undefined,
+                }
+              )
+            : instance.exposed
+          if (exposed) expose(exposed)
           if (!interop) {
-            if (instance.exposed) expose(instance.exposed)
             onMounted(() => {
               state.mounted = true
               state.deactivated = false
@@ -146,21 +188,23 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
               }
               settleView()
             })
-            onActivated(() => {
-              state.deactivated = false
-              view = state
-              settleView()
-            })
-            onDeactivated(() => {
-              state.deactivated = true
-              if (view === state) {
-                view = undefined
-              }
-            })
           } else {
             // VDOM component through vaporInteropPlugin
             settleView()
           }
+          onActivated(() => {
+            state.deactivated = false
+            view = state
+            setRef(instance, childRef)
+            syncRouteProps()
+            settleView()
+          })
+          onDeactivated(() => {
+            state.deactivated = true
+            if (view === state) {
+              view = undefined
+            }
+          })
           onUnmounted(() => {
             state.mounted = false
             if (view === state) {
@@ -179,11 +223,13 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
         const Component = ViewComponent.value as VaporComponent | undefined
         if (!Component) {
           lastComponent = undefined
+          viewRef.value = null
           return (view = undefined)
         }
         if (lastComponent !== Component) {
           lastComponent = Component
           view = undefined
+          viewRef.value = null
         }
         return getViewWrapper(Component) as unknown as Block
       },
