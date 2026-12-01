@@ -15,10 +15,10 @@ import type { NavigationFailure, NavigationRedirectError } from './errors'
 import { createRouterError, ErrorTypes } from './errors'
 import type { ComponentOptions, ComputedRef } from 'vue'
 import { onUnmounted, onActivated, onDeactivated } from 'vue'
-import { inject, hasInjectionContext } from 'vue'
+import { inject, hasInjectionContext, ssrContextKey } from 'vue'
 import { matchedRouteKey } from './injectionSymbols'
 import type { RouteRecordNormalized } from './matcher/types'
-import { isBrowser, isESModule, isRouteComponent } from './utils'
+import { isESModule, isRouteComponent } from './utils'
 import { diagnostics } from './diagnostics'
 import { isSameRouteRecord } from './location'
 
@@ -29,7 +29,7 @@ function registerGuard(
 ) {
   // components are never unmounted during SSR, so a guard added here would never be
   // removed and would stay on records that a shared `matcher` keeps across requests
-  if (!isBrowser) return
+  if (inject(ssrContextKey, null)) return
 
   const record = activeRecordRef.value
   if (!record) {
