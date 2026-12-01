@@ -718,6 +718,24 @@ describe('Vapor RouterView', () => {
       )
     })
 
+    it('Transition in-out', async () => {
+      const { go } = await setup(
+        [
+          { path: '/a', component: page('A') },
+          { path: '/b', component: page('B') },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <Transition mode="in-out"><component :is="Component" /></Transition>
+        </RouterView>`
+      )
+      await go('/a')
+      await go('/b')
+      // A leaves after B is mounted
+      await vi.waitFor(() => expect(dom()).toBe('B /b'))
+      await go('/b?q=1')
+      expect(events).toEqual(['settled:0:/b?q=1 dom="B /b?q=1"'])
+    })
+
     it('Transition out-in + keyed views', async () => {
       const { go } = await setup(
         [{ path: '/u/:id', component: page('U') }],

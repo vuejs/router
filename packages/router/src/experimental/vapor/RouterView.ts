@@ -133,17 +133,14 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
                 settleView()
               }
               const deactivate = () => {
-                // Transition in-out mounts the new view first
-                if (active === instance) active = undefined
+                active = undefined
               }
               onMounted(activate)
               onActivated(activate)
               onDeactivated(deactivate)
               onUnmounted(deactivate)
               // template refs on `<component>` get the view
-              if ((instance as VaporComponentInstance).exposed) {
-                expose((instance as VaporComponentInstance).exposed!)
-              }
+              expose((instance as VaporComponentInstance).exposed!)
               return instance
             },
           }))
