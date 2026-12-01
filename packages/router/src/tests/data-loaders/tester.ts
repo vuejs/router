@@ -600,9 +600,9 @@ export function testDefineLoader<Context = void>(
 
       const failure = await navigationPromise
       expect(failure).toBeDefined()
-      expect(isNavigationFailure(failure, NavigationFailureType.aborted)).toBe(
-        true
-      )
+      expect(
+        isNavigationFailure(failure, NavigationFailureType.cancelled)
+      ).toBe(true)
       expect(router.currentRoute.value.fullPath).toBe('/?other')
       // the error was not propagated
       expect(onError).not.toHaveBeenCalled()

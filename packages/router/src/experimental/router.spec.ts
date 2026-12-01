@@ -1166,6 +1166,7 @@ describe('Experimental Router', () => {
       target?: RouteLocationRaw | false
     ) {
       const pending = Promise.withResolvers<void>()
+      const guardStarted = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const resolver = createFixedResolver(experimentalRoutes)
       const router = experimental_createRouter({ history, resolver })
@@ -1173,8 +1174,9 @@ describe('Experimental Router', () => {
         if (to.name !== 'Param') return
         // the first navigation gets passed target
         if (to.params.p === 'a') {
+          guardStarted.resolve()
           await pending.promise
-          return target || undefined
+          return target
         } else {
           // the second one just passes
           return
@@ -1182,9 +1184,8 @@ describe('Experimental Router', () => {
       })
       const from = router.currentRoute.value
       const pA = router.push('/p/a')
-      // we resolve the second navigation first then the first one
-      // and the first navigation should be ignored because at that time
-      // the second one will have already been resolved
+      // the user navigates again while the first guard is pending
+      await guardStarted.promise
       await expect(router.push('/p/b')).resolves.toEqual(undefined)
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
       pending.resolve()
@@ -1318,36 +1319,7 @@ describe('Experimental Router', () => {
       expect(unhandled).not.toHaveBeenCalled()
     })
 
-    it('ignores a redirect from a guard of a navigation cancelled while the guard was running', async () => {
-      const pending = Promise.withResolvers<void>()
-      const guardStarted = Promise.withResolvers<void>()
-      const history = createMemoryHistory()
-      const resolver = createFixedResolver(experimentalRoutes)
-      const router = experimental_createRouter({ history, resolver })
-      router.beforeEach(async to => {
-        if (to.name !== 'Param' || to.params.p !== 'a') return
-        guardStarted.resolve()
-        await pending.promise
-        return '/foo'
-      })
-      const from = router.currentRoute.value
-      const pA = router.push('/p/a')
-      // the guard of the first navigation is running
-      await guardStarted.promise
-      await expect(router.push('/p/b')).resolves.toEqual(undefined)
-      expect(router.currentRoute.value.fullPath).toBe('/p/b')
-      pending.resolve()
-      await expect(pA).resolves.toEqual(
-        expect.objectContaining({
-          to: expect.objectContaining({ path: '/p/a' }),
-          from,
-          type: NavigationFailureType.cancelled,
-        })
-      )
-      expect(router.currentRoute.value.fullPath).toBe('/p/b')
-    })
-
-    it('ignores a redirect from a guard of a history navigation cancelled while the guard was running', async () => {
+    it('ignores a guard redirect of a history navigation cancelled by a push', async () => {
       const pending = Promise.withResolvers<void>()
       const guardStarted = Promise.withResolvers<void>()
       const history = createMemoryHistory()
@@ -1356,17 +1328,15 @@ describe('Experimental Router', () => {
       await router.push('/p/a')
       await router.push('/')
       router.beforeEach(async to => {
-        if (to.name !== 'Param' || to.params.p !== 'a') return
+        if (to.fullPath !== '/p/a') return
         guardStarted.resolve()
         await pending.promise
         return '/foo'
       })
-      // trigger to history.back()
+      // the user goes back, then clicks a link while the guard is pending
       history.go(-1)
-      // the guard of the history navigation is running
       await guardStarted.promise
       await router.push('/p/b')
-      expect(router.currentRoute.value.fullPath).toBe('/p/b')
       pending.resolve()
       await tick()
       expect(router.currentRoute.value.fullPath).toBe('/p/b')

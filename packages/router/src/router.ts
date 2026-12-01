@@ -542,13 +542,6 @@ export function createRouter(options: RouterOptions): Router {
             triggerError(error, toLocation, from)
       )
       .then((failure: NavigationFailure | NavigationRedirectError | void) => {
-        // a guard redirect skips the remaining cancellation checks, so ignore
-        // it if a newer navigation started while the guard ran
-        if (
-          isNavigationFailure(failure, ErrorTypes.NAVIGATION_GUARD_REDIRECT)
-        ) {
-          failure = checkCanceledNavigation(toLocation, from) || failure
-        }
         if (failure) {
           if (
             isNavigationFailure(failure, ErrorTypes.NAVIGATION_GUARD_REDIRECT)
@@ -754,11 +747,11 @@ export function createRouter(options: RouterOptions): Router {
 
           return runGuardQueue(guards)
         })
-        // catch any navigation canceled
-        .catch(err =>
-          isNavigationFailure(err, ErrorTypes.NAVIGATION_CANCELLED)
-            ? err
-            : Promise.reject(err)
+        // a guard abort or redirect skips the cancellation checks of the queue
+        .catch(
+          err =>
+            (isNavigationFailure(err) && checkCanceledNavigation(to, from)) ||
+            Promise.reject(err)
         )
     )
   }
@@ -862,11 +855,6 @@ export function createRouter(options: RouterOptions): Router {
           if (
             isNavigationFailure(error, ErrorTypes.NAVIGATION_GUARD_REDIRECT)
           ) {
-            // ignore the redirect if a newer navigation started while the
-            // guard ran
-            const cancelledFailure = checkCanceledNavigation(toLocation, from)
-            if (cancelledFailure) return cancelledFailure
-
             // Here we could call if (info.delta) routerHistory.go(-info.delta,
             // false) but this is bug prone as we have no way to wait the
             // navigation to be finished before calling pushWithRedirect. Using
