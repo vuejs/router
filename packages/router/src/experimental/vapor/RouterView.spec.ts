@@ -415,6 +415,88 @@ describe('Vapor RouterView', () => {
       expect(events).not.toContain('mounted:Counter')
     })
 
+    it('keeps keyed views alive separately for a shared component (#2984)', async () => {
+      let setups = 0
+      const Page = defineVaporComponent({
+        name: 'SharedPage',
+        props: { name: String },
+        setup(props) {
+          setups++
+          onMounted(() => events.push(`mounted:${props.name}`))
+          onActivated(() => events.push(`activated:${props.name}`))
+          return { count: ref(0) }
+        },
+        render: compileVapor(
+          `<button @click="count++">{{ name }}:{{ count }}</button>`
+        ),
+      })
+      const { go } = await setup(
+        [
+          { path: '/a', component: Page, props: { name: 'a' } },
+          { path: '/b', component: Page, props: { name: 'b' } },
+        ],
+        `<RouterView v-slot="{ Component, route }">
+          <KeepAlive>
+            <component :is="Component" :key="route.fullPath" />
+          </KeepAlive>
+        </RouterView>`
+      )
+      await go('/a')
+      expect(dom()).toBe('a:0')
+      host.querySelector('button')!.click()
+      await nextTick()
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('a:2')
+
+      await go('/b')
+      expect(dom()).toBe('b:0')
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('b:1')
+
+      await go('/a')
+      expect(dom()).toBe('a:2')
+      expect(setups).toBe(2)
+      expect(events).toContain('activated:a')
+      expect(events).not.toContain('mounted:a')
+
+      await go('/b')
+      expect(dom()).toBe('b:1')
+      expect(setups).toBe(2)
+    })
+
+    it('respects KeepAlive include with keyed RouterView', async () => {
+      const Kept = page('Kept', `<button @click="count++">{{ count }}</button>`)
+      const Dropped = page(
+        'Dropped',
+        `<button @click="count++">{{ count }}</button>`
+      )
+      const { go } = await setup(
+        [
+          { path: '/k', component: Kept },
+          { path: '/d', component: Dropped },
+        ],
+        `<RouterView v-slot="{ Component, route }">
+          <KeepAlive include="Kept">
+            <component :is="Component" :key="route.fullPath" />
+          </KeepAlive>
+        </RouterView>`
+      )
+      await go('/k')
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('1')
+      await go('/d')
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('1')
+      await go('/k')
+      expect(dom()).toBe('1')
+      await go('/d')
+      expect(dom()).toBe('0')
+    })
+
     it('exposes the view through a template ref', async () => {
       const Page = defineVaporComponent({
         setup: (_props, { expose }) => expose({ msg: 'hi' }),
