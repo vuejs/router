@@ -225,6 +225,8 @@ export function testDefineLoader<Context = void>(
         loaderFactory({ lazy, fn: spy })
       )
       await router.push('/fetch')
+      // lazy loaders do not block the navigation
+      await vi.advanceTimersByTimeAsync(0)
       expect(spy).toHaveBeenCalledTimes(1)
       const { data } = useData()
       expect(data.value).toEqual(null)
@@ -240,6 +242,8 @@ export function testDefineLoader<Context = void>(
       )
       // initial navigation
       await router.push('/fetch')
+      // lazy loaders do not block the navigation
+      await vi.advanceTimersByTimeAsync(0)
       const { error, reload } = useData()
       spy.mockRejectedValueOnce(new Error('ok'))
       await reload().catch(() => {})
@@ -256,6 +260,8 @@ export function testDefineLoader<Context = void>(
         loaderFactory({ lazy, fn: spy })
       )
       await router.push('/fetch')
+      // lazy loaders do not block the navigation
+      await vi.advanceTimersByTimeAsync(0)
       expect(spy).toHaveBeenCalledTimes(1)
       const { data, reload } = useData()
       expect(data.value).toEqual('resolved 1')
@@ -320,6 +326,8 @@ export function testDefineLoader<Context = void>(
       l.spy.mockResolvedValueOnce('initial')
       // initiate the loader and then force an error
       await router.push('/fetch?p=ko')
+      // lazy loaders do not block the navigation
+      await vi.advanceTimersByTimeAsync(0)
       const { data, error, reload } = useData()
       // force the error
       l.spy.mockRejectedValueOnce(new Error('ok'))
@@ -347,6 +355,8 @@ export function testDefineLoader<Context = void>(
       const { useData, router } = singleLoaderOneRoute(l.loader)
 
       await router.push('/fetch')
+      // lazy loaders do not block the navigation
+      await vi.advanceTimersByTimeAsync(0)
       expect(router.currentRoute.value.path).toBe('/fetch')
 
       const { data, error } = useData()
