@@ -35,7 +35,8 @@ export class EditableTreeNode {
    * add it to the `routesFolder` option.
    *
    * @param path - URL path relative to the current route, e.g. `users/:id`. It is not a file name: use `''` for
-   * the index route (`'index'` gives `/index`). If it starts with `/`, it will be added to the root of the tree.
+   * the index route (`'index'` gives `/index`). A leading `/` makes the URL path absolute, but the new route is
+   * still a child of this route in the tree.
    * @param filePath - path of the component file
    * @returns the new editable route node
    */
