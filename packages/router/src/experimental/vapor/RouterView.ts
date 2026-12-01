@@ -87,15 +87,23 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
           (Wrapper = defineVaporComponent({
             name: Component.name || (Component as any).__name,
             setup(_props, { expose }) {
+              let viewProps: Record<string, unknown> | undefined
               const instance = createComponent(
                 Component,
                 {
                   $: [
                     () => {
                       const route = routeToDisplay.value
-                      const routePropsOption =
-                        matchedRouteRef.value!.props[props.name]
-                      return assign(
+                      const record = matchedRouteRef.value
+                      // a view cached by KeepAlive still runs its watchers:
+                      // it keeps its props until it is displayed again
+                      if (
+                        !record ||
+                        record.components![props.name] !== Component
+                      )
+                        return viewProps
+                      const routePropsOption = record.props[props.name]
+                      return (viewProps = assign(
                         {},
                         routePropsOption
                           ? routePropsOption === true
@@ -105,7 +113,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
                               : routePropsOption
                           : null,
                         attrs
-                      )
+                      ))
                     },
                   ],
                 },

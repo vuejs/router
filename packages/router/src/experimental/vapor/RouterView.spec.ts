@@ -15,6 +15,7 @@ import {
   VaporKeepAlive,
   VaporTransition,
   vaporInteropPlugin,
+  watch,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from '../../history/memory'
@@ -439,6 +440,44 @@ describe('Vapor RouterView', () => {
       expect(dom()).toBe('1')
       expect(events).toContain('activated:Counter')
       expect(events).not.toContain('mounted:Counter')
+    })
+
+    it('keeps the props of a view cached by KeepAlive', async () => {
+      const User = defineVaporComponent({
+        props: { id: String },
+        setup(props) {
+          watch(
+            () => props.id,
+            id => events.push(`id:${id}`)
+          )
+        },
+        render: compileVapor('<p>{{ $props.id }}</p>'),
+      })
+      const { go } = await setup([
+        {
+          path: '/p',
+          component: page(
+            'P',
+            `<p>P</p><RouterView v-slot="{ Component }">
+              <KeepAlive><component :is="Component" /></KeepAlive>
+            </RouterView>`
+          ),
+          children: [
+            { path: 'b', component: staticPage('B') },
+            { path: ':id', component: User, props: true },
+          ],
+        },
+      ])
+      await go('/p/1')
+      expect(dom()).toBe('P1')
+      const ids: string[] = []
+      // no record at this depth, then another component
+      for (const to of ['/p', '/p/b', '/p/2']) {
+        await go(to)
+        ids.push(...events.filter(e => e.startsWith('id:')))
+      }
+      expect(dom()).toBe('P2')
+      expect(ids).toEqual(['id:2'])
     })
 
     it('passes attrs of `<component>` to the view', async () => {
