@@ -442,7 +442,8 @@ describe('Vapor RouterView', () => {
       expect(events).not.toContain('mounted:Counter')
     })
 
-    it('keeps the props of a view cached by KeepAlive', async () => {
+    // navigates between users with a cached view, returns the id changes
+    async function cachedUserIds(key = '') {
       const User = defineVaporComponent({
         props: { id: String },
         setup(props) {
@@ -458,8 +459,8 @@ describe('Vapor RouterView', () => {
           path: '/p',
           component: page(
             'P',
-            `<p>P</p><RouterView v-slot="{ Component }">
-              <KeepAlive><component :is="Component" /></KeepAlive>
+            `<p>P</p><RouterView v-slot="{ Component, route }">
+              <KeepAlive><component :is="Component" ${key} /></KeepAlive>
             </RouterView>`
           ),
           children: [
@@ -470,14 +471,25 @@ describe('Vapor RouterView', () => {
       ])
       await go('/p/1')
       expect(dom()).toBe('P1')
-      const ids: string[] = []
-      // no record at this depth, then another component
-      for (const to of ['/p', '/p/b', '/p/2']) {
+      const seen: string[] = []
+      // no record at this depth, another component, then the same component
+      for (const to of ['/p', '/p/b', '/p/2', '/p/3', '/p/1']) {
         await go(to)
-        ids.push(...events.filter(e => e.startsWith('id:')))
+        seen.push(...events.filter(e => e.startsWith('id:')))
       }
-      expect(dom()).toBe('P2')
-      expect(ids).toEqual(['id:2'])
+      expect(dom()).toBe('P1')
+      return seen
+    }
+
+    it('keeps the props of a view cached by KeepAlive', async () => {
+      expect(await cachedUserIds()).toEqual(['id:2', 'id:3', 'id:1'])
+    })
+
+    // In Vue, components cached by KeepAlive continue to update. Vue has no
+    // fix for this at the moment and the router must not work around it.
+    it.todo('keeps the props of keyed views cached by KeepAlive', async () => {
+      // one view per id: cached views keep their id
+      expect(await cachedUserIds(':key="route.path"')).toEqual([])
     })
 
     it('passes attrs of `<component>` to the view', async () => {
