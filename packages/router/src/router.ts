@@ -610,19 +610,6 @@ export function createRouter(options: RouterOptions): Router {
       })
   }
 
-  /**
-   * Helper to reject and skip all navigation guards if a new navigation happened
-   * @param to
-   * @param from
-   */
-  function checkCanceledNavigationAndReject(
-    to: RouteLocationNormalized,
-    from: RouteLocationNormalized
-  ): Promise<void> {
-    const error = checkCanceledNavigation(to, from)
-    return error ? Promise.reject(error) : Promise.resolve()
-  }
-
   function runWithContext<T>(fn: () => T): T {
     const app: App | undefined = installedApps.values().next().value
     // support Vue < 3.3
@@ -657,26 +644,17 @@ export function createRouter(options: RouterOptions): Router {
       })
     }
 
-    const canceledNavigationCheck = checkCanceledNavigationAndReject.bind(
-      null,
-      to,
-      from
-    )
-
-    guards.push(canceledNavigationCheck)
-
     // run the queue of per route beforeRouteLeave guards
     return (
-      runGuardQueue(guards)
+      runGuardQueue(guards, to, from)
         .then(() => {
           // check global guards beforeEach
           guards = []
           for (const guard of beforeGuards.list()) {
             guards.push(guardToPromiseFn(guard, to, from))
           }
-          guards.push(canceledNavigationCheck)
 
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // check in components beforeRouteUpdate
@@ -692,10 +670,9 @@ export function createRouter(options: RouterOptions): Router {
               guards.push(guardToPromiseFn(guard, to, from))
             })
           }
-          guards.push(canceledNavigationCheck)
 
           // run the queue of per route beforeEnter guards
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // check the route beforeEnter
@@ -711,10 +688,9 @@ export function createRouter(options: RouterOptions): Router {
               }
             }
           }
-          guards.push(canceledNavigationCheck)
 
           // run the queue of per route beforeEnter guards
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // NOTE: at this point to.matched is normalized and does not contain any () => Promise<Component>
@@ -732,10 +708,9 @@ export function createRouter(options: RouterOptions): Router {
             from,
             runWithContext
           )
-          guards.push(canceledNavigationCheck)
 
           // run the queue of per route beforeEnter guards
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // check global guards beforeResolve
@@ -743,9 +718,8 @@ export function createRouter(options: RouterOptions): Router {
           for (const guard of beforeResolveGuards.list()) {
             guards.push(guardToPromiseFn(guard, to, from))
           }
-          guards.push(canceledNavigationCheck)
 
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         // a guard abort or redirect skips the cancellation checks of the queue
         .catch(
@@ -1123,9 +1097,19 @@ export function createRouter(options: RouterOptions): Router {
   } satisfies Pick<Router, Extract<keyof Router, string>>
 
   // TODO: type this as NavigationGuardReturn or similar instead of any
-  function runGuardQueue(guards: Lazy<any>[]): Promise<any> {
+  function runGuardQueue(
+    guards: Lazy<any>[],
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized
+  ): Promise<any> {
     return guards.reduce(
-      (promise, guard) => promise.then(() => runWithContext(guard)),
+      (promise, guard) =>
+        promise.then(() => {
+          // skip the remaining guards if a newer navigation started
+          const cancelled = checkCanceledNavigation(to, from)
+          if (cancelled) throw cancelled
+          return runWithContext(guard)
+        }),
       Promise.resolve()
     )
   }
