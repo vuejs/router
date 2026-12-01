@@ -415,6 +415,45 @@ describe('Vapor RouterView', () => {
       expect(events).not.toContain('mounted:Counter')
     })
 
+    it('keeps keyed views alive', async () => {
+      const Counter = page(
+        'Counter',
+        `<button @click="count++">{{ count }}</button>`
+      )
+      const { go } = await setup(
+        [
+          { path: '/a', component: Counter },
+          { path: '/b', component: Counter },
+        ],
+        `<RouterView v-slot="{ Component, route }">
+          <KeepAlive><component :is="Component" :key="route.fullPath" /></KeepAlive>
+        </RouterView>`
+      )
+      await go('/a')
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('1')
+      await go('/b')
+      expect(dom()).toBe('0')
+      await go('/a')
+      expect(dom()).toBe('1')
+      expect(events).toContain('activated:Counter')
+      expect(events).not.toContain('mounted:Counter')
+    })
+
+    it('passes attrs of `<component>` to the view', async () => {
+      const { go } = await setup(
+        [{ path: '/a', component: staticPage('A') }],
+        `<RouterView class="view" v-slot="{ Component }">
+          <component :is="Component" data-x="1" />
+        </RouterView>`
+      )
+      await go('/a')
+      const p = host.querySelector('p')!
+      expect(p.className).toBe('view')
+      expect(p.getAttribute('data-x')).toBe('1')
+    })
+
     it('exposes the view through a template ref', async () => {
       const Page = defineVaporComponent({
         setup: (_props, { expose }) => expose({ msg: 'hi' }),
