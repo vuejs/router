@@ -27,6 +27,10 @@ function registerGuard(
   name: 'leaveGuards' | 'updateGuards',
   guard: NavigationGuard
 ) {
+  // components are never unmounted during SSR, so a guard added here would never be
+  // removed and would stay on records that a shared `matcher` keeps across requests
+  if (!isBrowser) return
+
   const record = activeRecordRef.value
   if (!record) {
     if (__DEV__) {
@@ -36,10 +40,6 @@ function registerGuard(
     }
     return
   }
-
-  // components are never unmounted during SSR, so a guard added here would never be
-  // removed and would stay on records that a shared `matcher` keeps across requests
-  if (!isBrowser) return
 
   // Track the current record the guard is registered with
   let currentRecord = record
