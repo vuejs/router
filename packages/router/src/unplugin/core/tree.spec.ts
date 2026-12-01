@@ -1475,6 +1475,23 @@ describe('Tree', () => {
       expect(node.fullPath).toBe('/foo\\:bar')
     })
 
+    it('encodes static parts of a parsed path', () => {
+      const node = new PrefixTree(RESOLVED_OPTIONS).insertParsedPath('café/:id')
+      expect(node.regexp).toBe('/^\\/caf%C3%A9\\/([^/]+?)$/')
+      expect(node.matcherPatternPathDynamicParts).toEqual(['caf%C3%A9', 1])
+    })
+
+    it('keeps encoded sequences in static parts of a parsed path', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      const node = tree.insertParsedPath('caf%C3%A9/:id')
+      expect(node.regexp).toBe('/^\\/caf%C3%A9\\/([^/]+?)$/')
+      expect(node.matcherPatternPathDynamicParts).toEqual(['caf%C3%A9', 1])
+      // a lone `%` is not a valid escape
+      expect(
+        tree.insertParsedPath('100%').matcherPatternPathDynamicParts
+      ).toEqual(['100%25'])
+    })
+
     it('keeps a literal index in a parsed path', () => {
       const node = new PrefixTree(RESOLVED_OPTIONS).insertParsedPath('index')
       expect(node.fullPath).toBe('/index')

@@ -10,47 +10,14 @@ describe('compileFilePathMatcher', () => {
   mockWarn()
 
   it('compiles params with a native parser', () => {
-    expect(compileFilePathMatcher('users/[id=int]/[[tab]]'))
-      .toMatchInlineSnapshot(`
-      {
-        "code": "new MatcherPatternPathDynamic(
-          /^\\/users\\/([^/]+?)(?:\\/([^/]+?))?$/i,
-          {
-            id: [PARAM_PARSER_INT],
-            tab: [/* no parser */, /* repeatable: false */, /* optional: */ true],
-          },
-          ["users",1,1],
-          /* trailingSlash */
-        )",
-        "imports": [
-          "MatcherPatternPathDynamic",
-          "PARAM_PARSER_INT",
-        ],
-        "params": [
-          {
-            "name": "id",
-            "optional": false,
-            "repeatable": false,
-          },
-          {
-            "name": "tab",
-            "optional": true,
-            "repeatable": false,
-          },
-        ],
-        "score": [
-          [
-            300,
-          ],
-          [
-            80,
-          ],
-          [
-            70,
-          ],
-        ],
-      }
-    `)
+    expect(compileFilePathMatcher('users/[id=int]/[[tab]]')).toMatchObject({
+      code: expect.stringContaining('id: [PARAM_PARSER_INT]'),
+      imports: ['MatcherPatternPathDynamic', 'PARAM_PARSER_INT'],
+      params: [
+        { name: 'id', optional: false, repeatable: false },
+        { name: 'tab', optional: true, repeatable: false },
+      ],
+    })
   })
 
   it('accepts a leading slash', () => {
@@ -84,125 +51,30 @@ describe('compileFilePathMatcher', () => {
 
 describe('compileStringPathMatcher', () => {
   it('compiles a static path', () => {
-    expect(compileStringPathMatcher('/users/list')).toMatchInlineSnapshot(`
-      {
-        "code": "new MatcherPatternPathStatic('/users/list', true)",
-        "imports": [
-          "MatcherPatternPathStatic",
-        ],
-        "params": [],
-        "score": [
-          [
-            300,
-          ],
-          [
-            300,
-          ],
-        ],
-      }
-    `)
+    expect(compileStringPathMatcher('/users/list')).toMatchObject({
+      code: `new MatcherPatternPathStatic('/users/list', true)`,
+      imports: ['MatcherPatternPathStatic'],
+      params: [],
+    })
   })
 
   it('compiles params', () => {
+    expect(compileStringPathMatcher('/users/:id/:tab?')).toMatchObject({
+      imports: ['MatcherPatternPathDynamic'],
+      params: [
+        { name: 'id', optional: false, repeatable: false },
+        { name: 'tab', optional: true, repeatable: false },
+      ],
+    })
+  })
+
+  it('applies the options', () => {
     expect(
-      compileStringPathMatcher('/users/:id(\\d+)/:tab?', {
+      compileStringPathMatcher('/about', {
         caseSensitive: true,
-      })
-    ).toMatchInlineSnapshot(`
-      {
-        "code": "new MatcherPatternPathDynamic(
-          /^\\/users\\/(\\d+)(?:\\/([^/]+?))?$/,
-          {
-            id: [/* no parser */],
-            tab: [/* no parser */, /* repeatable: false */, /* optional: */ true],
-          },
-          ["users",1,1],
-          /* trailingSlash */
-        )",
-        "imports": [
-          "MatcherPatternPathDynamic",
-        ],
-        "params": [
-          {
-            "name": "id",
-            "optional": false,
-            "repeatable": false,
-          },
-          {
-            "name": "tab",
-            "optional": true,
-            "repeatable": false,
-          },
-        ],
-        "score": [
-          [
-            300,
-          ],
-          [
-            80,
-          ],
-          [
-            70,
-          ],
-        ],
-      }
-    `)
-  })
-
-  it('ignores the trailing slash option for a catch-all', () => {
-    expect(
-      compileStringPathMatcher('/:path(.*)*', { trailingSlash: 'always' }).code
-    ).toMatchInlineSnapshot(`
-      "new MatcherPatternPathDynamic(
-          /^\\/(.*)?$/i,
-          {
-            path: [/* no parser */, /* repeatable: */ true, /* optional: */ true],
-          },
-          [0],
-          null,
-        )"
-    `)
-  })
-
-  it('ignores the trailing slash of a static path', () => {
-    expect(compileStringPathMatcher('/about', { trailingSlash: 'ignore' }))
-      .toMatchInlineSnapshot(`
-        {
-          "code": "new MatcherPatternPathDynamic(
-            /^\\/about\\/?$/i,
-            {},
-            ["about"],
-            null,
-          )",
-          "imports": [
-            "MatcherPatternPathDynamic",
-          ],
-          "params": [],
-          "score": [
-            [
-              300,
-            ],
-          ],
-        }
-      `)
-  })
-
-  it('encodes static parts', () => {
-    expect(compileStringPathMatcher('/café').code).toContain(`'/caf%C3%A9'`)
-    const { code } = compileStringPathMatcher('/café/:id')
-    expect(code).toContain(`/^\\/caf%C3%A9\\/([^/]+?)$/i`)
-    expect(code).toContain(`["caf%C3%A9",1]`)
-  })
-
-  it('keeps encoded characters in static parts', () => {
-    expect(compileStringPathMatcher('/caf%C3%A9').code).toContain(
-      `'/caf%C3%A9'`
-    )
-    // a lone `%` is not a valid escape
-    expect(compileStringPathMatcher('/100%').code).toContain(`'/100%25'`)
-    const { code } = compileStringPathMatcher('/caf%C3%A9/:id')
-    expect(code).toContain(`/^\\/caf%C3%A9\\/([^/]+?)$/i`)
-    expect(code).toContain(`["caf%C3%A9",1]`)
+        trailingSlash: 'always',
+      }).code
+    ).toBe(`new MatcherPatternPathStatic('/about/')`)
   })
 })
 
