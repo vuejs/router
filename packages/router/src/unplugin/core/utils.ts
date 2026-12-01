@@ -149,7 +149,10 @@ export function getPascalCaseRouteName(node: TreeNode): string {
     })
     .join('')
 
-  if (node.value.components.size && node.children.has('index')) {
+  if (
+    node.value.components.size &&
+    node.children.values().some(child => child.value.isIndex)
+  ) {
     name += 'Parent'
   }
 
@@ -173,7 +176,7 @@ export function getFileBasedRouteName(node: TreeNode): string {
   return (
     getFileBasedRouteName(node.parent) +
     '/' +
-    (node.value.rawSegment === 'index' ? '' : node.value.rawSegment)
+    (node.value.isIndex ? '' : node.value.rawSegment)
   )
 }
 

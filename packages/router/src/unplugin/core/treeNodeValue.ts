@@ -317,8 +317,7 @@ class _TreeNodeValueBase {
     let value = ''
     // index.vue (home).vue
     if (!this.pathSegment) {
-      value +=
-        '<index>' + (this.rawSegment === 'index' ? '' : ' ' + this.rawSegment)
+      value += '<index>' + (this.isIndex ? '' : ' ' + this.rawSegment)
     } else {
       value += this.pathSegment
     }
@@ -340,6 +339,14 @@ class _TreeNodeValueBase {
 
   isGroup(): this is TreeNodeValueGroup {
     return this._type === TreeNodeType.group
+  }
+
+  /**
+   * Whether this node is the index route of its parent, e.g. `index.vue` or
+   * an inserted empty path. A parsed `index` path is not.
+   */
+  get isIndex(): boolean {
+    return this.isStatic() && !this.pathSegment
   }
 
   get overrides(): RouteRecordOverride {

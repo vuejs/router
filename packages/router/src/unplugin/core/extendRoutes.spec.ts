@@ -45,6 +45,14 @@ describe('EditableTreeNode', () => {
     expect(tree.children.get('foo')?.path).toBe('/foo')
   })
 
+  it('names an inserted index path like any static path', () => {
+    const editable = new EditableTreeNode(new PrefixTree(RESOLVED_OPTIONS))
+
+    const node = editable.insert('index', 'index.vue')
+    expect(node.fullPath).toBe('/index')
+    expect(node.name).toBe('/index')
+  })
+
   it('can unset a route name with false', () => {
     const tree = new PrefixTree(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
