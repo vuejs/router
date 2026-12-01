@@ -566,7 +566,7 @@ describe('Vapor RouterView', () => {
         setup(_props, { expose }) {
           trackNavigations()
           onActivated(() => events.push('activated:VdomA'))
-          expose({ id: 'A', msg: 'hi' })
+          expose(Object.freeze({ id: 'A', msg: 'hi' }))
           return () => h('p', 'VdomA')
         },
       })
@@ -618,8 +618,59 @@ describe('Vapor RouterView', () => {
       await nextTick()
       await nextTick()
       expect(view.value.msg).toBe('hi')
+      expect(Object.keys(view.value)).toEqual(['id', 'msg'])
       expect(enterCalls).toEqual(['A', 'A'])
       expect(events).toEqual(['activated:VdomA', 'settled:0:/a dom="VdomA"'])
+    })
+
+    it('updates cached route props before descendant onActivated hooks', async () => {
+      const User = defineVaporComponent({
+        props: { id: String },
+        setup(props) {
+          onActivated(() => events.push(`activated:${props.id}`))
+        },
+        render: compileVapor('<p>U:{{ $props.id }}</p>'),
+      })
+      const { go } = await setup(
+        [
+          { path: '/user/:id', component: User, props: true },
+          { path: '/other', component: staticPage('Other') },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <KeepAlive><component :is="Component" /></KeepAlive>
+        </RouterView>`
+      )
+      await go('/user/1')
+      expect(dom()).toBe('U:1')
+      await go('/other')
+      await go('/user/2')
+      expect(dom()).toBe('U:2')
+      expect(events).toContain('activated:2')
+    })
+
+    it('refreshes route props when RouterView name changes', async () => {
+      const Shared = defineVaporComponent({
+        props: { label: String },
+        render: compileVapor('<p>{{ $props.label }}</p>'),
+      })
+      const viewName = ref('default')
+      const { go } = await setup(
+        [
+          {
+            path: '/s',
+            components: { default: Shared, aside: Shared },
+            props: { default: { label: 'main' }, aside: { label: 'side' } },
+          },
+        ],
+        '<RouterView :name="viewName" />',
+        () => ({ viewName })
+      )
+      await go('/s')
+      expect(dom()).toBe('main')
+      viewName.value = 'aside'
+      await nextTick()
+      await nextTick()
+      expect(dom()).toBe('side')
     })
   })
 

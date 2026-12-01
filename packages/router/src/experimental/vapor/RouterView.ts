@@ -22,7 +22,26 @@ import {
   type RouterViewDevtoolsContext,
   type RouterViewProps,
 } from '../../RouterView'
-import { assign, isBrowser } from '../../utils'
+import { assign, isArray, isBrowser } from '../../utils'
+
+function findBlockNode(block: unknown): Node | undefined {
+  if (!block) return
+  if (typeof Node !== 'undefined' && block instanceof Node) return block
+  if (isArray(block)) {
+    for (let i = 0; i < block.length; i++) {
+      const node = findBlockNode(block[i])
+      if (node) return node
+    }
+    return
+  }
+  if (typeof block === 'object') {
+    if ('block' in block)
+      return findBlockNode((block as { block: unknown }).block)
+    if ('nodes' in block)
+      return findBlockNode((block as { nodes: unknown }).nodes)
+  }
+  return undefined
+}
 
 export type { RouterViewProps }
 
@@ -72,6 +91,9 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
     // current active view state checked by settleView
     let view: ViewState | undefined
     let lastComponent: VaporComponent | undefined
+    let activeRoot: Node | undefined
+    let tick = 0
+    const syncTick = shallowRef(0)
 
     const settleView = () => {
       const route = routeToDisplay.value
@@ -142,14 +164,23 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
               routeProps.value = next
             }
           }
+          const isActiveWrapper = () => {
+            if (!state.mounted) {
+              return view === state && !state.deactivated
+            }
+            const root = activeRoot && findBlockNode(instance)?.getRootNode()
+            return root
+              ? root === activeRoot
+              : view === state && !state.deactivated
+          }
           watch(
-            [routeToDisplay, matchedRouteRef],
+            [routeToDisplay, matchedRouteRef, () => props.name, syncTick],
             () => {
-              if (!state.deactivated && view === state) {
+              if (isActiveWrapper()) {
                 syncRouteProps()
               }
             },
-            { flush: 'post' }
+            { flush: 'pre' }
           )
           const exposed = interop
             ? new Proxy(
@@ -163,16 +194,21 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
                     !!childExposed && Reflect.has(childExposed, key),
                   ownKeys: () =>
                     childExposed ? Reflect.ownKeys(childExposed) : [],
-                  getOwnPropertyDescriptor: (_, key) =>
-                    childExposed
-                      ? Reflect.getOwnPropertyDescriptor(childExposed, key)
-                      : undefined,
+                  getOwnPropertyDescriptor: (_, key) => {
+                    const desc =
+                      childExposed &&
+                      Reflect.getOwnPropertyDescriptor(childExposed, key)
+                    return desc ? { ...desc, configurable: true } : undefined
+                  },
                 }
               )
             : instance.exposed
           if (exposed) expose(exposed)
-          if (!interop) {
-            onMounted(() => {
+          onMounted(() => {
+            if (!activeRoot) {
+              activeRoot = findBlockNode(instance)?.getRootNode()
+            }
+            if (!interop) {
               state.mounted = true
               state.deactivated = false
               view = state
@@ -187,8 +223,9 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
                 } satisfies RouterViewDevtoolsContext
               }
               settleView()
-            })
-          } else {
+            }
+          })
+          if (interop) {
             // VDOM component through vaporInteropPlugin
             settleView()
           }
@@ -231,6 +268,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
           view = undefined
           viewRef.value = null
         }
+        syncTick.value = ++tick
         return getViewWrapper(Component) as unknown as Block
       },
       get route() {
