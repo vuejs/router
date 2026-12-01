@@ -130,6 +130,15 @@ function paramToName({ paramName, modifier, isSplat }: TreePathParam) {
   }`
 }
 
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    // e.g. a lone `%` from `[x+25]`
+    return text
+  }
+}
+
 /**
  * Creates a name based of the node path segments.
  *
@@ -142,7 +151,8 @@ export function getPascalCaseRouteName(node: TreeNode): string {
   let name = node.value.subSegments
     .map(segment => {
       if (typeof segment === 'string') {
-        return pascalCase(segment)
+        // static parts of file segments are encoded
+        return pascalCase(safeDecode(segment))
       }
       // else it's a param
       return paramToName(segment)

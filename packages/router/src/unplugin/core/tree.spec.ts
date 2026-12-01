@@ -6,6 +6,7 @@ import { collectDuplicatedRouteNodes, PrefixTree } from './tree'
 import { TreeNodeType, type TreePathParam } from './treeNodeValue'
 import { resolve } from 'pathe'
 import { mockWarn } from '../../tests/vitest-mock-warn'
+import { getPascalCaseRouteName } from './utils'
 
 describe('Tree', () => {
   const RESOLVED_OPTIONS = resolveOptions({
@@ -1680,6 +1681,14 @@ describe('Tree', () => {
 
   // TODO: check warns with different order
   it.todo(`warns when a group's path conflicts with an existing file`)
+
+  it('uses decoded segments in pascal case names', () => {
+    const tree = new PrefixTree(
+      resolveOptions({ getRouteName: getPascalCaseRouteName })
+    )
+    expect(tree.insert('café', 'café.vue').name).toBe('Café')
+    expect(tree.insert('[x+25]', '[x+25].vue').name).toBe('%')
+  })
 
   describe('dot nesting', () => {
     it('transforms dots into nested routes by default', () => {
