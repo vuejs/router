@@ -67,6 +67,17 @@ router.push({ path: `/user/${username}` }) // [!code --]
 
 :::
 
+## Paths in route definitions
+
+A path set with `definePage({ path })` or `alias` can be encoded or not, like a string location. The router encodes the characters that need it and keeps the percent encoded sequences, so these two routes match the same URL:
+
+```ts
+definePage({ path: '/user/café' }) // matches /user/caf%C3%A9
+definePage({ path: '/user/caf%C3%A9' }) // matches /user/caf%C3%A9
+```
+
+A `%` that does not start a percent encoded sequence is encoded as `%25`. A route with the path `/100%` matches `/100%25`. It does not match `router.push('/100%')`, because a string location keeps a lone `%` as it is. Write `/100%25` in the location.
+
 ## Query
 
 Give decoded query values. The router encodes them, and it decodes them again in `route.query`:

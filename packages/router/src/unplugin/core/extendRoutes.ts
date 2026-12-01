@@ -34,8 +34,10 @@ export class EditableTreeNode {
    * Inserts a new route as a child of this route. This route cannot use `definePage()`. If it was meant to be included,
    * add it to the `routesFolder` option.
    *
-   * @param path - path segment to insert. Note this is relative to the current route. **It shouldn't start with `/`**. If it does, it will be added to the root of the tree.
-   * @param filePath - file path
+   * @param path - URL path relative to the current route, e.g. `users/:id`. It is not a file name: use `''` for
+   * the index route (`'index'` gives `/index`). A leading `/` makes the URL path absolute, but the new route is
+   * still a child of this route in the tree.
+   * @param filePath - path of the component file
    * @returns the new editable route node
    */
   insert(path: string, filePath: string) {

@@ -38,6 +38,17 @@ export type {
 
 export { DEFAULT_OPTIONS }
 
+export {
+  compileFilePathMatcher,
+  compileStringPathMatcher,
+} from './codegen/compilePathMatcher'
+export type {
+  CompileFilePathMatcherOptions,
+  CompileStringPathMatcherOptions,
+  CompiledPathMatcher,
+} from './codegen/compilePathMatcher'
+export { comparePathScore } from './codegen/generateRouteResolver'
+
 export { AutoExportLoaders } from '../experimental/data-loaders/auto-exports'
 export type { AutoExportLoadersOptions } from '../experimental/data-loaders/auto-exports'
 

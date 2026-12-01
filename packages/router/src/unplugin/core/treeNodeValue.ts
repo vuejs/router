@@ -317,8 +317,7 @@ class _TreeNodeValueBase {
     let value = ''
     // index.vue (home).vue
     if (!this.pathSegment) {
-      value +=
-        '<index>' + (this.rawSegment === 'index' ? '' : ' ' + this.rawSegment)
+      value += '<index>' + (this.isIndex ? '' : ' ' + this.rawSegment)
     } else {
       value += this.pathSegment
     }
@@ -340,6 +339,14 @@ class _TreeNodeValueBase {
 
   isGroup(): this is TreeNodeValueGroup {
     return this._type === TreeNodeType.group
+  }
+
+  /**
+   * Whether this node is the index route of its parent, e.g. `index.vue` or
+   * an inserted empty path. A parsed `index` path is not.
+   */
+  get isIndex(): boolean {
+    return this.isStatic() && !this.pathSegment
   }
 
   get overrides(): RouteRecordOverride {
@@ -664,12 +671,12 @@ export function createTreeNodeValue(
   parent?: TreeNodeValue,
   opts: TreeNodeValueOptions = {}
 ): TreeNodeValue {
-  if (!segment || segment === 'index') {
-    return new TreeNodeValueStatic(segment, parent, '')
-  }
-
   // ensure default options
   const options = resolveTreeNodeValueOptions(opts)
+
+  if (!segment || (segment === 'index' && options.format === 'file')) {
+    return new TreeNodeValueStatic(segment, parent, '')
+  }
 
   // extract the group between parentheses
   const openingPar = segment.indexOf('(')
@@ -1000,6 +1007,8 @@ const enum ParseRawPathSegmentState {
 }
 
 const IS_MODIFIER_RE = /[+*?]/
+// `%` encoded by `encodePath()` in front of a valid escape, e.g. `%25C3`
+const ENC_PERCENT_SEQUENCE_RE = /%25([0-9A-Fa-f]{2})/g
 
 /**
  * Parses a raw path segment like the `:id` in a route `/users/:id`.
@@ -1024,8 +1033,13 @@ function parseRawPathSegment(
 
   function consumeBuffer() {
     if (state === ParseRawPathSegmentState.static) {
-      // skip empty parts around params, like the file parser
-      if (buffer) subSegments.push(buffer)
+      // skip empty parts around params, like the file parser. Matchers compare
+      // encoded urls, the path keeps the characters as written. Existing
+      // percent encoded sequences are kept, like `new URL()` does
+      if (buffer)
+        subSegments.push(
+          encodePath(buffer).replace(ENC_PERCENT_SEQUENCE_RE, '%$1')
+        )
     } else if (
       state === ParseRawPathSegmentState.param ||
       state === ParseRawPathSegmentState.regexp ||

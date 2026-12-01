@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { joinPath, trimExtension } from './utils'
+import { getPascalCaseRouteName, joinPath, trimExtension } from './utils'
+import { PrefixTree } from './tree'
+import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 
 describe('utils', () => {
   describe('trimExtension', () => {
@@ -53,6 +55,19 @@ describe('utils', () => {
       expect(joinPath('/foo/', 'bar/')).toBe('/foo/bar/')
       expect(joinPath('/foo/', 'bar', 'baz/')).toBe('/foo/bar/baz/')
       expect(joinPath('/foo/', 'bar/', 'baz/')).toBe('/foo/bar/baz/')
+    })
+  })
+
+  describe('getPascalCaseRouteName', () => {
+    it('adds Parent with an index child and strips groups', () => {
+      const tree = new PrefixTree(resolveOptions(DEFAULT_OPTIONS))
+      const parent = tree.insert('thing', 'thing.vue')
+      const index = tree.insert('thing/index', 'thing/index.vue')
+      const group = tree.insert('(home)', '(home).vue')
+
+      expect(getPascalCaseRouteName(parent)).toBe('ThingParent')
+      expect(getPascalCaseRouteName(index)).toBe('Thing')
+      expect(getPascalCaseRouteName(group)).toBe('Root')
     })
   })
 })
