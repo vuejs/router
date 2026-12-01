@@ -664,12 +664,12 @@ export function createTreeNodeValue(
   parent?: TreeNodeValue,
   opts: TreeNodeValueOptions = {}
 ): TreeNodeValue {
-  if (!segment || segment === 'index') {
-    return new TreeNodeValueStatic(segment, parent, '')
-  }
-
   // ensure default options
   const options = resolveTreeNodeValueOptions(opts)
+
+  if (!segment || (segment === 'index' && options.format === 'file')) {
+    return new TreeNodeValueStatic(segment, parent, '')
+  }
 
   // extract the group between parentheses
   const openingPar = segment.indexOf('(')

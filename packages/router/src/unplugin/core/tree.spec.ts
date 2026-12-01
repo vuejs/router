@@ -1475,6 +1475,11 @@ describe('Tree', () => {
       expect(node.fullPath).toBe('/foo\\:bar')
     })
 
+    it('keeps a literal index in a parsed path', () => {
+      const node = new PrefixTree(RESOLVED_OPTIONS).insertParsedPath('index')
+      expect(node.fullPath).toBe('/index')
+    })
+
     it('keeps the slash in the group of a leading optional param of a parsed path', () => {
       const node = new PrefixTree(RESOLVED_OPTIONS).insertParsedPath(':id?/foo')
       expect(node.regexp).toBe('/^(?:\\/([^/]+?))?\\/foo$/')
