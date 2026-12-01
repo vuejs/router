@@ -342,18 +342,6 @@ ${indentStr}},`
 }
 
 /**
- * Whether the node needs `MatcherPatternPathDynamic` instead of
- * `MatcherPatternPathStatic`.
- */
-export function usesDynamicPathMatcher(node: TreeNode): boolean {
-  // the static matcher is strict, it cannot ignore the trailing slash
-  return (
-    node.pathParams.length > 0 ||
-    (node.options.trailingSlash === 'ignore' && node.fullPath !== '/')
-  )
-}
-
-/**
  * Generates the `new MatcherPatternPath*()` expression of a TreeNode.
  */
 export function generatePathMatcher(
@@ -362,7 +350,7 @@ export function generatePathMatcher(
   paramParsersMap: ParamParsersMap
 ): string {
   const { trailingSlash } = node.options
-  if (usesDynamicPathMatcher(node)) {
+  if (node.isDynamicPath) {
     return `new MatcherPatternPathDynamic(
     ${node.regexp},
     ${generatePathParamsOptions(node.pathParams, importsMap, paramParsersMap)},

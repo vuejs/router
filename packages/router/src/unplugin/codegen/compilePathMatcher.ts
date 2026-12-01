@@ -3,10 +3,7 @@ import { ImportsMap } from '../core/utils'
 import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
 import { NATIVE_PARAM_PARSERS } from './generateParamParsers'
-import {
-  generatePathMatcher,
-  usesDynamicPathMatcher,
-} from './generateRouteResolver'
+import { generatePathMatcher } from './generateRouteResolver'
 
 /**
  * Options of {@link compileStringPathMatcher}.
@@ -102,7 +99,7 @@ function compileNode(node: TreeNode): CompiledPathMatcher {
     .getImportList('vue-router/experimental')
     .map(({ name }) => name)
   imports.unshift(
-    usesDynamicPathMatcher(node)
+    node.isDynamicPath
       ? 'MatcherPatternPathDynamic'
       : 'MatcherPatternPathStatic'
   )

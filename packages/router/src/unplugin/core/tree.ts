@@ -539,6 +539,18 @@ export class TreeNode {
   }
 
   /**
+   * Whether the node needs `MatcherPatternPathDynamic` instead of
+   * `MatcherPatternPathStatic`.
+   */
+  get isDynamicPath(): boolean {
+    // the static matcher is strict, it cannot ignore the trailing slash
+    return (
+      this.pathParams.length > 0 ||
+      (this.options.trailingSlash === 'ignore' && this.fullPath !== '/')
+    )
+  }
+
+  /**
    * Returns an array of matcher parts that is consumed by
    * MatcherPatternPathDynamic to render the path.
    */
