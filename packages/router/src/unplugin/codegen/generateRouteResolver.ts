@@ -43,7 +43,7 @@ function isLastScoreNegative(score: number[][]): boolean {
 
 /**
  * Compares two path scores, e.g. the `score` returned by
- * {@link compilePathMatcher}. Use it with `Array.prototype.sort()` to order
+ * {@link compileFilePathMatcher}. Use it with `Array.prototype.sort()` to order
  * the records given to `createFixedResolver()`.
  *
  * @param a - score of the first path

@@ -176,6 +176,13 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Define the param parser or use one of the native parsers.',
     },
 
+    // --- codegen/compilePathMatcher.ts ---
+    VUE_ROUTER_B0031: {
+      why: (p: { parser: string; path: string }) =>
+        `Custom param parser "${p.parser}" in "${p.path}" is not supported yet by compileFilePathMatcher(). The param has no parser.`,
+      fix: 'Use a native parser (int, bool) or parse the param in your own code.',
+    },
+
     // --- codegen/generateRouteResolver.ts ---
     VUE_ROUTER_B0026: {
       why: (p: { path: string; filePath: string; childFilePaths: string }) =>

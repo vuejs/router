@@ -1,21 +1,30 @@
-import { PrefixTree } from '../core/tree'
+import { PrefixTree, type TreeNode } from '../core/tree'
 import { ImportsMap } from '../core/utils'
 import { resolveOptions, type Options } from '../options'
+import { diagnostics } from '../diagnostics'
+import { NATIVE_PARAM_PARSERS } from './generateParamParsers'
 import {
   generatePathMatcher,
   usesDynamicPathMatcher,
 } from './generateRouteResolver'
 
 /**
- * Options of {@link compilePathMatcher}.
+ * Options of {@link compileStringPathMatcher}.
  */
-export interface CompilePathMatcherOptions extends Pick<
+export interface CompileStringPathMatcherOptions extends Pick<
   Options,
   'caseSensitive' | 'trailingSlash'
 > {}
 
 /**
- * Path matcher compiled by {@link compilePathMatcher}.
+ * Options of {@link compileFilePathMatcher}.
+ */
+export interface CompileFilePathMatcherOptions
+  extends CompileStringPathMatcherOptions, Pick<Options, 'pathParser'> {}
+
+/**
+ * Path matcher compiled by {@link compileFilePathMatcher} or
+ * {@link compileStringPathMatcher}.
  */
 export interface CompiledPathMatcher {
   /**
@@ -25,9 +34,9 @@ export interface CompiledPathMatcher {
   code: string
 
   /**
-   * Class used in {@link code}. Import it from `vue-router/experimental`.
+   * Names used in {@link code}. Import them from `vue-router/experimental`.
    */
-  matcher: 'MatcherPatternPathStatic' | 'MatcherPatternPathDynamic'
+  imports: string[]
 
   /**
    * Params of the path, in order.
@@ -41,26 +50,66 @@ export interface CompiledPathMatcher {
 }
 
 /**
- * Compiles a path in the vue-router syntax (e.g. `/users/:id(\\d+)?`) into
- * the code of a path matcher for `createFixedResolver()`. Use it to generate
- * a resolver from routes that do not come from files.
+ * Compiles a path in the file syntax (e.g. `users/[id=int]/[[tab]]`) into the
+ * code of a path matcher for `createFixedResolver()`. This is the syntax of
+ * the files in the pages folder, without the extension. Prefer it to
+ * {@link compileStringPathMatcher}: it supports param parsers. Use it to
+ * generate a resolver from routes that do not come from files.
+ *
+ * @param path - path of the route, relative to the pages folder
+ * @param options - same as the options of the plugin
+ */
+export function compileFilePathMatcher(
+  path: string,
+  options: CompileFilePathMatcherOptions = {}
+): CompiledPathMatcher {
+  const node = new PrefixTree(resolveOptions(options)).insert(
+    path.replace(/^\//, ''),
+    path
+  )
+  for (const param of node.pathParams) {
+    if (param.parser && !NATIVE_PARAM_PARSERS.includes(param.parser)) {
+      diagnostics.VUE_ROUTER_B0031({ parser: param.parser, path })
+    }
+  }
+  return compileNode(node)
+}
+
+/**
+ * Compiles a path in the string syntax of `createRouter()` (e.g.
+ * `/users/:id(\\d+)?`) into the code of a path matcher for
+ * `createFixedResolver()`. Prefer {@link compileFilePathMatcher}.
  *
  * @param path - full path of the route, starting with `/`
  * @param options - same as the options of the plugin
  */
-export function compilePathMatcher(
+export function compileStringPathMatcher(
   path: string,
-  options: CompilePathMatcherOptions = {}
+  options: CompileStringPathMatcherOptions = {}
 ): CompiledPathMatcher {
-  const node = new PrefixTree(resolveOptions(options)).insertParsedPath(
-    path.replace(/^\//, '')
+  return compileNode(
+    new PrefixTree(resolveOptions(options)).insertParsedPath(
+      path.replace(/^\//, '')
+    )
+  )
+}
+
+function compileNode(node: TreeNode): CompiledPathMatcher {
+  const importsMap = new ImportsMap()
+  // custom parsers are not supported: no parsers map
+  const code = generatePathMatcher(node, importsMap, new Map())
+  const imports = importsMap
+    .getImportList('vue-router/experimental')
+    .map(({ name }) => name)
+  imports.unshift(
+    usesDynamicPathMatcher(node)
+      ? 'MatcherPatternPathDynamic'
+      : 'MatcherPatternPathStatic'
   )
 
   return {
-    code: generatePathMatcher(node, new ImportsMap(), new Map()),
-    matcher: usesDynamicPathMatcher(node)
-      ? 'MatcherPatternPathDynamic'
-      : 'MatcherPatternPathStatic',
+    code,
+    imports,
     params: node.pathParams.map(({ paramName, optional, repeatable }) => ({
       name: paramName,
       optional,

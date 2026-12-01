@@ -38,9 +38,13 @@ export type {
 
 export { DEFAULT_OPTIONS }
 
-export { compilePathMatcher } from './codegen/compilePathMatcher'
+export {
+  compileFilePathMatcher,
+  compileStringPathMatcher,
+} from './codegen/compilePathMatcher'
 export type {
-  CompilePathMatcherOptions,
+  CompileFilePathMatcherOptions,
+  CompileStringPathMatcherOptions,
   CompiledPathMatcher,
 } from './codegen/compilePathMatcher'
 export { comparePathScore } from './codegen/generateRouteResolver'
