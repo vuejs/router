@@ -663,6 +663,42 @@ describe('Vapor RouterView', () => {
       )
     })
 
+    it('Transition out-in + keyed views', async () => {
+      const { go } = await setup(
+        [{ path: '/u/:id', component: page('U') }],
+        `<RouterView v-slot="{ Component, route }">
+          <Transition mode="out-in">
+            <component :is="Component" :key="route.path" />
+          </Transition>
+        </RouterView>`
+      )
+      await go('/u/1')
+      await vi.waitFor(() => expect(dom()).toBe('U /u/1'))
+      await go('/u/2')
+      await vi.waitFor(() =>
+        expect(events).toEqual(['mounted:U', 'settled:0:/u/2 dom="U /u/2"'])
+      )
+    })
+
+    it('Transition out-in + KeepAlive + keyed views', async () => {
+      const { go } = await setup(
+        [{ path: '/u/:id', component: page('U') }],
+        `<RouterView v-slot="{ Component, route }">
+          <Transition mode="out-in">
+            <KeepAlive><component :is="Component" :key="route.path" /></KeepAlive>
+          </Transition>
+        </RouterView>`
+      )
+      await go('/u/1')
+      await vi.waitFor(() => expect(dom()).toBe('U /u/1'))
+      await go('/u/2')
+      await vi.waitFor(() => expect(dom()).toBe('U /u/2'))
+      await go('/u/1')
+      await vi.waitFor(() =>
+        expect(events).toEqual(['activated:U', 'settled:0:/u/1 dom="U /u/1"'])
+      )
+    })
+
     it('Transition out-in + KeepAlive', async () => {
       const { go } = await setup(
         [

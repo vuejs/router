@@ -5,6 +5,7 @@ import {
   defineVaporComponent,
   nextTick,
   onActivated,
+  onDeactivated,
   onMounted,
   onUnmounted,
   watch,
@@ -58,16 +59,14 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
     }
 
     const setRef = createTemplateRefSetter()
-    // wrapper of the last mounted or activated view
-    let active: VaporComponent | undefined
+    // mounted or activated view. Unset while a Transition out-in leaves: the
+    // new view (e.g. keyed) is mounted or activated later
+    let active: Block | undefined
 
     const settleView = () => {
       const route = routeToDisplay.value
       nextTick(() => {
-        // Transition out-in mounts or activates the new view later
-        if (active && active === getViewWrapper()) {
-          settle(route)
-        }
+        if (active) settle(route)
       })
     }
     // reused views
@@ -126,13 +125,19 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
                 } satisfies RouterViewDevtoolsContext
               }
               const activate = () => {
-                active = Wrapper
+                active = instance
                 // KeepAlive restores a view created before others
                 setRef(instance, viewRef)
                 settleView()
               }
+              const deactivate = () => {
+                // Transition in-out mounts the new view first
+                if (active === instance) active = undefined
+              }
               onMounted(activate)
               onActivated(activate)
+              onDeactivated(deactivate)
+              onUnmounted(deactivate)
               // template refs on `<component>` get the view
               if ((instance as VaporComponentInstance).exposed) {
                 expose((instance as VaporComponentInstance).exposed!)
