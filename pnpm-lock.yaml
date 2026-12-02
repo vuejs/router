@@ -493,9 +493,6 @@ importers:
       connect-history-api-fallback:
         specifier: ^2.0.0
         version: 2.0.0
-      faked-promise:
-        specifier: ^2.2.2
-        version: 2.2.2
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
@@ -2428,9 +2425,6 @@ packages:
 
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
-
-  faked-promise@2.2.2:
-    resolution: {integrity: sha512-1kaSWavyNHJw83/aJ0dZAhKWID/FAED9vlgBa43kW8Vb61BSXORXf8f9W6NJ7qepTtlPSaJc557qkpxT1HCUBw==}
 
   fast-string-truncated-width@1.2.1:
     resolution: {integrity: sha512-Q9acT/+Uu3GwGj+5w/zsGuQjh9O1TyywhIwAxHudtWrgF09nHOPrvTLhQevPbttcxjr/SNN7mJmfOw/B1bXgow==}
@@ -5381,8 +5375,6 @@ snapshots:
       is-extendable: 0.1.1
 
   extend@3.0.2: {}
-
-  faked-promise@2.2.2: {}
 
   fast-string-truncated-width@1.2.1: {}
 
