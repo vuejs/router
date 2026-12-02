@@ -986,6 +986,23 @@ describe('Router', () => {
       )
     })
 
+    it('merges the state of a redirect record with the state of the location', async () => {
+      const { router } = await newRouter({
+        history: createWebHistory(),
+        routes: [
+          { path: '/', component: components.Home },
+          { path: '/other', component: components.Foo },
+          {
+            path: '/redirect',
+            redirect: { path: '/other', state: { fromRecord: true } },
+          },
+        ],
+      })
+      await router.push({ path: '/redirect', state: { a: 'a' } })
+      expect(router.currentRoute.value.fullPath).toBe('/other')
+      expect(history.state).toMatchObject({ fromRecord: true, a: 'a' })
+    })
+
     it('handles a double redirect from route record', async () => {
       const { router } = await newRouter()
       await expect(router.push('/to-foo2')).resolves.toEqual(undefined)
