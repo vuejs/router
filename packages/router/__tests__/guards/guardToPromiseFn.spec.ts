@@ -33,7 +33,7 @@ describe('guardToPromiseFn', () => {
 
   describe('returned value', () => {
     it('calls the guard with to, from, and next', async () => {
-      const spy = vi.fn((_to, _from) => {})
+      const spy = vi.fn<NavigationGuard>((_to, _from) => {})
       await runGuard(spy)
       expect(spy).toHaveBeenCalledWith(to, from, expect.any(Function))
     })

@@ -4,7 +4,10 @@
 import { delay, newRouter as createRouter } from '../utils'
 import type { RouteRecordRaw } from '../../src/types'
 import { vi, describe, expect, it } from 'vitest'
-import type { RouteLocationRaw } from '../../src/typed-routes/route-location'
+import type {
+  RouteLocationNormalized,
+  RouteLocationRaw,
+} from '../../src/typed-routes/route-location'
 
 const Home = { template: `<div>Home</div>` }
 const Foo = { template: `<div>Foo</div>` }
@@ -77,7 +80,9 @@ describe('router.beforeEach', () => {
     const router = createRouter({ routes })
     await router.push('/foo')
     // only allow going to /other
-    const spy = vi.fn(to => (to.fullPath === '/other' ? undefined : '/other'))
+    const spy = vi.fn((to: RouteLocationNormalized) =>
+      to.fullPath === '/other' ? undefined : '/other'
+    )
     router.beforeEach(spy)
     await router.push('/')
     // the guards run again for the redirect, from the same location
@@ -117,7 +122,7 @@ describe('router.beforeEach', () => {
     async function assertRedirect(redirectFn: (i: string) => RouteLocationRaw) {
       const router = createRouter({ routes })
       await router.push('/')
-      const spy = vi.fn(to => {
+      const spy = vi.fn((to: RouteLocationNormalized) => {
         const i = Number(to.params.i)
         return i < 3 ? redirectFn(String(i + 1)) : undefined
       })
