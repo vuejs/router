@@ -3,281 +3,135 @@
  */
 import { createRouter } from '../../src/router'
 import { createMemoryHistory } from '../../src/history/memory'
-import { createApp, defineComponent } from 'vue'
+import type { RouteRecordRaw } from '../../src/types'
+import { defineComponent } from 'vue'
+import { mount } from '@vue/test-utils'
 import { vi, describe, expect, it } from 'vitest'
 
-const component = {
-  template: '<div>Generic</div>',
+const Generic = { template: '<div>Generic</div>' }
+
+/**
+ * Creates a component with an in-component guard that reports its `this`.
+ *
+ * @param guardName - guard to add to the component
+ * @param template - template of the component
+ */
+function withGuard(
+  guardName: 'beforeRouteLeave' | 'beforeRouteUpdate',
+  template = 'text'
+) {
+  // receives `this.counter`: a reference to `this` in a spy makes Vue warn
+  const guardContext = vi.fn()
+  const Component = defineComponent({
+    template,
+    data: () => ({ counter: 0 }),
+    [guardName](this: { counter: number }) {
+      guardContext(this.counter)
+    },
+  })
+  return { Component, guardContext }
+}
+
+async function mountRouter(
+  routes: RouteRecordRaw[],
+  template = '<router-view />'
+) {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  mount({ template }, { global: { plugins: [router] } })
+  await router.push('/')
+  return router
 }
 
 describe('beforeRouteLeave', () => {
   it('invokes with the component context', async () => {
-    expect.assertions(2)
-    const spy = vi.fn().mockImplementationOnce(function (
-      this: any,
-      _to,
-      _from
-    ) {
-      expect(typeof this.counter).toBe('number')
-    })
-    const WithLeave = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: spy,
-    })
+    const WithLeave = withGuard('beforeRouteLeave')
+    const router = await mountRouter([
+      { path: '/', component: Generic },
+      { path: '/leave', component: WithLeave.Component },
+    ])
 
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component },
-        { path: '/leave', component: WithLeave as any },
-      ],
-    })
-    const app = createApp({
-      template: `
-      <router-view />
-      `,
-    })
-    app.use(router)
-    const rootEl = document.createElement('div')
-    document.body.appendChild(rootEl)
-    app.mount(rootEl)
-
-    await router.isReady()
     await router.push('/leave')
     await router.push('/')
-    expect(spy).toHaveBeenCalledTimes(1)
+    expect(WithLeave.guardContext).toHaveBeenCalledExactlyOnceWith(0)
   })
 
   it('invokes with the component context with named views', async () => {
-    expect.assertions(2)
-    const WithLeaveOne = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
-    const WithLeaveTwo = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
-
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component },
+    const One = withGuard('beforeRouteLeave')
+    const Two = withGuard('beforeRouteLeave')
+    const router = await mountRouter(
+      [
+        { path: '/', component: Generic },
         {
           path: '/leave',
-          components: {
-            one: WithLeaveOne as any,
-            two: WithLeaveTwo as any,
-          },
+          components: { one: One.Component, two: Two.Component },
         },
       ],
-    })
-    const app = createApp({
-      template: `
-      <router-view name="one" />
-      <router-view name="two" />
-      `,
-    })
-    app.use(router)
-    const rootEl = document.createElement('div')
-    document.body.appendChild(rootEl)
-    app.mount(rootEl)
+      `<router-view name="one" /><router-view name="two" />`
+    )
 
-    await router.isReady()
     await router.push('/leave')
     await router.push('/')
+    expect(One.guardContext).toHaveBeenCalledExactlyOnceWith(0)
+    expect(Two.guardContext).toHaveBeenCalledExactlyOnceWith(0)
   })
 
   it('invokes with the component context with nested views', async () => {
-    expect.assertions(2)
-    const WithLeaveParent = defineComponent({
-      template: `<router-view/>`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
-    const WithLeave = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
+    const Parent = withGuard('beforeRouteLeave', `<router-view />`)
+    const Child = withGuard('beforeRouteLeave')
+    const router = await mountRouter([
+      { path: '/', component: Generic },
+      {
+        path: '/leave',
+        component: Parent.Component,
+        children: [{ path: '', component: Child.Component }],
+      },
+    ])
 
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component },
-        {
-          path: '/leave',
-          component: WithLeaveParent as any,
-          children: [
-            {
-              path: '',
-              component: WithLeave as any,
-            },
-          ],
-        },
-      ],
-    })
-    const app = createApp({
-      template: `
-      <router-view />
-      `,
-    })
-    app.use(router)
-    const rootEl = document.createElement('div')
-    document.body.appendChild(rootEl)
-    app.mount(rootEl)
-
-    await router.isReady()
     await router.push('/leave')
     await router.push('/')
+    expect(Parent.guardContext).toHaveBeenCalledExactlyOnceWith(0)
+    expect(Child.guardContext).toHaveBeenCalledExactlyOnceWith(0)
   })
 
   it('invokes with the component context with nested named views', async () => {
-    expect.assertions(3)
-    const WithLeaveParent = defineComponent({
-      template: `
-      <router-view name="one"/>
-      <router-view name="two"/>
-      `,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
-    const WithLeaveOne = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
-    const WithLeaveTwo = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteLeave: vi.fn().mockImplementationOnce(function (
-        this: any,
-        _to,
-        _from
-      ) {
-        expect(typeof this.counter).toBe('number')
-      }),
-    })
+    const Parent = withGuard(
+      'beforeRouteLeave',
+      `<router-view name="one" /><router-view name="two" />`
+    )
+    const One = withGuard('beforeRouteLeave')
+    const Two = withGuard('beforeRouteLeave')
+    const router = await mountRouter([
+      { path: '/', component: Generic },
+      {
+        path: '/leave',
+        component: Parent.Component,
+        children: [
+          {
+            path: '',
+            components: { one: One.Component, two: Two.Component },
+          },
+        ],
+      },
+    ])
 
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component },
-        {
-          path: '/leave',
-          component: WithLeaveParent as any,
-          children: [
-            {
-              path: '',
-              components: {
-                one: WithLeaveOne as any,
-                two: WithLeaveTwo as any,
-              },
-            },
-          ],
-        },
-      ],
-    })
-    const app = createApp({
-      template: `
-      <router-view />
-      `,
-    })
-    app.use(router)
-    const rootEl = document.createElement('div')
-    document.body.appendChild(rootEl)
-    app.mount(rootEl)
-
-    await router.isReady()
     await router.push('/leave')
     await router.push('/')
+    expect(Parent.guardContext).toHaveBeenCalledExactlyOnceWith(0)
+    expect(One.guardContext).toHaveBeenCalledExactlyOnceWith(0)
+    expect(Two.guardContext).toHaveBeenCalledExactlyOnceWith(0)
   })
 })
 
 describe('beforeRouteUpdate', () => {
   it('invokes with the component context', async () => {
-    expect.assertions(2)
-    const spy = vi.fn().mockImplementationOnce(function (
-      this: any,
-      _to,
-      _from
-    ) {
-      expect(typeof this.counter).toBe('number')
-    })
-    const WithParam = defineComponent({
-      template: `text`,
-      // we use data to check if the context is the right one because saving `this` in a variable logs a few warnings
-      data: () => ({ counter: 0 }),
-      beforeRouteUpdate: spy,
-    })
+    const WithParam = withGuard('beforeRouteUpdate')
+    const router = await mountRouter([
+      { path: '/', component: Generic },
+      { path: '/:id', component: WithParam.Component },
+    ])
 
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component },
-        { path: '/:id', component: WithParam },
-      ],
-    })
-    const app = createApp({
-      template: `
-      <router-view />
-      `,
-    })
-    app.use(router)
-    const rootEl = document.createElement('div')
-    document.body.appendChild(rootEl)
-    app.mount(rootEl)
-
-    await router.isReady()
     await router.push('/one')
     await router.push('/foo')
-    expect(spy).toHaveBeenCalledTimes(1)
+    expect(WithParam.guardContext).toHaveBeenCalledExactlyOnceWith(0)
   })
 })

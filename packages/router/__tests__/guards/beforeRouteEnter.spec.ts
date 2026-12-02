@@ -2,90 +2,60 @@
  * @vitest-environment happy-dom
  */
 import fakePromise from 'faked-promise'
-import { noGuard, newRouter as createRouter } from '../utils'
+import { delay, newRouter as createRouter } from '../utils'
 import type { RouteRecordRaw } from '../../src/types'
-import type { NavigationGuard } from '../../src/typed-routes'
+import { NavigationFailureType } from '../../src/errors'
 import { vi, describe, expect, it, beforeEach } from 'vitest'
 
 const Home = { template: `<div>Home</div>` }
 const Foo = { template: `<div>Foo</div>` }
 
-const beforeRouteEnter = vi.fn<NavigationGuard>()
+const beforeRouteEnter = vi.fn()
 const named = {
   default: vi.fn(),
   other: vi.fn(),
 }
-
 const nested = {
   parent: vi.fn(),
-  nestedEmpty: vi.fn(),
-  nestedA: vi.fn(),
-  nestedAbs: vi.fn(),
-  nestedNested: vi.fn(),
-  nestedNestedFoo: vi.fn(),
-  nestedNestedParam: vi.fn(),
+  a: vi.fn(),
+  child: vi.fn(),
+  grandchild: vi.fn(),
+  grandchildParam: vi.fn(),
 }
 
 const routes: RouteRecordRaw[] = [
   { path: '/', component: Home },
-  { path: '/foo', component: Foo },
   {
     path: '/guard/:n',
     alias: '/guard-alias/:n',
-    component: {
-      ...Foo,
-      beforeRouteEnter,
-    },
+    component: { ...Foo, beforeRouteEnter },
   },
   {
     path: '/named',
     components: {
-      default: {
-        ...Home,
-        beforeRouteEnter: named.default,
-      },
-      other: {
-        ...Foo,
-        beforeRouteEnter: named.other,
-      },
+      default: { ...Home, beforeRouteEnter: named.default },
+      other: { ...Foo, beforeRouteEnter: named.other },
     },
   },
   {
     path: '/nested',
-    component: {
-      ...Home,
-      beforeRouteEnter: nested.parent,
-    },
+    component: { ...Home, beforeRouteEnter: nested.parent },
     children: [
       {
-        path: '',
-        name: 'nested-empty-path',
-        component: { ...Home, beforeRouteEnter: nested.nestedEmpty },
-      },
-      {
         path: 'a',
-        name: 'nested-path',
-        component: { ...Home, beforeRouteEnter: nested.nestedA },
+        component: { ...Home, beforeRouteEnter: nested.a },
       },
       {
-        path: '/abs-nested',
-        name: 'absolute-nested',
-        component: { ...Home, beforeRouteEnter: nested.nestedAbs },
-      },
-      {
-        path: 'nested',
-        name: 'nested-nested',
-        component: { ...Home, beforeRouteEnter: nested.nestedNested },
+        path: 'child',
+        component: { ...Home, beforeRouteEnter: nested.child },
         children: [
           {
             path: 'foo',
-            name: 'nested-nested-foo',
-            component: { ...Home, beforeRouteEnter: nested.nestedNestedFoo },
+            component: { ...Home, beforeRouteEnter: nested.grandchild },
           },
           {
             path: 'param/:p',
-            name: 'nested-nested-param',
-            component: { ...Home, beforeRouteEnter: nested.nestedNestedParam },
+            component: { ...Home, beforeRouteEnter: nested.grandchildParam },
           },
         ],
       },
@@ -93,88 +63,63 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
-function resetMocks() {
-  beforeRouteEnter.mockReset()
-  for (const key in named) {
-    named[key as keyof typeof named].mockReset()
-  }
-  for (const key in nested) {
-    nested[key as keyof typeof nested].mockReset()
-    nested[key as keyof typeof nested].mockImplementation(noGuard)
-  }
-}
-
 beforeEach(() => {
-  resetMocks()
+  vi.resetAllMocks()
 })
 
 describe('beforeRouteEnter', () => {
   it('calls beforeRouteEnter guards on navigation', async () => {
     const router = createRouter({ routes })
-    beforeRouteEnter.mockImplementationOnce((to, _from) => {
-      if (to.params.n !== 'valid') return false
-      return
-    })
     await router.push('/guard/valid')
     expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
   })
 
   it('does not call beforeRouteEnter guards on navigation between aliases', async () => {
     const router = createRouter({ routes })
-    const spy = vi.fn()
-    beforeRouteEnter.mockImplementation(spy)
     await router.push('/guard/valid')
     expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
     await router.push('/guard-alias/valid')
-    expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
     await router.push('/guard-alias/other')
-    expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
     await router.push('/guard/other')
     expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
   })
 
   it('calls beforeRouteEnter guards on navigation for nested views', async () => {
     const router = createRouter({ routes })
-    await router.push('/nested/nested/foo')
+    await router.push('/nested/child/foo')
     expect(nested.parent).toHaveBeenCalledTimes(1)
-    expect(nested.nestedNested).toHaveBeenCalledTimes(1)
-    expect(nested.nestedNestedFoo).toHaveBeenCalledTimes(1)
-    expect(nested.nestedAbs).not.toHaveBeenCalled()
-    expect(nested.nestedA).not.toHaveBeenCalled()
+    expect(nested.child).toHaveBeenCalledTimes(1)
+    expect(nested.grandchild).toHaveBeenCalledTimes(1)
+    expect(nested.a).not.toHaveBeenCalled()
   })
 
-  it('calls beforeRouteEnter guards on navigation for nested views', async () => {
+  it('calls beforeRouteEnter guards only on the entering nested views', async () => {
     const router = createRouter({ routes })
-    await router.push('/nested/nested/foo')
-    expect(nested.parent).toHaveBeenCalledTimes(1)
-    expect(nested.nestedNested).toHaveBeenCalledTimes(1)
-    expect(nested.nestedNestedFoo).toHaveBeenCalledTimes(1)
-  })
-
-  it('calls beforeRouteEnter guards on non-entered nested routes', async () => {
-    const router = createRouter({ routes })
-    await router.push('/nested/nested')
-    resetMocks()
-    await router.push('/nested/nested/foo')
+    await router.push('/nested/child')
+    vi.clearAllMocks()
+    await router.push('/nested/child/foo')
     expect(nested.parent).not.toHaveBeenCalled()
-    expect(nested.nestedNested).not.toHaveBeenCalled()
-    expect(nested.nestedNestedFoo).toHaveBeenCalledTimes(1)
+    expect(nested.child).not.toHaveBeenCalled()
+    expect(nested.grandchild).toHaveBeenCalledTimes(1)
+    expect(nested.grandchild).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/nested/child/foo' }),
+      expect.objectContaining({ path: '/nested/child' }),
+      expect.any(Function)
+    )
   })
 
   it('does not call beforeRouteEnter guards on param change', async () => {
     const router = createRouter({ routes })
-    await router.push('/nested/nested/param/1')
-    resetMocks()
-    await router.push('/nested/nested/param/2')
+    await router.push('/nested/child/param/1')
+    vi.clearAllMocks()
+    await router.push('/nested/child/param/2')
     expect(nested.parent).not.toHaveBeenCalled()
-    expect(nested.nestedNested).not.toHaveBeenCalled()
-    expect(nested.nestedNestedParam).not.toHaveBeenCalled()
+    expect(nested.child).not.toHaveBeenCalled()
+    expect(nested.grandchildParam).not.toHaveBeenCalled()
   })
 
   it('calls beforeRouteEnter guards on navigation for named views', async () => {
     const router = createRouter({ routes })
-    named.default.mockImplementationOnce(noGuard)
-    named.other.mockImplementationOnce(noGuard)
     await router.push('/named')
     expect(named.default).toHaveBeenCalledTimes(1)
     expect(named.other).toHaveBeenCalledTimes(1)
@@ -183,18 +128,16 @@ describe('beforeRouteEnter', () => {
 
   it('aborts navigation if one of the named views aborts', async () => {
     const router = createRouter({ routes })
-    named.default.mockImplementationOnce((_to, _from) => {
-      return false
+    named.default.mockReturnValueOnce(false)
+    await expect(router.push('/named')).resolves.toMatchObject({
+      type: NavigationFailureType.aborted,
     })
-    named.other.mockImplementationOnce(noGuard)
-    await router.push('/named').catch(_err => {}) // catch abort
     expect(named.default).toHaveBeenCalledTimes(1)
-    expect(router.currentRoute.value.fullPath).not.toBe('/named')
+    expect(router.currentRoute.value.fullPath).toBe('/')
   })
 
   it('does not call beforeRouteEnter if we were already on the page', async () => {
     const router = createRouter({ routes })
-    beforeRouteEnter.mockImplementation(noGuard)
     await router.push('/guard/one')
     expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
     await router.push('/guard/one')
@@ -204,14 +147,14 @@ describe('beforeRouteEnter', () => {
   it('waits before navigating', async () => {
     const [promise, resolve] = fakePromise()
     const router = createRouter({ routes })
-    beforeRouteEnter.mockImplementationOnce(async (_to, _from) => {
-      await promise
-      return
-    })
-    const p = router.push('/foo')
+    beforeRouteEnter.mockReturnValueOnce(promise)
+    const navigation = router.push('/guard/one')
+    // delay(0) lets the navigation run until it waits for the guard
+    await delay(0)
+    expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/')
     resolve()
-    await p
-    expect(router.currentRoute.value.fullPath).toBe('/foo')
+    await navigation
+    expect(router.currentRoute.value.fullPath).toBe('/guard/one')
   })
 })
