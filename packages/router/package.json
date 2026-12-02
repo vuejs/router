@@ -172,7 +172,6 @@
     "@vue/server-renderer": "^3.6.0-rc.16",
     "@vue/test-utils": "^2.5.1",
     "connect-history-api-fallback": "^2.0.0",
-    "faked-promise": "^2.2.2",
     "happy-dom": "^21.0.4",
     "pinia": "^4.1.0",
     "rollup": "^4.68.2",
