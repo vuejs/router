@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { noGuard, newRouter as createRouter } from '../utils'
+import { newRouter as createRouter } from '../utils'
 import type { RouteRecordRaw } from '../../src/types'
 import { vi, describe, expect, it } from 'vitest'
 
@@ -13,12 +13,11 @@ const routes: RouteRecordRaw[] = [
   { path: '/foo', component: Foo },
 ]
 
-describe('router.beforeEach', () => {
-  it('calls beforeEach guards on navigation', async () => {
+describe('router.beforeResolve', () => {
+  it('calls beforeResolve guards on navigation', async () => {
     const spy = vi.fn()
     const router = createRouter({ routes })
     router.beforeResolve(spy)
-    spy.mockImplementationOnce(noGuard)
     await router.push('/foo')
     expect(spy).toHaveBeenCalledTimes(1)
   })
