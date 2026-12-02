@@ -1102,16 +1102,21 @@ export function createRouter(options: RouterOptions): Router {
     to: RouteLocationNormalized,
     from: RouteLocationNormalized
   ): Promise<any> {
-    return guards.reduce(
-      (promise, guard) =>
-        promise.then(() => {
-          // skip the remaining guards if a newer navigation started
-          const cancelled = checkCanceledNavigation(to, from)
-          if (cancelled) throw cancelled
-          return runWithContext(guard)
-        }),
-      Promise.resolve()
-    )
+    // skip the remaining guards and steps if a newer navigation started
+    const rejectIfCancelled = () => {
+      const cancelled = checkCanceledNavigation(to, from)
+      if (cancelled) throw cancelled
+    }
+    return guards
+      .reduce(
+        (promise, guard) =>
+          promise.then(() => {
+            rejectIfCancelled()
+            return runWithContext(guard)
+          }),
+        Promise.resolve()
+      )
+      .then(rejectIfCancelled)
   }
 
   return router as Router

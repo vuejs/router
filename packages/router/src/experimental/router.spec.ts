@@ -1343,24 +1343,24 @@ describe('Experimental Router', () => {
     })
 
     it('skips the remaining guards of a cancelled navigation', async () => {
-      const [p1, r1] = fakePromise()
-      const [guardStarted, startGuard] = fakePromise()
+      const pending = Promise.withResolvers<void>()
+      const guardStarted = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const resolver = createFixedResolver(experimentalRoutes)
       const router = experimental_createRouter({ history, resolver })
       router.beforeEach(async to => {
         if (to.fullPath !== '/p/a') return
-        startGuard()
-        await p1
+        guardStarted.resolve()
+        await pending.promise
       })
       const guarded: string[] = []
       router.beforeEach(to => {
         guarded.push(to.fullPath)
       })
       const pA = router.push('/p/a')
-      await guardStarted
+      await guardStarted.promise
       await router.push('/p/b')
-      r1()
+      pending.resolve()
       await pA
       expect(guarded).toEqual(['/p/b'])
     })
