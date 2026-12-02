@@ -5,7 +5,7 @@ import {
   compileTreeNodeMatcher,
 } from './compilePathMatcher'
 import { createRouteTree } from '../core/tree'
-import { comparePathScore } from './generateRouteResolver'
+import { comparePathScore } from '../../experimental/route-resolver/matchers/path-score'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 
 describe('compileFilePathMatcher', () => {
