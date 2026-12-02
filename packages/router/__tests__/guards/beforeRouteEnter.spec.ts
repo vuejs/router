@@ -1,7 +1,6 @@
 /**
  * @vitest-environment happy-dom
  */
-import fakePromise from 'faked-promise'
 import { delay, newRouter as createRouter } from '../utils'
 import type { RouteRecordRaw } from '../../src/types'
 import { NavigationFailureType } from '../../src/errors'
@@ -145,15 +144,15 @@ describe('beforeRouteEnter', () => {
   })
 
   it('waits before navigating', async () => {
-    const [promise, resolve] = fakePromise()
+    const pending = Promise.withResolvers<void>()
     const router = createRouter({ routes })
-    beforeRouteEnter.mockReturnValueOnce(promise)
+    beforeRouteEnter.mockReturnValueOnce(pending.promise)
     const navigation = router.push('/guard/one')
     // delay(0) lets the navigation run until it waits for the guard
     await delay(0)
     expect(beforeRouteEnter).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/')
-    resolve()
+    pending.resolve()
     await navigation
     expect(router.currentRoute.value.fullPath).toBe('/guard/one')
   })

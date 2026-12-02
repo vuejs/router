@@ -7,7 +7,6 @@ import type { RouteRecordRaw } from '../../src/types'
 import { createRouter } from '../../src/router'
 import { createMemoryHistory } from '../../src/history/memory'
 import { vi, describe, expect, it, beforeEach } from 'vitest'
-import fakePromise from 'faked-promise'
 
 const nextCallbacks = {
   Default: vi.fn(),
@@ -61,10 +60,10 @@ describe('beforeRouteEnter next callback', () => {
   })
 
   it('keeps the callback of a newer navigation when an older one resumes', async () => {
-    const [authA, finishAuthA] = fakePromise()
-    const [authAStarted, startAuthA] = fakePromise()
-    const [beforeResolveB, finishBeforeResolveB] = fakePromise()
-    const [beforeResolveBStarted, startBeforeResolveB] = fakePromise()
+    const authA = Promise.withResolvers<void>()
+    const authAStarted = Promise.withResolvers<void>()
+    const beforeResolveB = Promise.withResolvers<void>()
+    const beforeResolveBStarted = Promise.withResolvers<void>()
     const { router } = factory([
       { path: '/', component: Third },
       { path: '/p/:p', component: Default },
@@ -73,25 +72,25 @@ describe('beforeRouteEnter next callback', () => {
     // navigation A waits before beforeRouteEnter
     router.beforeEach(async to => {
       if (to.params.p !== 'a') return
-      startAuthA()
-      await authA
+      authAStarted.resolve()
+      await authA.promise
     })
     // navigation B waits after beforeRouteEnter
     router.beforeResolve(async to => {
       if (to.params.p !== 'b') return
-      startBeforeResolveB()
-      await beforeResolveB
+      beforeResolveBStarted.resolve()
+      await beforeResolveB.promise
     })
 
     const navigationA = router.push('/p/a')
-    await authAStarted
+    await authAStarted.promise
     // B starts while A waits, and registers its callback
     const navigationB = router.push('/p/b')
-    await beforeResolveBStarted
+    await beforeResolveBStarted.promise
     // A resumes while B is pending: it must not drop the callback of B
-    finishAuthA()
+    authA.resolve()
     await navigationA
-    finishBeforeResolveB()
+    beforeResolveB.resolve()
     await navigationB
 
     expect(router.currentRoute.value.fullPath).toBe('/p/b')
