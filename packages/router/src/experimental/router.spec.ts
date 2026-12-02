@@ -1219,10 +1219,10 @@ describe('Experimental Router', () => {
         },
         render: () => h('p', 'page'),
       })
-      const [authA, resolveAuthA] = fakePromise()
+      const [authA, finishAuthA] = fakePromise()
       const [authAStarted, startAuthA] = fakePromise()
-      const [resolveB, resolveResolveB] = fakePromise()
-      const [resolveBStarted, startResolveB] = fakePromise()
+      const [beforeResolveB, finishBeforeResolveB] = fakePromise()
+      const [beforeResolveBStarted, startBeforeResolveB] = fakePromise()
       const resolver = createFixedResolver([
         normalizeRouteRecord({
           name: 'home',
@@ -1244,26 +1244,29 @@ describe('Experimental Router', () => {
       })
       await router.push('/')
       mount(RouterView, { global: { plugins: [router] } })
+      // navigation A waits before beforeRouteEnter
       router.beforeEach(async to => {
         if (to.fullPath !== '/p/a') return
         startAuthA()
         await authA
       })
+      // navigation B waits after beforeRouteEnter
       router.beforeResolve(async to => {
         if (to.fullPath !== '/p/b') return
-        startResolveB()
-        await resolveB
+        startBeforeResolveB()
+        await beforeResolveB
       })
 
-      const pA = router.push('/p/a')
+      const navigationA = router.push('/p/a')
       await authAStarted
-      // B runs beforeRouteEnter, then waits in beforeResolve
-      const pB = router.push('/p/b')
-      await resolveBStarted
-      resolveAuthA()
-      await pA
-      resolveResolveB()
-      await pB
+      // B starts while A waits, and registers its callback
+      const navigationB = router.push('/p/b')
+      await beforeResolveBStarted
+      // A resumes while B is pending: it must not drop the callback of B
+      finishAuthA()
+      await navigationA
+      finishBeforeResolveB()
+      await navigationB
 
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
       expect(enterCallback).toHaveBeenCalledTimes(1)
