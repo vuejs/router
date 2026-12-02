@@ -1,3 +1,16 @@
+## [5.6.1](https://github.com/vuejs/router/compare/v5.6.0...v5.6.1) (2026-12-02)
+
+### Bug Fixes
+
+- **guards:** skip in-component guards during SSR ([#2861](https://github.com/vuejs/router/issues/2861)) ([3ea73a4](https://github.com/vuejs/router/commit/3ea73a463b449ecb12a6550870c92fc59457906b))
+- **unplugin:** decode segments in pascal case route names ([#2983](https://github.com/vuejs/router/issues/2983)) ([b58c17b](https://github.com/vuejs/router/commit/b58c17b95a6a528bf88a16004ea6ddb514f382d5))
+- **unplugin:** unescape static parts of parsed paths ([#2981](https://github.com/vuejs/router/issues/2981)) ([4beb5b1](https://github.com/vuejs/router/commit/4beb5b1ddbbffe43aac4a16308253218a6d369cc))
+
+### Features
+
+- **experimental:** add trailingSlash to MatcherPatternPathStatic ([#2989](https://github.com/vuejs/router/issues/2989)) ([b69afde](https://github.com/vuejs/router/commit/b69afde15cbb83452386e0c4af2075cb27164901))
+- **unplugin:** expose compilePathMatcher and comparePathScore ([#2982](https://github.com/vuejs/router/issues/2982)) ([007e21b](https://github.com/vuejs/router/commit/007e21b503517755441ff556b73ae2356d27cd56))
+
 # [5.6.0](https://github.com/vuejs/router/compare/v5.5.3...v5.6.0) (2026-11-30)
 
 - feat(data-loaders)!: define colada loaders with query options (#2973) ([ee3cf31](https://github.com/vuejs/router/commit/ee3cf31c78784d60272e5f597553d45479c392b9)), closes [#2973](https://github.com/vuejs/router/issues/2973)
