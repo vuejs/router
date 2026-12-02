@@ -31,7 +31,10 @@
  */
 
 import fakePromise from 'faked-promise'
-import { computed, effectScope } from 'vue'
+import { computed, defineComponent, effectScope, h } from 'vue'
+import { mount } from '@vue/test-utils'
+import { RouterView } from '../RouterView'
+import type { RouteComponent } from '../types'
 import {
   experimental_createRouter,
   createFixedResolver,
@@ -1206,6 +1209,108 @@ describe('Experimental Router', () => {
 
     it('cancels pending navigations if a newer one is finished on push', async () => {
       await checkNavigationCancelledOnPush(undefined)
+    })
+
+    it('keeps the beforeRouteEnter callback of a newer navigation when an older one resumes', async () => {
+      const enterCallback = vi.fn()
+      const Page = defineComponent({
+        beforeRouteEnter(_to, _from, next) {
+          next(enterCallback)
+        },
+        render: () => h('p', 'page'),
+      })
+      const [authA, resolveAuthA] = fakePromise()
+      const [authAStarted, startAuthA] = fakePromise()
+      const [resolveB, resolveResolveB] = fakePromise()
+      const [resolveBStarted, startResolveB] = fakePromise()
+      const resolver = createFixedResolver([
+        normalizeRouteRecord({
+          name: 'home',
+          path: new MatcherPatternPathStatic('/'),
+          components: {},
+        }),
+        normalizeRouteRecord({
+          name: 'Param',
+          path: new MatcherPatternPathDynamic(/^\/p\/([^/]+)$/, { p: [{}] }, [
+            'p',
+            1,
+          ]),
+          components: { default: Page },
+        }),
+      ])
+      const router = experimental_createRouter({
+        history: createMemoryHistory(),
+        resolver,
+      })
+      await router.push('/')
+      mount(RouterView, { global: { plugins: [router] } })
+      router.beforeEach(async to => {
+        if (to.fullPath !== '/p/a') return
+        startAuthA()
+        await authA
+      })
+      router.beforeResolve(async to => {
+        if (to.fullPath !== '/p/b') return
+        startResolveB()
+        await resolveB
+      })
+
+      const pA = router.push('/p/a')
+      await authAStarted
+      // B runs beforeRouteEnter, then waits in beforeResolve
+      const pB = router.push('/p/b')
+      await resolveBStarted
+      resolveAuthA()
+      await pA
+      resolveResolveB()
+      await pB
+
+      expect(router.currentRoute.value.fullPath).toBe('/p/b')
+      expect(enterCallback).toHaveBeenCalledTimes(1)
+      expect('next()').toHaveBeenWarned()
+    })
+
+    it('handles a lazy load failure of a cancelled navigation', async () => {
+      const unhandled = vi.fn()
+      process.on('unhandledRejection', unhandled)
+      const [first, resolveFirst] = fakePromise<RouteComponent>()
+      const [second, , rejectSecond] = fakePromise<RouteComponent>()
+      const [loadStarted, startLoad] = fakePromise()
+      // not vi.fn(): spies attach a handler to the returned promise
+      const loadSecond = () => {
+        startLoad()
+        return second
+      }
+      const resolver = createFixedResolver([
+        normalizeRouteRecord({
+          name: 'home',
+          path: new MatcherPatternPathStatic('/'),
+          components: {},
+        }),
+        normalizeRouteRecord({
+          name: 'Foo',
+          path: new MatcherPatternPathStatic('/foo'),
+          components: { default: () => first, other: loadSecond },
+        }),
+      ])
+      const router = experimental_createRouter({
+        history: createMemoryHistory(),
+        resolver,
+      })
+
+      const pFoo = router.push('/foo')
+      await loadStarted
+      // the user navigates away while the chunks load
+      await router.push('/')
+      resolveFirst({})
+      rejectSecond(new Error('network error'))
+      await expect(pFoo).resolves.toMatchObject({
+        type: NavigationFailureType.cancelled,
+      })
+      await new Promise(resolve => setTimeout(resolve, 0))
+      process.off('unhandledRejection', unhandled)
+
+      expect(unhandled).not.toHaveBeenCalled()
     })
 
     async function checkNavigationCancelledOnPopstate(

@@ -4,6 +4,7 @@ import { createMemoryHistory } from '../src/history/memory'
 import type { RouterOptions } from '../src/router'
 import type { RouteComponent } from '../src/types'
 import { ticks } from './utils'
+import { NavigationFailureType } from '../src/errors'
 import type { FunctionalComponent } from 'vue'
 import { h } from 'vue'
 import { mockWarn } from './vitest-mock-warn'
@@ -295,6 +296,42 @@ describe('Lazy Loading', () => {
       path: '/',
       matched: [],
     })
+  })
+
+  it('handles a lazy load failure of a cancelled navigation', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    const [first, resolveFirst] = fakePromise<RouteComponent>()
+    const [second, , rejectSecond] = fakePromise<RouteComponent>()
+    const [loadStarted, startLoad] = fakePromise()
+    // not vi.fn(): spies attach a handler to the returned promise
+    const loadSecond = () => {
+      startLoad()
+      return second
+    }
+    const { router } = newRouter({
+      routes: [
+        { path: '/', component: {} },
+        {
+          path: '/foo',
+          components: { default: () => first, other: loadSecond },
+        },
+      ],
+    })
+
+    const pFoo = router.push('/foo')
+    await loadStarted
+    // the user navigates away while the chunks load
+    await router.push('/')
+    resolveFirst({})
+    rejectSecond(new Error('network error'))
+    await expect(pFoo).resolves.toMatchObject({
+      type: NavigationFailureType.cancelled,
+    })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    process.off('unhandledRejection', unhandled)
+
+    expect(unhandled).not.toHaveBeenCalled()
   })
 
   it('aborts the navigation if nested async fails', async () => {

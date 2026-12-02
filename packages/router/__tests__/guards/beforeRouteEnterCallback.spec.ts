@@ -7,6 +7,7 @@ import type { RouterOptions } from '../../src/router'
 import { createRouter } from '../../src/router'
 import { createMemoryHistory } from '../../src/history/memory'
 import { vi, describe, expect, it, beforeEach } from 'vitest'
+import fakePromise from 'faked-promise'
 
 const nextCallbacks = {
   Default: vi.fn(),
@@ -91,5 +92,42 @@ describe('beforeRouteEnter next callback', () => {
 
     expect(nextCallbacks.Default).toHaveBeenCalledTimes(1)
     expect(nextCallbacks.Other).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the callback of a newer navigation when an older one resumes', async () => {
+    const [authA, resolveAuthA] = fakePromise()
+    const [authAStarted, startAuthA] = fakePromise()
+    const [resolveB, resolveResolveB] = fakePromise()
+    const [resolveBStarted, startResolveB] = fakePromise()
+    const { router } = await factory({
+      routes: [
+        { path: '/', component: Third },
+        { path: '/p/:p', component: Default },
+      ],
+    })
+    await router.isReady()
+    router.beforeEach(async to => {
+      if (to.params.p !== 'a') return
+      startAuthA()
+      await authA
+    })
+    router.beforeResolve(async to => {
+      if (to.params.p !== 'b') return
+      startResolveB()
+      await resolveB
+    })
+
+    const pA = router.push('/p/a')
+    await authAStarted
+    // B runs beforeRouteEnter, then waits in beforeResolve
+    const pB = router.push('/p/b')
+    await resolveBStarted
+    resolveAuthA()
+    await pA
+    resolveResolveB()
+    await pB
+
+    expect(router.currentRoute.value.fullPath).toBe('/p/b')
+    expect(nextCallbacks.Default).toHaveBeenCalledTimes(1)
   })
 })
