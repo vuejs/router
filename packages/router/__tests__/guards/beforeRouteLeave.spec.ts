@@ -97,9 +97,15 @@ describe('beforeRouteLeave', () => {
     await router.push('/nested/child/foo')
     simulateMountedViews(router)
     const order: string[] = []
-    nested.parent.mockImplementation(() => void order.push('parent'))
-    nested.child.mockImplementation(() => void order.push('child'))
-    nested.grandchild.mockImplementation(() => void order.push('grandchild'))
+    nested.parent.mockImplementation(() => {
+      order.push('parent')
+    })
+    nested.child.mockImplementation(() => {
+      order.push('child')
+    })
+    nested.grandchild.mockImplementation(() => {
+      order.push('grandchild')
+    })
 
     await router.push('/')
     expect(order).toEqual(['grandchild', 'child', 'parent'])
