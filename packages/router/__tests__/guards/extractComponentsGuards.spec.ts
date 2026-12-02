@@ -9,20 +9,10 @@ import { vi, describe, expect, it, beforeEach } from 'vitest'
 
 const beforeRouteEnter = vi.fn()
 
-// stub those two
 const to = START_LOCATION_NORMALIZED
 const from = START_LOCATION_NORMALIZED
 
 const NoGuard: RouteRecordRaw = { path: '/', component: components.Home }
-// @ts-expect-error
-const InvalidRoute: RouteRecordRaw = {
-  path: '/',
-  component: null,
-}
-const WrongLazyRoute: RouteRecordRaw = {
-  path: '/',
-  component: Promise.resolve(components.Home),
-}
 const SingleGuard: RouteRecordRaw = {
   path: '/',
   component: { ...components.Home, beforeRouteEnter },
@@ -34,37 +24,35 @@ const SingleGuardNamed: RouteRecordRaw = {
     other: { ...components.Foo, beforeRouteEnter },
   },
 }
-const ErrorLazyLoad: RouteRecordRaw = {
-  path: '/',
-  component: () => Promise.reject(new Error('custom')),
-}
 
 beforeEach(() => {
   beforeRouteEnter.mockReset()
-  beforeRouteEnter.mockImplementation((_to, _from) => {
-    return
-  })
 })
 
-async function checkGuards(
-  components: Exclude<RouteRecordRaw, { redirect: any }>[],
-  n: number,
-  guardsLength: number = n
-) {
-  beforeRouteEnter.mockClear()
-  const guards = extractComponentsGuards(
-    // type is fine as we excluded RouteRecordRedirect in components argument
-    components.map(normalizeRouteRecord) as RouteRecordNormalized[],
+function extractEnterGuards(records: RouteRecordRaw[]) {
+  return extractComponentsGuards(
+    // the tests pass no redirect records
+    records.map(normalizeRouteRecord) as RouteRecordNormalized[],
     'beforeRouteEnter',
     to,
     from
   )
-  expect(guards).toHaveLength(guardsLength)
+}
+
+/**
+ * Extracts and runs the guards of the records.
+ *
+ * @param records - records to extract the guards from
+ * @param guardCount - expected number of extracted guards
+ */
+async function checkGuards(records: RouteRecordRaw[], guardCount: number) {
+  beforeRouteEnter.mockClear()
+  const guards = extractEnterGuards(records)
+  expect(guards).toHaveLength(guardCount)
   for (const guard of guards) {
-    expect(guard).toBeInstanceOf(Function)
-    expect(await guard())
+    await guard()
   }
-  expect(beforeRouteEnter).toHaveBeenCalledTimes(n)
+  expect(beforeRouteEnter).toHaveBeenCalledTimes(guardCount)
 }
 
 describe('extractComponentsGuards', () => {
@@ -88,22 +76,30 @@ describe('extractComponentsGuards', () => {
     await checkGuards([SingleGuardNamed, SingleGuardNamed], 4)
   })
 
-  it('throws if component is null', async () => {
-    // @ts-expect-error
-    await expect(checkGuards([InvalidRoute], 0))
+  it('warns if component is null', () => {
+    expect(
+      extractEnterGuards([
+        // @ts-expect-error: invalid component
+        { path: '/', component: null },
+      ])
+    ).toEqual([])
     expect('either missing a "component(s)" or "children"').toHaveBeenWarned()
   })
 
   it('warns wrong lazy component', async () => {
-    await checkGuards([WrongLazyRoute], 0, 1)
+    const [guard] = extractEnterGuards([
+      { path: '/', component: Promise.resolve(components.Home) },
+    ])
+    // the promise is still loaded as a lazy component
+    await expect(guard()).resolves.toBe(undefined)
     expect('Promise instead of a function').toHaveBeenWarned()
   })
 
   it('rejects if lazy load fails', async () => {
-    await expect(checkGuards([ErrorLazyLoad], 0, 1)).rejects.toHaveProperty(
-      'message',
-      'custom'
-    )
+    const [guard] = extractEnterGuards([
+      { path: '/', component: () => Promise.reject(new Error('custom')) },
+    ])
+    await expect(guard()).rejects.toThrowError('custom')
   })
 
   it('preserves resolved modules in mods', async () => {

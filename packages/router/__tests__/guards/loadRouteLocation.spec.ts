@@ -11,81 +11,77 @@ import { isRouteComponent } from '../../src/utils'
 const FunctionalHome: FunctionalComponent = () => null
 FunctionalHome.displayName = 'Home'
 
+const lazyHome = async () => components.Home
+const lazyFunctionalHome = async () => FunctionalHome
+
 describe('loadRouteLocation', () => {
-  async function testLoadRoute(
-    routes: RouteRecordRaw[],
-    to: RouteLocationRaw = '/'
-  ) {
+  function loadRoute(routes: RouteRecordRaw[], to: RouteLocationRaw = '/') {
     const router = createRouter({
       history: createMemoryHistory(),
       routes,
     })
+    return loadRouteLocation(router.resolve(to))
+  }
 
-    const loaded = await loadRouteLocation(router.resolve(to))
-    for (const record of loaded.matched) {
-      for (const name in record.components) {
-        const comp = record.components[name]
-        expect(isRouteComponent(comp)).toBe(true)
-      }
-    }
+  /**
+   * Loads a location and checks that all of its components are resolved.
+   *
+   * @param routes - routes of the router
+   * @param componentCount - expected number of components in the location
+   * @param to - location to load
+   */
+  async function expectLoadedComponents(
+    routes: RouteRecordRaw[],
+    componentCount = 1,
+    to: RouteLocationRaw = '/'
+  ) {
+    const loaded = await loadRoute(routes, to)
+    const loadedComponents = loaded.matched.flatMap(record =>
+      Object.values(record.components ?? {})
+    )
+    expect(loadedComponents).toHaveLength(componentCount)
+    expect(loadedComponents.every(isRouteComponent)).toBe(true)
   }
 
   it('fallthrough non promises', async () => {
-    expect.assertions(3)
-    await testLoadRoute([{ path: '/', component: components.Home }])
-    await testLoadRoute([{ path: '/', component: FunctionalHome }])
-    await testLoadRoute([
-      {
-        path: '/',
-        components: { name: FunctionalHome },
-      },
+    await expectLoadedComponents([{ path: '/', component: components.Home }])
+    await expectLoadedComponents([{ path: '/', component: FunctionalHome }])
+    await expectLoadedComponents([
+      { path: '/', components: { name: FunctionalHome } },
     ])
   })
 
   it('resolves simple promises', async () => {
-    expect.assertions(3)
-    await testLoadRoute([
-      { path: '/', component: () => Promise.resolve(components.Home) },
-    ])
-    await testLoadRoute([
-      { path: '/', component: () => Promise.resolve(FunctionalHome) },
-    ])
-    await testLoadRoute([
-      {
-        path: '/',
-        components: { name: () => Promise.resolve(FunctionalHome) },
-      },
+    await expectLoadedComponents([{ path: '/', component: lazyHome }])
+    await expectLoadedComponents([{ path: '/', component: lazyFunctionalHome }])
+    await expectLoadedComponents([
+      { path: '/', components: { name: lazyFunctionalHome } },
     ])
   })
 
   it('works with nested routes', async () => {
-    expect.assertions(4)
-    await testLoadRoute([
-      {
-        path: '/',
-        component: () => Promise.resolve(components.Home),
-        children: [
-          {
-            path: '',
-            component: () => Promise.resolve(components.Home),
-            children: [
-              {
-                path: '',
-                component: () => Promise.resolve(components.Home),
-                children: [
-                  {
-                    path: '',
-                    components: {
-                      name: () => Promise.resolve(components.Home),
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ])
+    await expectLoadedComponents(
+      [
+        {
+          path: '/',
+          component: lazyHome,
+          children: [
+            {
+              path: '',
+              component: lazyHome,
+              children: [
+                {
+                  path: '',
+                  component: lazyHome,
+                  children: [{ path: '', components: { name: lazyHome } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      4
+    )
   })
 
   describe('mods', () => {
@@ -101,139 +97,78 @@ describe('loadRouteLocation', () => {
     }
 
     it('preserves resolved modules', async () => {
-      const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [
-          {
-            path: '/',
-            component: async () => mod,
-          },
-        ],
-      })
-
-      const loaded = await loadRouteLocation(router.resolve('/'))
+      const loaded = await loadRoute([
+        { path: '/', component: async () => mod },
+      ])
       // mods follow the same structure as components
-      expect(loaded.matched[0]?.mods).toEqual({
-        default: expect.anything(),
-      })
-      expect(loaded.matched[0]?.mods?.default).toBe(mod)
+      expect(loaded.matched[0]?.mods).toEqual({ default: mod })
+      expect(loaded.matched[0]?.mods.default).toBe(mod)
     })
 
     it('preserves resolved modules for named components', async () => {
-      const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [
-          {
-            path: '/',
-            components: {
-              default: async () => mod2,
-              name: async () => mod,
-            },
-          },
-        ],
-      })
-
-      const loaded = await loadRouteLocation(router.resolve('/'))
-      expect(loaded.matched[0]?.mods).toEqual({
-        default: expect.anything(),
-        name: expect.anything(),
-      })
-      expect(loaded.matched[0]?.mods?.name).toBe(mod)
-      expect(loaded.matched[0]?.mods?.default).toBe(mod2)
+      const loaded = await loadRoute([
+        {
+          path: '/',
+          components: { default: async () => mod2, name: async () => mod },
+        },
+      ])
+      expect(loaded.matched[0]?.mods).toEqual({ default: mod2, name: mod })
+      expect(loaded.matched[0]?.mods.name).toBe(mod)
+      expect(loaded.matched[0]?.mods.default).toBe(mod2)
     })
   })
 
   it('throws with non loadable routes', async () => {
-    expect.assertions(1)
     await expect(
-      testLoadRoute([{ path: '/', redirect: '/foo' }])
-    ).rejects.toBeInstanceOf(Error)
+      loadRoute([{ path: '/', redirect: '/foo' }])
+    ).rejects.toThrowError('Cannot load a route that redirects')
   })
 
   it('works with nested routes with redirect', async () => {
-    expect.assertions(2)
-    await testLoadRoute(
+    await expectLoadedComponents(
       [
         {
           path: '/',
           redirect: '/foo',
-          children: [
-            { path: 'foo', component: () => Promise.resolve(components.Home) },
-          ],
+          children: [{ path: 'foo', component: lazyHome }],
         },
       ],
+      1,
       '/foo'
     )
-    await testLoadRoute(
+    await expectLoadedComponents(
       [
         {
           path: '/',
           children: [
             { path: '', redirect: '/foo' },
-            { path: 'foo', component: () => Promise.resolve(components.Home) },
+            { path: 'foo', component: lazyHome },
           ],
         },
       ],
+      1,
       '/foo'
     )
   })
 
-  it('works with aliases through alias', async () => {
-    expect.assertions(3)
-    await testLoadRoute([
-      {
-        path: '/a',
-        alias: '/',
-        component: () => Promise.resolve(components.Home),
-      },
-    ])
-    await testLoadRoute([
-      {
-        path: '/a',
-        alias: '/',
-        component: () => Promise.resolve(FunctionalHome),
-      },
-    ])
-    await testLoadRoute([
-      {
-        path: '/a',
-        alias: '/',
-        components: { name: () => Promise.resolve(FunctionalHome) },
-      },
-    ])
-  })
-
-  it('works with aliases through original', async () => {
-    expect.assertions(3)
-    await testLoadRoute(
-      [
-        {
-          path: '/a',
-          alias: '/',
-          component: () => Promise.resolve(components.Home),
-        },
-      ],
-      '/a'
-    )
-    await testLoadRoute(
-      [
-        {
-          path: '/a',
-          alias: '/',
-          component: () => Promise.resolve(FunctionalHome),
-        },
-      ],
-      '/a'
-    )
-    await testLoadRoute(
-      [
-        {
-          path: '/a',
-          alias: '/',
-          components: { name: () => Promise.resolve(FunctionalHome) },
-        },
-      ],
-      '/a'
-    )
+  // the record is at /a and its alias at /
+  describe.each(['/', '/a'])('alias record loaded through %s', to => {
+    it('resolves the components', async () => {
+      await expectLoadedComponents(
+        [{ path: '/a', alias: '/', component: lazyHome }],
+        1,
+        to
+      )
+      await expectLoadedComponents(
+        [{ path: '/a', alias: '/', component: lazyFunctionalHome }],
+        1,
+        to
+      )
+      await expectLoadedComponents(
+        [{ path: '/a', alias: '/', components: { name: lazyFunctionalHome } }],
+        1,
+        to
+      )
+    })
   })
 })
