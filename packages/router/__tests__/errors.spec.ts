@@ -1,4 +1,3 @@
-import fakePromise from 'faked-promise'
 import { createRouter as newRouter } from '../src/router'
 import { createMemoryHistory } from '../src/history/memory'
 import type { NavigationFailure } from '../src/errors'
@@ -111,12 +110,12 @@ describe('Errors & Navigation failures', () => {
 
   it('triggers afterEach if a new navigation happens', async () => {
     const { router } = createRouter()
-    const [promise, resolve] = fakePromise()
+    const pending = Promise.withResolvers<void>()
     router.beforeEach(async (to, _from) => {
       // let it hang otherwise
       if (to.path === '/') return
       else {
-        await promise
+        await pending.promise
         return
       }
     })
@@ -130,7 +129,7 @@ describe('Errors & Navigation failures', () => {
     await expect(router.push('/')).resolves.toEqual(undefined)
     expect(onError).toHaveBeenCalledTimes(0)
 
-    resolve()
+    pending.resolve()
     await navigationPromise
     expect(afterEach).toHaveBeenCalledTimes(2)
     expect(onError).toHaveBeenCalledTimes(0)
@@ -191,11 +190,11 @@ describe('Errors & Navigation failures', () => {
       afterEach.mockReset()
       onError.mockReset()
 
-      const [promise, resolve] = fakePromise()
+      const pending = Promise.withResolvers<void>()
       router.beforeEach(to => {
         // let it hang otherwise
         if (to.path === '/') return
-        else return promise.then(() => undefined)
+        else return pending.promise
       })
 
       let from = router.currentRoute.value
@@ -210,7 +209,7 @@ describe('Errors & Navigation failures', () => {
       await tick()
 
       expect(onError).toHaveBeenCalledTimes(0)
-      resolve()
+      pending.resolve()
       await expect(navigationPromise).resolves.toEqual(
         expect.objectContaining({ type: NavigationFailureType.cancelled })
       )
