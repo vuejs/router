@@ -1373,6 +1373,23 @@ describe('fixed resolver', () => {
       })
     })
 
+    it('can ignore the trailing slash of a static path', () => {
+      const resolver = createFixedResolver([
+        {
+          name: 'users',
+          path: new MatcherPatternPathStatic('/users', true, null),
+        },
+      ])
+
+      expect(resolver.resolve({ path: '/Users/' })).toMatchObject({
+        name: 'users',
+        path: '/Users/',
+      })
+      expect(resolver.resolve({ name: 'users', params: {} })).toMatchObject({
+        path: '/users',
+      })
+    })
+
     describe('nested routes', () => {
       it('resolves child routes with parent-child relationships', () => {
         const parentRecord = {

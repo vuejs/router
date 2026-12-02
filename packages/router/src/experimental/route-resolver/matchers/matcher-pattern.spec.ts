@@ -60,14 +60,16 @@ describe('MatcherPatternPathStatic', () => {
       expect(pattern.match('/team')).toEqual({})
       expect(pattern.match('/team/')).toEqual({})
       expect(pattern.match('/team//')).toBe(null)
+      expect(pattern.match('/Team/')).toBe(null)
       expect(pattern.build()).toBe('/team')
     })
 
-    it('can require a trailing slash', () => {
-      const pattern = new MatcherPatternPathStatic('/Team', true, true)
-      expect(pattern.match('/team/')).toEqual({})
-      expect(pattern.match('/team')).toBe(null)
-      expect(pattern.build()).toBe('/Team/')
+    it('can ignore both case and trailing slash', () => {
+      const pattern = new MatcherPatternPathStatic('/Team', true, null)
+      expect(pattern.match('/team')).toEqual({})
+      expect(pattern.match('/TEAM/')).toEqual({})
+      expect(pattern.match('/team//')).toBe(null)
+      expect(pattern.build()).toBe('/Team')
     })
   })
 

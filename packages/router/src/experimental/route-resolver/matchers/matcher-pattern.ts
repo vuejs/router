@@ -69,8 +69,8 @@ export interface MatcherPatternPath<
  *
  * @param path - path to match
  * @param caseInsensitive - match the path case insensitively
- * @param trailingSlash - `false` matches `path` exactly, `true` requires a
- * trailing slash and adds it on build, `null` matches with or without it
+ * @param trailingSlash - `false` matches `path` exactly, `null` matches with or
+ * without a trailing slash. To require one, end `path` with `/`
  */
 export class MatcherPatternPathStatic implements MatcherPatternPath<EmptyParams> {
   /**
@@ -86,7 +86,7 @@ export class MatcherPatternPathStatic implements MatcherPatternPath<EmptyParams>
   constructor(
     readonly path: string,
     caseInsensitive?: boolean,
-    readonly trailingSlash: boolean | null = false
+    readonly trailingSlash: false | null = false
   ) {
     this.i = caseInsensitive
     this._path = this.n(path)
@@ -97,18 +97,15 @@ export class MatcherPatternPathStatic implements MatcherPatternPath<EmptyParams>
    */
   private n(path: string): string {
     path = this.i ? path.toLowerCase() : path
-    return this.trailingSlash === false ? path : removeTrailingSlash(path)
+    return this.trailingSlash === null ? removeTrailingSlash(path) : path
   }
 
   match(path: string): EmptyParams | null {
-    return (!this.trailingSlash || path.endsWith('/')) &&
-      this.n(path) === this._path
-      ? {}
-      : null
+    return this.n(path) === this._path ? {} : null
   }
 
   build(): string {
-    return this.trailingSlash ? removeTrailingSlash(this.path) + '/' : this.path
+    return this.path
   }
 }
 
