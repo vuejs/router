@@ -25,8 +25,11 @@ function compilePath(node: TreeNode): MatcherPatternPath {
   )(MatcherPatternPathDynamic, MatcherPatternPathStatic)
 }
 
-function generatePath(filePath: string): MatcherPatternPath {
-  const tree = new PrefixTree(resolveOptions({}))
+function generatePath(
+  filePath: string,
+  options?: Parameters<typeof resolveOptions>[0]
+): MatcherPatternPath {
+  const tree = new PrefixTree(resolveOptions({ ...options }))
   return compilePath(tree.insert(filePath, `${filePath}.vue`))
 }
 
@@ -383,5 +386,43 @@ describe('generated path matchers', () => {
     expect(pattern.match('/orgs/@vue')).toEqual({ org: '@vue' })
     expect(pattern.build({ org: '@vue' })).toBe('/orgs/@vue')
     expect(pattern.match('/orgs/vue')).toBe(null)
+  })
+
+  describe('trailingSlash and caseSensitive options', () => {
+    it('requires a trailing slash on static paths with "always"', () => {
+      const pattern = generatePath('users', {
+        caseSensitive: true,
+        trailingSlash: 'always',
+      })
+
+      expect(pattern.match('/users/')).toEqual({})
+      expect(pattern.match('/users')).toBe(null)
+      expect(pattern.build({})).toBe('/users/')
+    })
+
+    it('ignores the trailing slash on static paths with "ignore"', () => {
+      const pattern = generatePath('users', {
+        caseSensitive: true,
+        trailingSlash: 'ignore',
+      })
+
+      expect(pattern.match('/users')).toEqual({})
+      expect(pattern.match('/users/')).toEqual({})
+      expect(pattern.match('/users//')).toBe(null)
+      expect(pattern.match('/Users/')).toBe(null)
+      expect(pattern.build({})).toBe('/users')
+    })
+
+    it('ignores case and trailing slash together', () => {
+      const pattern = generatePath('Users', {
+        caseSensitive: false,
+        trailingSlash: 'ignore',
+      })
+
+      expect(pattern.match('/users')).toEqual({})
+      expect(pattern.match('/USERS/')).toEqual({})
+      expect(pattern.match('/users//')).toBe(null)
+      expect(pattern.build({})).toBe('/Users')
+    })
   })
 })

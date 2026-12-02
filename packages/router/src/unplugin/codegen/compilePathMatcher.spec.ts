@@ -76,18 +76,6 @@ describe('compileStringPathMatcher', () => {
       }).code
     ).toBe(`new MatcherPatternPathStatic('/about/')`)
   })
-
-  it('keeps a static matcher when ignoring the trailing slash', () => {
-    expect(
-      compileStringPathMatcher('/About', { trailingSlash: 'ignore' })
-    ).toMatchObject({
-      code: `new MatcherPatternPathStatic('/About', true, null)`,
-      imports: ['MatcherPatternPathStatic'],
-    })
-    expect(
-      compileStringPathMatcher('/', { trailingSlash: 'ignore' }).code
-    ).toBe(`new MatcherPatternPathStatic('/')`)
-  })
 })
 
 describe('comparePathScore', () => {
