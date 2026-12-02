@@ -80,9 +80,12 @@ describe('router.beforeEach', () => {
     const router = createRouter({ routes })
     await router.push('/foo')
     // only allow going to /other
-    const spy = vi.fn((to: RouteLocationNormalized) =>
-      to.fullPath === '/other' ? undefined : '/other'
-    )
+    const spy = vi.fn((to: RouteLocationNormalized) => {
+      if (to.fullPath === '/other') {
+        return true
+      }
+      return '/other'
+    })
     router.beforeEach(spy)
     await router.push('/')
     // the guards run again for the redirect, from the same location
@@ -105,11 +108,12 @@ describe('router.beforeEach', () => {
   it('can add state when redirecting', async () => {
     const router = createRouter({ routes })
     await router.push('/foo')
-    router.beforeEach(to =>
-      to.fullPath === '/other'
-        ? undefined
-        : { path: '/other', state: { added: 'state' } }
-    )
+    router.beforeEach(to => {
+      if (to.fullPath === '/other') {
+        return true
+      }
+      return { path: '/other', state: { added: 'state' } }
+    })
 
     await router.push({ path: '/', state: { a: 'a' } })
     expect(router.currentRoute.value.fullPath).toBe('/other')
@@ -124,7 +128,10 @@ describe('router.beforeEach', () => {
       await router.push('/')
       const spy = vi.fn((to: RouteLocationNormalized) => {
         const i = Number(to.params.i)
-        return i < 3 ? redirectFn(String(i + 1)) : undefined
+        if (i >= 3) {
+          return true
+        }
+        return redirectFn(String(i + 1))
       })
       router.beforeEach(spy)
       await router.push('/n/0')
