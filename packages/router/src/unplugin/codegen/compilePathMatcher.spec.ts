@@ -3,7 +3,7 @@ import {
   compileFilePathMatcher,
   compileStringPathMatcher,
 } from './compilePathMatcher'
-import { comparePathScore } from './generateRouteResolver'
+import { comparePathScore } from '../../experimental/route-resolver/matchers/path-score'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 
 describe('compileFilePathMatcher', () => {
