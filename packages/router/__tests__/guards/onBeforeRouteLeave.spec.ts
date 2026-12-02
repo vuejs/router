@@ -5,12 +5,20 @@ import { createRouter } from '../../src/router'
 import { createMemoryHistory } from '../../src/history/memory'
 import { onBeforeRouteLeave } from '../../src/navigationGuards'
 import type { RouteRecordRaw } from '../../src/types'
-import { createApp, defineComponent, onActivated, onDeactivated } from 'vue'
+import { defineComponent, onActivated, onDeactivated } from 'vue'
 import { mount } from '@vue/test-utils'
 import { vi, describe, expect, it } from 'vitest'
 
-const component = {
-  template: '<div>Generic</div>',
+const Generic = { template: '<div>Generic</div>' }
+
+async function mountRouter(
+  routes: RouteRecordRaw[],
+  template = '<router-view />'
+) {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  mount({ template }, { global: { plugins: [router] } })
+  await router.push('/')
+  return router
 }
 
 describe('onBeforeRouteLeave', () => {
@@ -24,73 +32,45 @@ describe('onBeforeRouteLeave', () => {
       onDeactivated(deactivatedSpy)
       return {}
     })
-
-    // A shared component used by multiple routes (simulates list pages)
-    const SharedComponent = defineComponent({
+    // one component for multiple routes, like a list page
+    const Shared = defineComponent({
       template: '<div>Shared: {{ $route.path }}</div>',
       setup: setupSpy,
     })
 
-    // A different component (simulates detail page)
-    const DetailComponent = defineComponent({
-      template: '<div>Detail</div>',
-    })
-
-    const routes: RouteRecordRaw[] = [
-      { path: '/', component },
-      { path: '/a', component: SharedComponent },
-      { path: '/other', component: DetailComponent },
-      { path: '/b', component: SharedComponent },
-    ]
-
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes,
-    })
-
-    const wrapper = mount(
-      {
-        template: `
-          <router-view v-slot="{ Component }">
-            <keep-alive>
-              <component :is="Component" />
-            </keep-alive>
-          </router-view>
-        `,
-      },
-      {
-        global: {
-          plugins: [router],
-        },
-      }
+    const router = await mountRouter(
+      [
+        { path: '/', component: Generic },
+        { path: '/a', component: Shared },
+        { path: '/other', component: Generic },
+        { path: '/b', component: Shared },
+      ],
+      `<router-view v-slot="{ Component }">
+        <keep-alive>
+          <component :is="Component" />
+        </keep-alive>
+      </router-view>`
     )
-    await router.isReady()
 
-    // Step 1: Navigate to /a - component mounts and registers guard with /a's record
+    // the component mounts and registers the guard on the record of /a
     await router.push('/a')
     expect(routeLeaveSpy).not.toHaveBeenCalled()
     expect(setupSpy).toHaveBeenCalledTimes(1)
     expect(activatedSpy).toHaveBeenCalledTimes(1)
 
-    // Step 2: Navigate to another route so SharedComponent is deactivated (kept alive)
-    // Leave guard is called when leaving /a
+    // the component is kept alive
     await router.push('/other')
     expect(deactivatedSpy).toHaveBeenCalledTimes(1)
-    expect(routeLeaveSpy).toHaveBeenCalledTimes(1) // called when leaving /a
+    expect(routeLeaveSpy).toHaveBeenCalledTimes(1)
 
-    // Step 3: Navigate to /b - SharedComponent is reactivated for a DIFFERENT route
-    // The guard should be re-registered with /b's record
+    // the same instance activates again, for a different record
     await router.push('/b')
     expect(activatedSpy).toHaveBeenCalledTimes(2)
-    expect(setupSpy).toHaveBeenCalledTimes(1) // still only mounted once (kept alive)
+    expect(setupSpy).toHaveBeenCalledTimes(1)
 
-    // Step 4: Leave /b - onBeforeRouteLeave SHOULD be triggered
-    // BUG (before fix): The guard was registered with /a's record, not /b's record
-    // So leaving /b would not trigger the guard
+    // the guard must be on the record of /b, not only on the record of /a
     await router.push('/')
-    expect(routeLeaveSpy).toHaveBeenCalledTimes(2) // called again when leaving /b
-
-    wrapper.unmount()
+    expect(routeLeaveSpy).toHaveBeenCalledTimes(2)
   })
 
   it('removes guards when leaving the route', async () => {
@@ -101,28 +81,15 @@ describe('onBeforeRouteLeave', () => {
         onBeforeRouteLeave(spy)
       },
     })
+    const router = await mountRouter([
+      { path: '/', component: Generic },
+      { path: '/leave', component: WithLeave },
+    ])
 
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component },
-        { path: '/leave', component: WithLeave as any },
-      ],
-    })
-    const app = createApp({
-      template: `
-      <router-view />
-      `,
-    })
-    app.use(router)
-    const rootEl = document.createElement('div')
-    document.body.appendChild(rootEl)
-    app.mount(rootEl)
-
-    await router.isReady()
     await router.push('/leave')
     await router.push('/')
     expect(spy).toHaveBeenCalledTimes(1)
+    // a guard that stays registered would run twice here
     await router.push('/leave')
     await router.push('/')
     expect(spy).toHaveBeenCalledTimes(2)

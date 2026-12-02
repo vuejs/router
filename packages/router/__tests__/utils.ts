@@ -4,12 +4,11 @@ import type {
   RouteComponent,
   RouteRecordRaw,
 } from '../src/types'
-import type { ComponentOptions } from 'vue'
+import type { ComponentOptions, ComponentPublicInstance } from 'vue'
 import { h } from 'vue'
 import type { RouterOptions, Router } from '../src/router'
 import type { RouteRecordNormalized } from '../src/matcher/types'
 import type {
-  NavigationGuard,
   RouteLocationNormalized,
   _RouteRecordProps,
 } from '../src/typed-routes'
@@ -83,7 +82,15 @@ export interface MatcherLocationNormalizedLoose {
   instances: Record<string, any>
 }
 
-export const noGuard: NavigationGuard = (_to, _from) => {}
+/**
+ * In-component leave and update guards only run for mounted views. Fakes the
+ * instances of the current route so tests do not have to render it.
+ */
+export function simulateMountedViews(router: Router) {
+  for (const record of router.currentRoute.value.matched) {
+    record.instances.default = {} as ComponentPublicInstance
+  }
+}
 
 export const components = {
   Home: { render: () => h('div', {}, 'Home') },

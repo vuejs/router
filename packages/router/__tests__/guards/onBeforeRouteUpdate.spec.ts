@@ -12,10 +12,14 @@ import { mount } from '@vue/test-utils'
 import { delay } from '../utils'
 import { vi, describe, expect, it } from 'vitest'
 
-const component = {
-  template: '<div>Generic</div>',
-}
+const Generic = { template: '<div>Generic</div>' }
 
+/**
+ * Creates a component that registers a spy with `onBeforeRouteUpdate()`.
+ *
+ * @param name - name of the component
+ * @param isAsync - makes `setup()` async, the component then needs `<Suspense>`
+ */
 function withSpy(name?: string, isAsync = false) {
   const spy = vi.fn()
   const Component = defineComponent({
@@ -44,13 +48,12 @@ function factory(
     routes,
   })
   const wrapper = mount(componentToMount as any, {
-    global: {
-      plugins: [router],
-    },
+    global: { plugins: [router] },
   })
 
   return { wrapper, router }
 }
+
 describe('onBeforeRouteUpdate', () => {
   it('triggers when shared KeepAlive component is reactivated for a different route', async () => {
     const routeUpdateSpy = vi.fn()
@@ -63,17 +66,17 @@ describe('onBeforeRouteUpdate', () => {
       return {}
     })
 
-    // A shared component used by multiple routes (simulates list pages)
-    const SharedComponent = defineComponent({
+    // one component for multiple routes, like a list page
+    const Shared = defineComponent({
       template: '<div>Shared: {{ $route.path }}</div>',
       setup: setupSpy,
     })
 
-    const { router, wrapper } = factory(
+    const { router } = factory(
       [
-        { path: '/', component },
-        { path: '/a', component: SharedComponent },
-        { path: '/b', component: SharedComponent },
+        { path: '/', component: Generic },
+        { path: '/a', component: Shared },
+        { path: '/b', component: Shared },
       ],
       {
         template: `
@@ -87,36 +90,31 @@ describe('onBeforeRouteUpdate', () => {
     )
     await router.isReady()
 
-    // Step 1: Navigate to /a - component mounts and registers guard with /a's record
+    // the component mounts and registers the guard on the record of /a
     await router.push('/a')
     expect(routeUpdateSpy).not.toHaveBeenCalled()
     expect(setupSpy).toHaveBeenCalledTimes(1)
-    expect(activatedSpy).toHaveBeenCalledTimes(1) // activated on mount
+    expect(activatedSpy).toHaveBeenCalledTimes(1)
 
-    // Step 2: Navigate somewhere else - SharedComponent is deactivated
+    // the component is kept alive
     await router.push('/')
     expect(deactivatedSpy).toHaveBeenCalledTimes(1)
 
-    // Step 3: Navigate to /b - SharedComponent is reactivated for a DIFFERENT route
-    // This is where the bug occurs: guard is added back to /a's record, not /b's
+    // the same instance activates again, for a different record
     await router.push('/b')
-    expect(activatedSpy).toHaveBeenCalledTimes(2) // reactivated
-    expect(setupSpy).toHaveBeenCalledTimes(1) // still only mounted once (kept alive)
+    expect(activatedSpy).toHaveBeenCalledTimes(2)
+    expect(setupSpy).toHaveBeenCalledTimes(1)
 
-    // Step 4: Update query on /b - onBeforeRouteUpdate SHOULD be triggered
-    // BUG (before fix): The guard was registered with /a's record, not /b's record
-    // So when /b updates, the guard is not called
+    // the guard must be on the record of /b, not only on the record of /a
     await router.push('/b?page=2')
     expect(routeUpdateSpy).toHaveBeenCalledTimes(1)
-
-    wrapper.unmount()
   })
 
   it('removes update guards when leaving', async () => {
     const { spy: routeUpdate, Component } = withSpy()
 
     const { router } = factory([
-      { path: '/', component },
+      { path: '/', component: Generic },
       { path: '/foo', component: Component },
     ])
 
@@ -129,6 +127,7 @@ describe('onBeforeRouteUpdate', () => {
     expect(routeUpdate).toHaveBeenCalledTimes(1)
     await router.push('/foo')
     expect(routeUpdate).toHaveBeenCalledTimes(1)
+    // a guard that stays registered would run twice here
     await router.push('/foo?q')
     expect(routeUpdate).toHaveBeenCalledTimes(2)
   })
