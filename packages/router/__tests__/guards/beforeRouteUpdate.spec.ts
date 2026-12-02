@@ -1,7 +1,6 @@
 /**
  * @vitest-environment happy-dom
  */
-import fakePromise from 'faked-promise'
 import {
   delay,
   newRouter as createRouter,
@@ -56,18 +55,18 @@ describe('beforeRouteUpdate', () => {
   })
 
   it('waits before navigating', async () => {
-    const [promise, resolve] = fakePromise()
+    const pending = Promise.withResolvers<void>()
     const router = createRouter({ routes })
     await router.push('/guard/one')
     simulateMountedViews(router)
-    beforeRouteUpdate.mockReturnValueOnce(promise)
+    beforeRouteUpdate.mockReturnValueOnce(pending.promise)
 
     const navigation = router.push('/guard/foo')
     // delay(0) lets the navigation run until it waits for the guard
     await delay(0)
     expect(beforeRouteUpdate).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/guard/one')
-    resolve()
+    pending.resolve()
     await navigation
     expect(router.currentRoute.value.fullPath).toBe('/guard/foo')
   })

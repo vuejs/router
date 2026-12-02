@@ -1,7 +1,6 @@
 /**
  * @vitest-environment happy-dom
  */
-import fakePromise from 'faked-promise'
 import { delay, newRouter as createRouter } from '../utils'
 import type { RouteRecordRaw } from '../../src/types'
 import { vi, describe, expect, it, beforeEach } from 'vitest'
@@ -108,37 +107,37 @@ describe('beforeEnter', () => {
   })
 
   it('waits before navigating', async () => {
-    const [promise, resolve] = fakePromise()
+    const pending = Promise.withResolvers<void>()
     const router = createRouter({ routes })
-    beforeEnter.mockReturnValueOnce(promise)
+    beforeEnter.mockReturnValueOnce(pending.promise)
     const navigation = router.push('/guard/one')
     // delay(0) lets the navigation run until it waits for the guard
     await delay(0)
     expect(beforeEnter).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/')
-    resolve()
+    pending.resolve()
     await navigation
     expect(router.currentRoute.value.fullPath).toBe('/guard/one')
   })
 
   it('runs an array of beforeEnter one after the other', async () => {
-    const [promise1, resolve1] = fakePromise()
-    const [promise2, resolve2] = fakePromise()
+    const first = Promise.withResolvers<void>()
+    const second = Promise.withResolvers<void>()
     const router = createRouter({ routes })
-    beforeEnters[0].mockReturnValueOnce(promise1)
-    beforeEnters[1].mockReturnValueOnce(promise2)
+    beforeEnters[0].mockReturnValueOnce(first.promise)
+    beforeEnters[1].mockReturnValueOnce(second.promise)
 
     const navigation = router.push('/multiple')
     await delay(0)
     expect(beforeEnters[0]).toHaveBeenCalledTimes(1)
     expect(beforeEnters[1]).not.toHaveBeenCalled()
 
-    resolve1()
+    first.resolve()
     await delay(0)
     expect(beforeEnters[1]).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/')
 
-    resolve2()
+    second.resolve()
     await navigation
     expect(router.currentRoute.value.fullPath).toBe('/multiple')
   })

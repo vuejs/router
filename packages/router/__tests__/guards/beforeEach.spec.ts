@@ -1,7 +1,6 @@
 /**
  * @vitest-environment happy-dom
  */
-import fakePromise from 'faked-promise'
 import { delay, newRouter as createRouter } from '../utils'
 import type { RouteRecordRaw } from '../../src/types'
 import { vi, describe, expect, it } from 'vitest'
@@ -160,22 +159,22 @@ describe('router.beforeEach', () => {
   })
 
   it('waits before navigating', async () => {
-    const [promise, resolve] = fakePromise()
+    const pending = Promise.withResolvers<void>()
     const router = createRouter({ routes })
-    router.beforeEach(() => promise)
+    router.beforeEach(() => pending.promise)
     const navigation = router.push('/foo')
     expect(router.currentRoute.value.fullPath).toBe('/')
-    resolve()
+    pending.resolve()
     await navigation
     expect(router.currentRoute.value.fullPath).toBe('/foo')
   })
 
   it('runs the guards one after the other', async () => {
-    const [promise1, resolve1] = fakePromise()
-    const [promise2, resolve2] = fakePromise()
+    const first = Promise.withResolvers<void>()
+    const second = Promise.withResolvers<void>()
     const router = createRouter({ routes })
-    const guard1 = vi.fn(() => promise1)
-    const guard2 = vi.fn(() => promise2)
+    const guard1 = vi.fn(() => first.promise)
+    const guard2 = vi.fn(() => second.promise)
     router.beforeEach(guard1)
     router.beforeEach(guard2)
 
@@ -185,12 +184,12 @@ describe('router.beforeEach', () => {
     expect(guard1).toHaveBeenCalledTimes(1)
     expect(guard2).not.toHaveBeenCalled()
 
-    resolve1()
+    first.resolve()
     await delay(0)
     expect(guard2).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/')
 
-    resolve2()
+    second.resolve()
     await navigation
     expect(router.currentRoute.value.fullPath).toBe('/foo')
   })
