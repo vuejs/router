@@ -30,7 +30,6 @@
  * - ✅ Param validation/casting (works differently)
  */
 
-import fakePromise from 'faked-promise'
 import { computed, defineComponent, effectScope, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { RouterView } from '../RouterView'
@@ -1166,7 +1165,7 @@ describe('Experimental Router', () => {
     async function checkNavigationCancelledOnPush(
       target?: RouteLocationRaw | false
     ) {
-      const [p1, r1] = fakePromise()
+      const pending = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const resolver = createFixedResolver(experimentalRoutes)
       const router = experimental_createRouter({ history, resolver })
@@ -1174,7 +1173,7 @@ describe('Experimental Router', () => {
         if (to.name !== 'Param') return
         // the first navigation gets passed target
         if (to.params.p === 'a') {
-          await p1
+          await pending.promise
           return target || undefined
         } else {
           // the second one just passes
@@ -1188,7 +1187,7 @@ describe('Experimental Router', () => {
       // the second one will have already been resolved
       await expect(router.push('/p/b')).resolves.toEqual(undefined)
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
-      r1()
+      pending.resolve()
       await expect(pA).resolves.toEqual(
         expect.objectContaining({
           to: expect.objectContaining({ path: '/p/a' }),
@@ -1219,10 +1218,10 @@ describe('Experimental Router', () => {
         },
         render: () => h('p', 'page'),
       })
-      const [authA, finishAuthA] = fakePromise()
-      const [authAStarted, startAuthA] = fakePromise()
-      const [beforeResolveB, finishBeforeResolveB] = fakePromise()
-      const [beforeResolveBStarted, startBeforeResolveB] = fakePromise()
+      const authA = Promise.withResolvers<void>()
+      const authAStarted = Promise.withResolvers<void>()
+      const beforeResolveB = Promise.withResolvers<void>()
+      const beforeResolveBStarted = Promise.withResolvers<void>()
       const resolver = createFixedResolver([
         normalizeRouteRecord({
           name: 'home',
@@ -1247,25 +1246,25 @@ describe('Experimental Router', () => {
       // navigation A waits before beforeRouteEnter
       router.beforeEach(async to => {
         if (to.fullPath !== '/p/a') return
-        startAuthA()
-        await authA
+        authAStarted.resolve()
+        await authA.promise
       })
       // navigation B waits after beforeRouteEnter
       router.beforeResolve(async to => {
         if (to.fullPath !== '/p/b') return
-        startBeforeResolveB()
-        await beforeResolveB
+        beforeResolveBStarted.resolve()
+        await beforeResolveB.promise
       })
 
       const navigationA = router.push('/p/a')
-      await authAStarted
+      await authAStarted.promise
       // B starts while A waits, and registers its callback
       const navigationB = router.push('/p/b')
-      await beforeResolveBStarted
+      await beforeResolveBStarted.promise
       // A resumes while B is pending: it must not drop the callback of B
-      finishAuthA()
+      authA.resolve()
       await navigationA
-      finishBeforeResolveB()
+      beforeResolveB.resolve()
       await navigationB
 
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
@@ -1276,13 +1275,13 @@ describe('Experimental Router', () => {
     it('handles a lazy load failure of a cancelled navigation', async () => {
       const unhandled = vi.fn()
       process.on('unhandledRejection', unhandled)
-      const [first, resolveFirst] = fakePromise<RouteComponent>()
-      const [second, , rejectSecond] = fakePromise<RouteComponent>()
-      const [loadStarted, startLoad] = fakePromise()
+      const first = Promise.withResolvers<RouteComponent>()
+      const second = Promise.withResolvers<RouteComponent>()
+      const loadStarted = Promise.withResolvers<void>()
       // not vi.fn(): spies attach a handler to the returned promise
       const loadSecond = () => {
-        startLoad()
-        return second
+        loadStarted.resolve()
+        return second.promise
       }
       const resolver = createFixedResolver([
         normalizeRouteRecord({
@@ -1293,7 +1292,7 @@ describe('Experimental Router', () => {
         normalizeRouteRecord({
           name: 'Foo',
           path: new MatcherPatternPathStatic('/foo'),
-          components: { default: () => first, other: loadSecond },
+          components: { default: () => first.promise, other: loadSecond },
         }),
       ])
       const router = experimental_createRouter({
@@ -1302,11 +1301,11 @@ describe('Experimental Router', () => {
       })
 
       const pFoo = router.push('/foo')
-      await loadStarted
+      await loadStarted.promise
       // the user navigates away while the chunks load
       await router.push('/')
-      resolveFirst({})
-      rejectSecond(new Error('network error'))
+      first.resolve({})
+      second.reject(new Error('network error'))
       await expect(pFoo).resolves.toMatchObject({
         type: NavigationFailureType.cancelled,
       })
@@ -1319,8 +1318,8 @@ describe('Experimental Router', () => {
     async function checkNavigationCancelledOnPopstate(
       target?: RouteLocationRaw | false
     ) {
-      const [p1, r1] = fakePromise()
-      const [p2, r2] = fakePromise()
+      const first = Promise.withResolvers<void>()
+      const second = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const resolver = createFixedResolver(experimentalRoutes)
       const router = experimental_createRouter({ history, resolver })
@@ -1333,10 +1332,10 @@ describe('Experimental Router', () => {
       router.beforeEach(async (to, from) => {
         if (to.name !== 'Param' && to.name !== 'Foo') return
         if (to.fullPath === '/foo') {
-          await p1
+          await first.promise
           return
         } else if (from.fullPath === '/p/b') {
-          await p2
+          await second.promise
           // @ts-ignore: same as function above
           return target
         } else {
@@ -1351,11 +1350,11 @@ describe('Experimental Router', () => {
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
       // resolves the last call to history.back() first
       // so we end up on /p/initial
-      r1()
+      first.resolve()
       await tick()
       expect(router.currentRoute.value.fullPath).toBe('/foo')
       // resolves the pending navigation, this should be cancelled
-      r2()
+      second.resolve()
       await tick()
       expect(router.currentRoute.value.fullPath).toBe('/foo')
     }

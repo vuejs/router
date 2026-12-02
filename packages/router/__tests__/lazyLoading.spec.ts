@@ -1,4 +1,3 @@
-import fakePromise from 'faked-promise'
 import { createRouter } from '../src/router'
 import { createMemoryHistory } from '../src/history/memory'
 import type { RouterOptions } from '../src/router'
@@ -19,7 +18,7 @@ function newRouter(options: Partial<RouterOptions> = {}) {
 }
 
 function createLazyComponent() {
-  const [promise, resolve, reject] = fakePromise()
+  const { promise, resolve, reject } = Promise.withResolvers<void>()
 
   return {
     component: vi.fn(() => promise.then(() => ({}) as RouteComponent)),
@@ -301,30 +300,30 @@ describe('Lazy Loading', () => {
   it('handles a lazy load failure of a cancelled navigation', async () => {
     const unhandled = vi.fn()
     process.on('unhandledRejection', unhandled)
-    const [first, resolveFirst] = fakePromise<RouteComponent>()
-    const [second, , rejectSecond] = fakePromise<RouteComponent>()
-    const [loadStarted, startLoad] = fakePromise()
+    const first = Promise.withResolvers<RouteComponent>()
+    const second = Promise.withResolvers<RouteComponent>()
+    const loadStarted = Promise.withResolvers<void>()
     // not vi.fn(): spies attach a handler to the returned promise
     const loadSecond = () => {
-      startLoad()
-      return second
+      loadStarted.resolve()
+      return second.promise
     }
     const { router } = newRouter({
       routes: [
         { path: '/', component: {} },
         {
           path: '/foo',
-          components: { default: () => first, other: loadSecond },
+          components: { default: () => first.promise, other: loadSecond },
         },
       ],
     })
 
     const pFoo = router.push('/foo')
-    await loadStarted
+    await loadStarted.promise
     // the user navigates away while the chunks load
     await router.push('/')
-    resolveFirst({})
-    rejectSecond(new Error('network error'))
+    first.resolve({})
+    second.reject(new Error('network error'))
     await expect(pFoo).resolves.toMatchObject({
       type: NavigationFailureType.cancelled,
     })

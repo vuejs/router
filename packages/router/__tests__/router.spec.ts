@@ -1,7 +1,6 @@
 /**
  * @vitest-environment happy-dom
  */
-import fakePromise from 'faked-promise'
 import { computed, effectScope } from 'vue'
 import type { RouteLocationRaw } from '../src/typed-routes'
 import { createRouter } from '../src/router'
@@ -680,14 +679,14 @@ describe('Router', () => {
     async function checkNavigationCancelledOnPush(
       target?: RouteLocationRaw | false
     ) {
-      const [p1, r1] = fakePromise()
+      const pending = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const router = createRouter({ history, routes })
       router.beforeEach(async (to, _from) => {
         if (to.name !== 'Param') return
         // the first navigation gets passed target
         if (to.params.p === 'a') {
-          await p1
+          await pending.promise
           return target || undefined
         } else {
           // the second one just passes
@@ -701,7 +700,7 @@ describe('Router', () => {
       // the second one will have already been resolved
       await expect(router.push('/p/b')).resolves.toEqual(undefined)
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
-      r1()
+      pending.resolve()
       await expect(pA).resolves.toEqual(
         expect.objectContaining({
           to: expect.objectContaining({ path: '/p/a' }),
@@ -727,8 +726,8 @@ describe('Router', () => {
     async function checkNavigationCancelledOnPopstate(
       target?: RouteLocationRaw | false
     ) {
-      const [p1, r1] = fakePromise()
-      const [p2, r2] = fakePromise()
+      const first = Promise.withResolvers<void>()
+      const second = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const router = createRouter({ history, routes })
 
@@ -740,10 +739,10 @@ describe('Router', () => {
       router.beforeEach(async (to, from) => {
         if (to.name !== 'Param') return
         if (to.fullPath === '/foo') {
-          await p1
+          await first.promise
           return
         } else if (from.fullPath === '/p/b') {
-          await p2
+          await second.promise
           // @ts-ignore: same as function above
           return target
         } else {
@@ -758,11 +757,11 @@ describe('Router', () => {
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
       // resolves the last call to history.back() first
       // so we end up on /p/initial
-      r1()
+      first.resolve()
       await tick()
       expect(router.currentRoute.value.fullPath).toBe('/foo')
       // resolves the pending navigation, this should be cancelled
-      r2()
+      second.resolve()
       await tick()
       expect(router.currentRoute.value.fullPath).toBe('/foo')
     }
