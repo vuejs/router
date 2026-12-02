@@ -543,11 +543,7 @@ export class TreeNode {
    * `MatcherPatternPathStatic`.
    */
   get isDynamicPath(): boolean {
-    // the static matcher is strict, it cannot ignore the trailing slash
-    return (
-      this.pathParams.length > 0 ||
-      (this.options.trailingSlash === 'ignore' && this.fullPath !== '/')
-    )
+    return this.pathParams.length > 0
   }
 
   /**
