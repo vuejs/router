@@ -132,3 +132,40 @@ routes.push({
 ```
 
 One benefit of adding redirects at runtime only is that they are not reflected in the generated `typed-router.d.ts` and won't appear in autocompletion but will still work as expected when the user enters the URL or clicks on a link.
+
+## Building a route tree from known files
+
+A framework that scans and watches the page files itself can build the route tree with `createRouteTree()` from `vue-router/unplugin`. The tree uses the same conventions as the plugin, without its file system scan:
+
+```ts
+import { compileTreeNodeMatcher, createRouteTree } from 'vue-router/unplugin'
+
+const tree = createRouteTree({
+  // from the highest to the lowest priority
+  roots: ['/app/pages', '/layer/pages'],
+  // `about.client.vue` creates the `/about` route with the `client` mode
+  modes: ['client', 'server'],
+  extensions: ['.vue'],
+})
+
+tree.addFile('/layer/pages/about.vue')
+// shadows the file of the layer
+const file = tree.addFile('/app/pages/about.client.vue')!
+file.mode // 'client'
+file.node.fullPath // '/about'
+file.node.components // { default: '/app/pages/about.client.vue' }
+
+// the file of the layer is active again
+tree.removeFile('/app/pages/about.client.vue')
+
+for (const node of tree.root.getChildrenDeep()) {
+  if (node.isMatchable()) {
+    const { code, imports, params, score } = compileTreeNodeMatcher(node)
+  }
+}
+```
+
+- `roots` are the folders of the files, from the highest to the lowest priority. A file shadows the files of lower priority roots that render the same view of the same route. `tree.getNodeFiles(node)` returns all the files of a node, with `active: false` for the shadowed ones.
+- `modes` are suffixes between the file name and the extension. They are removed from the route path and kept in `file.mode`. Files with different modes do not shadow each other.
+- `getRouteName`, `pathParser`, `caseSensitive` and `trailingSlash` are the same as the plugin options.
+- `compileTreeNodeMatcher(node)` compiles the path of a node into the code of a path matcher for `createFixedResolver()`, like `compileFilePathMatcher()`. It keeps the native param parsers of the file names, e.g. `[id=int]`.
