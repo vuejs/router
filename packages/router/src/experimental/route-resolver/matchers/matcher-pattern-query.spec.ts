@@ -234,6 +234,22 @@ describe('MatcherPatternQueryParam', () => {
       expect(matcher.match({ id: ['bad'] })).toEqual({ ids: new Set() })
     })
 
+    it('misses if the empty value also misses in an optional array param', () => {
+      const matcher = new MatcherPatternQueryParam(
+        'ids',
+        'id',
+        'array',
+        defineParamParserRaw<Set<string>>({
+          get: () => {
+            throw new MatchMiss()
+          },
+          set: value => [...value],
+        })
+      )
+      expect(() => matcher.match({ id: ['bad'] })).toThrow(MatchMiss)
+      expect(() => matcher.match({})).toThrow(MatchMiss)
+    })
+
     it('falls back to default on parser error', () => {
       const matcher = new MatcherPatternQueryParam(
         'count',

@@ -291,7 +291,7 @@ Options per query field:
 
 Without `default` or `required`, a missing `format: 'value'` param is `undefined` and a `null` result stays `null` (e.g. `route.params.page` is `number | null | undefined`). The parser can give `?key` a meaning: `bool` turns `?active` into `true`.
 
-A `format: 'array'` param is never `undefined`. When it is missing, the router gives `[]` to `get`. When `get` throws, the router treats the value as missing: it uses the `default`, or calls `get([])` again. Without a parser, or with `int`, `bool`, or `string`, the result is `[]` (e.g. `int` with `?ids=abc`). This way, `route.params.ids` is always an array (e.g. `number[]`).
+A `format: 'array'` param is never `undefined`. When it is missing, the router gives `[]` to `get`. When `get` throws, the router treats the value as missing: it uses the `default`, or calls `get([])` again. Without a parser, or with `int`, `bool`, or `string`, the result is `[]` (e.g. `int` with `?ids=abc`). This way, `route.params.ids` is always an array (e.g. `number[]`). For this reason, a parser used with `format: 'array'` must not throw for `[]`: it must return its empty value (e.g. `new Set()`). If it throws, the route does not match, even when the param is missing from the URL, unless the param has a `default`.
 
 To remove an optional query param or one with a `default`, set it to `undefined` when navigating (e.g. `router.push({ params: { page: undefined } })`). The key is removed from the URL and `route.params.page` falls back to the `default`. Other query keys are kept.
 
