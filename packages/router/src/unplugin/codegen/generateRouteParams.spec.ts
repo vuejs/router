@@ -420,6 +420,70 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
     )
   })
 
+  // `?key` gives null: it falls back to the default, misses if required, or
+  // stays null
+  it.each([
+    // parser, type, isRaw, neither, with default or required
+    ['int', 'number', false, 'number | null | undefined', 'number'],
+    ['bool', 'boolean', false, 'boolean | undefined', 'boolean'],
+    [null, null, false, 'string | null | undefined', 'string'],
+    [
+      'plain',
+      'Param_plain',
+      false,
+      'Exclude<Param_plain, unknown[]> | undefined',
+      'Exclude<Param_plain, unknown[] | null>',
+    ],
+    [
+      'set',
+      'Param_set',
+      true,
+      'Param_set /* raw param parser */',
+      'Exclude<Param_set, null | undefined> /* raw param parser */',
+    ],
+  ])(
+    'query param types with parser %s',
+    (parser, type, isRaw, neither, withFallback) => {
+      const generate = (options: object = {}) =>
+        EXPERIMENTAL_generateRouteParams(
+          [
+            {
+              paramName: 'q',
+              parser,
+              type: 'query',
+              format: 'value',
+              ...options,
+            },
+          ],
+          [type],
+          false,
+          parser ? makeParsersMap(parser, isRaw) : undefined
+        )
+
+      expect(generate()).toBe(`{ 'q': ${neither} }`)
+      expect(generate({ defaultValue: '1' })).toBe(`{ 'q': ${withFallback} }`)
+      expect(generate({ required: true })).toBe(`{ 'q': ${withFallback} }`)
+    }
+  )
+
+  // a missing or invalid array query param is an empty array
+  it.each([
+    ['int', 'number', 'number[]'],
+    [null, null, 'string[]'],
+    ['plain', 'Param_plain', 'Extract<Param_plain, unknown[]>'],
+  ])('array query param types with parser %s', (parser, type, expected) => {
+    const params = [
+      { paramName: 'q', parser, type: 'query', format: 'array' },
+    ] as const
+    const parsers = parser ? makeParsersMap(parser, false) : undefined
+    expect(
+      EXPERIMENTAL_generateRouteParams([...params], [type], false, parsers)
+    ).toBe(`{ 'q': ${expected} }`)
+    expect(
+      EXPERIMENTAL_generateRouteParams([...params], [type], true, parsers)
+    ).toBe(`{ 'q'?: ${expected} | undefined }`)
+  })
+
   describe('raw query param parsers', () => {
     function createNodeWithQueryParam(
       paramName: string,
@@ -474,7 +538,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         makeParsersMap('plain', false)
       )
       expect(result).toBe(
-        "{ 'test': Exclude<Param_plain, unknown[] | null> | undefined }"
+        "{ 'test': Exclude<Param_plain, unknown[]> | undefined }"
       )
     })
 
@@ -487,7 +551,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         makeParsersMap('plain', false)
       )
       expect(result).toBe(
-        "{ 'test'?: Exclude<Param_plain, unknown[] | null> | undefined }"
+        "{ 'test'?: Exclude<Param_plain, unknown[]> | undefined }"
       )
     })
   })

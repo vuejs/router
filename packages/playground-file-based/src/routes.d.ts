@@ -100,8 +100,8 @@ declare module 'vue-router/auto-routes' {
     'not-found': RouteRecordInfo<
       'not-found',
       '/:path(.*)',
-      { 'active'?: boolean | undefined, 'multi'?: string[] | undefined, 'optionalWhen'?: Exclude<Param_date, unknown[] | null> | undefined, 'other'?: boolean | undefined, 'page'?: number | undefined, 'path': string, 'req'?: number | undefined, 'when'?: Exclude<Param_date, unknown[] | null> | undefined },
-      { 'active': boolean, 'multi': string[] | undefined, 'optionalWhen': Exclude<Param_date, unknown[] | null> | undefined, 'other': boolean | undefined, 'page': number, 'path': string, 'req': number, 'when': Exclude<Param_date, unknown[] | null> },
+      { 'active'?: boolean | undefined, 'multi'?: string[] | undefined, 'optionalWhen'?: Exclude<Param_date, unknown[]> | undefined, 'other'?: boolean | undefined, 'page'?: number | undefined, 'path': string, 'req'?: number | undefined, 'when'?: Exclude<Param_date, unknown[] | null> | undefined },
+      { 'active': boolean, 'multi': string[], 'optionalWhen': Exclude<Param_date, unknown[]> | undefined, 'other': boolean | undefined, 'page': number, 'path': string, 'req': number, 'when': Exclude<Param_date, unknown[] | null> },
       | never
     >,
     '/a.[b].c.[d]': RouteRecordInfo<
@@ -122,7 +122,7 @@ declare module 'vue-router/auto-routes' {
       '/b',
       '/b',
       { 'date'?: Extract<Param_date, unknown[]> | undefined, 'test'?: Param_set /* raw param parser */ | undefined },
-      { 'date': Extract<Param_date, unknown[]> | undefined, 'test': Param_set /* raw param parser */ },
+      { 'date': Extract<Param_date, unknown[]>, 'test': Param_set /* raw param parser */ },
       | never
     >,
     '/blog/[slug]+': RouteRecordInfo<
@@ -262,7 +262,7 @@ declare module 'vue-router/auto-routes' {
       '/test-params/query',
       '/test-params/query',
       { 'active'?: Exclude<Param_testBoolQ, unknown[] | null> | undefined, 'ids'?: Param_testCsv /* raw param parser */ | undefined, 'page'?: number | undefined, 'tag'?: string[] | undefined },
-      { 'active': Exclude<Param_testBoolQ, unknown[] | null>, 'ids': Param_testCsv /* raw param parser */, 'page': number, 'tag': string[] | undefined },
+      { 'active': Exclude<Param_testBoolQ, unknown[] | null>, 'ids': Param_testCsv /* raw param parser */, 'page': number, 'tag': string[] },
       | never
     >,
     '/test-params/raw/opt.[[ids]]': RouteRecordInfo<

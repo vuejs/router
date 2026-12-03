@@ -230,6 +230,23 @@ describe('fixed resolver', () => {
         })
       })
 
+      // TODO: Without a parser, the generated type is `string[]` but `?q&q=a`
+      // gives `[null, 'a']`. Not fixed yet: `?q` may become `''` (like `?q=`)
+      // instead of `null`, which would remove the mismatch.
+      it.todo('resolves ?q without a value as an empty string in arrays', () => {
+        const resolver = createFixedResolver([
+          {
+            name: 'any-path',
+            path: ANY_PATH_PATTERN_MATCHER,
+            query: [new MatcherPatternQueryParam('q', 'q', 'array')],
+          },
+        ])
+
+        expect(resolver.resolve('/foo?q&q=a')).toMatchObject({
+          params: { q: ['', 'a'] },
+        })
+      })
+
       it('resolves string locations with hash', () => {
         const resolver = createFixedResolver([
           {

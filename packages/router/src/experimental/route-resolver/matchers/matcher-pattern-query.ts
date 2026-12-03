@@ -57,18 +57,17 @@ export class MatcherPatternQueryParam<
       if (queryValue === undefined && this.defaultValue !== undefined) {
         value = toValue(this.defaultValue)
       } else {
+        const get = this.parser.get ?? PARAM_PARSER_DEFAULTS.get
         try {
-          value = (this.parser.get ?? PARAM_PARSER_DEFAULTS.get)(
-            valueBeforeParse
-          ) as T
+          value = get(valueBeforeParse) as T
         } catch (error) {
           // only propagate the miss for required params without a default
-          // otherwise let the value fall back to the default (or undefined)
           if (this.required && this.defaultValue === undefined) {
             throw error
           }
-          // ensure the default value is used
-          value = undefined
+          // an invalid value is like a missing one: use the default, or the
+          // parser's empty value so arrays never end up undefined
+          value = this.defaultValue !== undefined ? undefined : (get([]) as T)
         }
       }
     } else {
@@ -89,10 +88,9 @@ export class MatcherPatternQueryParam<
       }
     }
 
-    // miss if there is no default and there was no value in the query
-    // otherwise, use the default value. This allows parsers to return undefined
-    // when they want to possibly fallback to the default value
-    if (value === undefined) {
+    // a missing value (absent, invalid, or null like `?page` with `int`) uses
+    // the default, or misses if required. Optional params keep null/undefined
+    if (value == null) {
       if (this.defaultValue !== undefined) {
         // Has default: use it
         value = toValue(this.defaultValue)
@@ -100,7 +98,6 @@ export class MatcherPatternQueryParam<
         // Required but no default and no value
         return null
       }
-      // else: optional param without default, value stays undefined
     }
 
     return {

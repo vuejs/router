@@ -4,6 +4,7 @@ import {
   PARAM_PARSER_INT,
   PARAM_PARSER_BOOL,
   PARAM_PARSER_DEFAULTS,
+  defineParamParserRaw,
 } from './param-parsers'
 import { MatchMiss } from './errors'
 
@@ -182,30 +183,6 @@ describe('MatcherPatternQueryParam', () => {
       )
       expect(matcher.match({ p: '5' })).toEqual({ page: '5' })
     })
-
-    it('lets the parser handle null values', () => {
-      expect(
-        new MatcherPatternQueryParam(
-          'active',
-          'a',
-          'value',
-          // transforms null to true
-          PARAM_PARSER_BOOL,
-          false
-        ).match({ a: null })
-      ).toEqual({ active: true })
-
-      expect(
-        new MatcherPatternQueryParam(
-          'active',
-          'a',
-          'value',
-          // this leavs the value as null
-          PARAM_PARSER_DEFAULTS,
-          'ko'
-        ).match({ a: null })
-      ).toEqual({ active: null })
-    })
   })
 
   describe('parser integration', () => {
@@ -231,13 +208,30 @@ describe('MatcherPatternQueryParam', () => {
       expect(matcher.match({ c: 'invalid' })).toEqual({ count: undefined })
     })
 
-    it('swallows parser miss for optional array param without default', () => {
-      const matcher = new MatcherPatternQueryParam('ids', 'id', 'array', {
-        get: () => {
-          throw new MatchMiss()
-        },
-      })
-      expect(matcher.match({ id: ['1', '2'] })).toEqual({ ids: undefined })
+    it('uses an empty array for a parser miss in an optional array param', () => {
+      const matcher = new MatcherPatternQueryParam(
+        'ids',
+        'id',
+        'array',
+        PARAM_PARSER_INT
+      )
+      expect(matcher.match({ id: ['1', 'abc'] })).toEqual({ ids: [] })
+    })
+
+    it('uses the raw parser empty value for a miss in an optional array param', () => {
+      const matcher = new MatcherPatternQueryParam(
+        'ids',
+        'id',
+        'array',
+        defineParamParserRaw<Set<string>>({
+          get: value => {
+            if (value?.includes('bad')) throw new MatchMiss()
+            return new Set(value as string[])
+          },
+          set: value => [...value],
+        })
+      )
+      expect(matcher.match({ id: ['bad'] })).toEqual({ ids: new Set() })
     })
 
     it('falls back to default on parser error', () => {
@@ -406,20 +400,44 @@ describe('MatcherPatternQueryParam', () => {
       // This is expected behavior - array format treats missing as "empty array".
       expect(matcher.match({})).toEqual({ items: [] })
     })
+  })
 
-    it('handles null value differently from missing value with required: true', () => {
-      const matcher = new MatcherPatternQueryParam(
-        'param',
-        'p',
-        'value',
-        PARAM_PARSER_DEFAULTS,
-        undefined,
-        true
-      )
-      // null is a valid value, not missing
-      expect(matcher.match({ p: null })).toEqual({ param: null })
-      // missing does not match
-      expect(matcher.match({})).toBe(null)
+  describe('null result (e.g. ?page)', () => {
+    const rawParser = defineParamParserRaw<number | null>({
+      get: () => null,
+      set: () => null,
+    })
+
+    it.each([
+      ['int', 'value', PARAM_PARSER_INT],
+      ['no parser', 'value', undefined],
+      ['raw', 'array', rawParser],
+    ] as const)('%s', (_, format, parser) => {
+      const match = (defaultValue?: number, required?: boolean) =>
+        new MatcherPatternQueryParam<any, 'page'>(
+          'page',
+          'page',
+          format,
+          parser,
+          defaultValue,
+          required
+        ).match({ page: null })
+
+      expect(match(1)).toEqual({ page: 1 })
+      expect(match(undefined, true)).toBe(null)
+      expect(match()).toEqual({ page: null })
+    })
+
+    it('lets the parser give it a meaning', () => {
+      expect(
+        new MatcherPatternQueryParam(
+          'active',
+          'active',
+          'value',
+          PARAM_PARSER_BOOL,
+          false
+        ).match({ active: null })
+      ).toEqual({ active: true })
     })
   })
 
@@ -513,7 +531,9 @@ describe('MatcherPatternQueryParam', () => {
         expect(matcher.match({ test_param: 'value' })).toEqual({
           test: 'value',
         })
-        expect(matcher.match({ test_param: null })).toEqual({ test: null })
+        expect(matcher.match({ test_param: null })).toEqual({
+          test: 'default',
+        })
         expect(matcher.match({})).toEqual({ test: 'default' })
       })
 

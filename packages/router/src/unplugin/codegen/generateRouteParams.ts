@@ -193,13 +193,33 @@ export function EXPERIMENTAL_generateRouteParams(
             return `${paramName}: ${extractedType}`
           }
 
-          // Raw parsers always receive the array form at runtime, so they
-          // never leave route.params undefined. Pushing still accepts it under
-          // `exactOptionalPropertyTypes`. Pushing `undefined` removes the key.
+          // a null result (e.g. `?key`) uses the default or misses if required,
+          // otherwise it stays null
+          const hasFallback = param.required || hasTreeParamDefault(param)
+          if (isRawParser) {
+            if (hasFallback) {
+              extractedType = `Exclude<${type}, null | undefined> /* raw param parser */`
+            }
+          } else if (!isRepeatable && !hasFallback) {
+            if (type?.startsWith('Param_')) {
+              extractedType = `Exclude<${type}, unknown[]>`
+            } else if (type !== 'boolean') {
+              // bool turns `?key` into true
+              extractedType += ' | null'
+            }
+          }
+
+          // Array params (raw parsers are always arrays at runtime) fall back
+          // to `get([])`, so they never leave route.params undefined. Pushing
+          // still accepts it under `exactOptionalPropertyTypes`. Pushing
+          // `undefined` removes the key.
           if (
             isLoose
               ? isOptional
-              : !param.required && !hasTreeParamDefault(param) && !isRawParser
+              : !param.required &&
+                !hasTreeParamDefault(param) &&
+                !isRawParser &&
+                !isRepeatable
           ) {
             extractedType += ' | undefined'
           }
