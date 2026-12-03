@@ -5,7 +5,12 @@ import {
 } from './matcher-pattern'
 import { MatcherPatternPathStar } from './matcher-pattern-path-star'
 import { MatchMiss, miss } from './errors'
-import { defineParamParserRaw } from './param-parsers'
+import {
+  defineParamParser,
+  defineParamParserRaw,
+  PARAM_PARSER_BOOL,
+  PARAM_PARSER_INT,
+} from './param-parsers'
 import { mockWarn } from '../../../../__tests__/vitest-mock-warn'
 
 describe('MatcherPatternPathStatic', () => {
@@ -458,6 +463,20 @@ describe('MatcherPatternPathDynamic', () => {
       // null is intentionally handled differently
       expect(pattern.build({ teamId: null })).toBe('/teams/null')
       expect('VUE_ROUTER_R0122').toHaveBeenWarnedTimes(1)
+    })
+
+    it.each([
+      ['int', PARAM_PARSER_INT],
+      ['bool', PARAM_PARSER_BOOL],
+      ['defineParamParser', defineParamParser({ get: v => v, set: v => v })],
+    ])('%s gives null for an absent optional param', (_, parser) => {
+      const pattern = new MatcherPatternPathDynamic(
+        /^\/teams(?:\/([^/]+?))?$/i,
+        { teamId: [parser, false, true] },
+        ['teams', 1]
+      )
+
+      expect(pattern.match('/teams')).toEqual({ teamId: null })
     })
   })
 })

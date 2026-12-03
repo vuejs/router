@@ -4,21 +4,21 @@ import { miss } from '../errors'
 
 describe('defineParamParser', () => {
   describe('get() - Single Values', () => {
-    it('returns null for null without calling inner get', () => {
+    it('returns undefined for null without calling inner get', () => {
       const get = vi.fn((v: string) => v.length)
       const set = vi.fn((v: number) => String(v))
       const parser = defineParamParser<number>({ get, set })
 
-      expect(parser.get(null)).toBe(null)
+      expect(parser.get(null)).toBe(undefined)
       expect(get).not.toHaveBeenCalled()
     })
 
-    it('returns null for undefined without calling inner get', () => {
+    it('returns undefined for undefined without calling inner get', () => {
       const get = vi.fn((v: string) => v.length)
       const set = vi.fn((v: number) => String(v))
       const parser = defineParamParser<number>({ get, set })
 
-      expect(parser.get(undefined)).toBe(null)
+      expect(parser.get(undefined)).toBe(undefined)
       expect(get).not.toHaveBeenCalled()
     })
 
@@ -170,8 +170,8 @@ describe('defineParamParser', () => {
     expect(parser.get('1')).toBe(1)
     expect(parser.get(['1', '2'])).toEqual([1, 2])
     expect(parser.get(['1', null, '2'])).toEqual([1, 2])
-    expect(parser.get(null)).toBe(null)
-    expect(parser.get(undefined)).toBe(null)
+    expect(parser.get(null)).toBe(undefined)
+    expect(parser.get(undefined)).toBe(undefined)
 
     expect(parser.set(1)).toBe('1')
     expect(parser.set([1, 2])).toEqual(['1', '2'])

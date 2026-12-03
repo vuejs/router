@@ -94,7 +94,8 @@ export const defineHashParamParser: <TParam, TParamRaw = TParam>(
  * Defines a param parser that transforms strings to another type. Handles
  * optional and repeatable params:
  *
- * - Optional params: become `null` if the value is nullish
+ * - Optional params: become `null` if absent from the path. A query key
+ *   without value (`?key`) is treated as missing
  * - Repeatable params: the value becomes an array of the parsed type, and nullish values are filtered out
  *
  * @example
@@ -144,7 +145,8 @@ export function defineParamParser<
   return {
     get: value =>
       value == null
-        ? null // transforms undefined to null
+        ? // no value: like a missing query key, null in path params
+          (undefined as never)
         : Array.isArray(value)
           ? value.filter(v => v != null).map(parser.get)
           : parser.get(value),

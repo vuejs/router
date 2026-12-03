@@ -238,7 +238,7 @@ export class MatcherPatternPathDynamic<
 
       // we intentionally pass null and empty arrays to the parser
       // so they can better control the outcome
-      params[paramName] = (parser?.get || identityFn)(value)
+      params[paramName] = (parser?.get || identityFn)(value) ?? null
     }
 
     if (

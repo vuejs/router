@@ -4,6 +4,7 @@ import {
   PARAM_PARSER_INT,
   PARAM_PARSER_BOOL,
   PARAM_PARSER_DEFAULTS,
+  defineParamParser,
 } from './param-parsers'
 import { MatchMiss } from './errors'
 
@@ -189,11 +190,11 @@ describe('MatcherPatternQueryParam', () => {
           'active',
           'a',
           'value',
-          // transforms null to true
+          // treats null as missing
           PARAM_PARSER_BOOL,
           false
         ).match({ a: null })
-      ).toEqual({ active: true })
+      ).toEqual({ active: false })
 
       expect(
         new MatcherPatternQueryParam(
@@ -423,6 +424,28 @@ describe('MatcherPatternQueryParam', () => {
     })
   })
 
+  describe('key without value (?key)', () => {
+    it.each([
+      ['int', PARAM_PARSER_INT],
+      ['bool', PARAM_PARSER_BOOL],
+      ['defineParamParser', defineParamParser({ get: v => v, set: v => v })],
+    ])('%s treats it as missing', (_, parser) => {
+      const match = (defaultValue?: unknown, required?: boolean) =>
+        new MatcherPatternQueryParam<any, 'p'>(
+          'p',
+          'p',
+          'value',
+          parser,
+          defaultValue,
+          required
+        ).match({ p: null })
+
+      expect(match()).toEqual({ p: undefined })
+      expect(match(42)).toEqual({ p: 42 })
+      expect(match(undefined, true)).toBe(null)
+    })
+  })
+
   describe('edge cases', () => {
     it('handles empty array', () => {
       const matcher = new MatcherPatternQueryParam(
@@ -461,16 +484,15 @@ describe('MatcherPatternQueryParam', () => {
       })
     })
 
-    it('passes null values to boolean parser in arrays', () => {
+    it('boolean parser filters out null values in arrays', () => {
       const matcher = new MatcherPatternQueryParam(
         'flags',
         'flag',
         'array',
         PARAM_PARSER_BOOL
       )
-      // Now that null filtering is removed, null values get passed to parser
       expect(matcher.match({ flag: ['true', null, 'false'] })).toEqual({
-        flags: [true, true, false],
+        flags: [true, false],
       })
     })
 

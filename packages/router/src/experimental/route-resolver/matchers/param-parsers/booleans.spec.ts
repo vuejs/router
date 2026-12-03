@@ -19,11 +19,8 @@ describe('PARAM_PARSER_BOOL', () => {
       expect(PARAM_PARSER_BOOL.get('fALSE')).toBe(false)
     })
 
-    it('returns true for null values (param present without value)', () => {
-      expect(PARAM_PARSER_BOOL.get(null)).toBe(true)
-    })
-
-    it('returns undefined for undefined values (param missing)', () => {
+    it('returns undefined for nullish values', () => {
+      expect(PARAM_PARSER_BOOL.get(null)).toBe(undefined)
       expect(PARAM_PARSER_BOOL.get(undefined)).toBe(undefined)
     })
 
@@ -56,32 +53,11 @@ describe('PARAM_PARSER_BOOL', () => {
       expect(PARAM_PARSER_BOOL.get([])).toEqual([])
     })
 
-    it('handles arrays with null values (converts null to true)', () => {
-      expect(PARAM_PARSER_BOOL.get([null])).toEqual([true])
+    it('filters out null values', () => {
+      expect(PARAM_PARSER_BOOL.get([null])).toEqual([])
       expect(PARAM_PARSER_BOOL.get(['true', null, 'false'])).toEqual([
         true,
-        true,
         false,
-      ])
-      expect(PARAM_PARSER_BOOL.get([null, null])).toEqual([true, true])
-    })
-
-    it('handles mixed arrays with null values correctly', () => {
-      expect(PARAM_PARSER_BOOL.get([null, 'true', null])).toEqual([
-        true,
-        true,
-        true,
-      ])
-      expect(PARAM_PARSER_BOOL.get(['false', null, 'TRUE'])).toEqual([
-        false,
-        true,
-        true,
-      ])
-      expect(PARAM_PARSER_BOOL.get([null, 'false', null, 'true'])).toEqual([
-        true,
-        false,
-        true,
-        true,
       ])
     })
 

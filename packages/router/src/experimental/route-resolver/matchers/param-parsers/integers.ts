@@ -29,11 +29,11 @@ export const PARAM_PARSER_INT = {
       ? PARAM_INTEGER_REPEATABLE.get(value)
       : value != null
         ? PARAM_INTEGER_SINGLE.get(value)
-        : null,
+        : undefined,
   set: value =>
     Array.isArray(value)
       ? PARAM_INTEGER_REPEATABLE.set(value)
       : value != null
         ? PARAM_INTEGER_SINGLE.set(value)
         : null,
-} satisfies ParamParser<number | number[] | null>
+} satisfies ParamParser<number | number[] | null | undefined>

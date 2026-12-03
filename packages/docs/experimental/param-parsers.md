@@ -57,7 +57,7 @@ The plugin scans only the top level of each folder (no nested folders). Use `inc
 | `string` |  ✅  |  ✅   |  ✅  | `string`  |
 
 - `int` accepts only safe integers (`42`, `-1`). Floats, empty values, and other text do not match.
-- `bool` accepts `true` and `false` (case-insensitive). In the query, a key without a value (`?flag`) is `true`.
+- `bool` accepts `true` and `false` (case-insensitive).
 - `string` is the default param parser and does nothing. It's equivalent to not setting the parser.
 
 A custom parser with the same file name as a built-in one (e.g. `src/params/int.ts`) replaces it.
@@ -116,6 +116,8 @@ This gives us the possibility to transform a param to a number (including floats
   - `/products` → `route.params.productId`: `null`
 
 The logic of the param parser is simple because `defineParamParser()` handles the underlying transformation between single/array/nullish values. You just define how to get from a single string to your desired type and back.
+
+In the query, `int`, `bool`, and parsers made with `defineParamParser()` treat a key without a value (`?page`) as missing: the param uses its `default`, is `undefined`, or does not match if it is `required`. In arrays, they drop it (`?page=1&page` → `[1]`). To receive `null`, use `defineParamParserRaw()`.
 
 To remove an optional path param, pass `null` when navigating.
 

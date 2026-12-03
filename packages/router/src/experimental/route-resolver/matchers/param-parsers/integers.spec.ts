@@ -32,8 +32,8 @@ describe('PARAM_PARSER_INT', () => {
       expect(PARAM_PARSER_INT.get('1.5e2')).toBe(150)
     })
 
-    it('returns null for null values', () => {
-      expect(PARAM_PARSER_INT.get(null)).toBe(null)
+    it('returns undefined for null values', () => {
+      expect(PARAM_PARSER_INT.get(null)).toBe(undefined)
     })
 
     it('throws for decimal numbers', () => {
