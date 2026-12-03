@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Options } from '../options'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import type { TreeNodeValueMatcherPart } from './tree'
-import { collectDuplicatedRouteNodes, PrefixTree } from './tree'
+import {
+  collectDuplicatedRouteNodes,
+  createRouteTree,
+  PrefixTree,
+} from './tree'
 import { TreeNodeType, type TreePathParam } from './treeNodeValue'
 import { resolve } from 'pathe'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -2404,5 +2408,28 @@ describe('Tree', () => {
         expect(node.value.pathParams[2]).toMatchObject({ paramName: 'b' })
       }
     })
+  })
+})
+
+describe('createRouteTree', () => {
+  it('resolves the options', () => {
+    const tree = createRouteTree({
+      pathParser: { dotNesting: false },
+      getRouteName: node => node.value.rawSegment.toUpperCase(),
+    })
+    const node = tree.insert('a.b', 'a.b.vue')
+    expect(node.fullPath).toBe('/a.b')
+    expect(node.name).toBe('A.B')
+  })
+
+  it('clears the tree', () => {
+    const tree = createRouteTree()
+    tree.insert('users/[id]', 'users/[id].vue')
+    tree.clear()
+    expect(tree.children.size).toBe(0)
+    expect(tree.getChild('users/[id].vue')).toBeUndefined()
+    expect(tree.insert('users/[id]', 'users/[id].vue').fullPath).toBe(
+      '/users/:id'
+    )
   })
 })

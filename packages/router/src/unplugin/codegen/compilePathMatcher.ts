@@ -1,6 +1,6 @@
-import { PrefixTree, type TreeNode } from '../core/tree'
+import { createRouteTree, type TreeNode } from '../core/tree'
 import { ImportsMap } from '../core/utils'
-import { resolveOptions, type Options } from '../options'
+import type { Options } from '../options'
 import { diagnostics } from '../diagnostics'
 import { NATIVE_PARAM_PARSERS } from './generateParamParsers'
 import { generatePathMatcher } from './generateRouteResolver'
@@ -60,10 +60,7 @@ export function compileFilePathMatcher(
   path: string,
   options: CompileFilePathMatcherOptions = {}
 ): CompiledPathMatcher {
-  const node = new PrefixTree(resolveOptions(options)).insert(
-    path.replace(/^\//, ''),
-    path
-  )
+  const node = createRouteTree(options).insert(path.replace(/^\//, ''), path)
   return compileTreeNodeMatcher(node)
 }
 
@@ -100,9 +97,7 @@ export function compileStringPathMatcher(
   options: CompileStringPathMatcherOptions = {}
 ): CompiledPathMatcher {
   return compileNode(
-    new PrefixTree(resolveOptions(options)).insertParsedPath(
-      path.replace(/^\//, '')
-    )
+    createRouteTree(options).insertParsedPath(path.replace(/^\//, ''))
   )
 }
 

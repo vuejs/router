@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   compileFilePathMatcher,
   compileStringPathMatcher,
+  compileTreeNodeMatcher,
 } from './compilePathMatcher'
+import { createRouteTree } from '../core/tree'
 import { comparePathScore } from './generateRouteResolver'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 
@@ -46,6 +48,22 @@ describe('compileFilePathMatcher', () => {
     expect('VUE_ROUTER_B0031').toHaveBeenWarnedTimes(1)
     expect(code).toContain('id: [/* no parser */]')
     expect(imports).toEqual(['MatcherPatternPathDynamic'])
+  })
+})
+
+describe('compileTreeNodeMatcher', () => {
+  it('uses the options of the tree', () => {
+    const tree = createRouteTree({
+      caseSensitive: true,
+      trailingSlash: 'always',
+    })
+    const node = tree.insert('users/[id=int]', 'users/[id=int].vue')
+    expect(compileTreeNodeMatcher(node)).toEqual(
+      compileFilePathMatcher('users/[id=int]', {
+        caseSensitive: true,
+        trailingSlash: 'always',
+      })
+    )
   })
 })
 
