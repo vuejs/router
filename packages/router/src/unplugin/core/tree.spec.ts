@@ -2427,7 +2427,6 @@ describe('createRouteTree', () => {
     tree.insert('users/[id]', 'users/[id].vue')
     tree.clear()
     expect(tree.children.size).toBe(0)
-    expect(tree.getChild('users/[id].vue')).toBeUndefined()
     expect(tree.insert('users/[id]', 'users/[id].vue').fullPath).toBe(
       '/users/:id'
     )

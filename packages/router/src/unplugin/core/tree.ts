@@ -708,7 +708,16 @@ export interface CreateRouteTreeOptions extends Pick<
  * Route tree built from files that are already known, see
  * {@link createRouteTree}.
  */
-export type RouteTree = PrefixTree
+export interface RouteTree extends Pick<
+  PrefixTree,
+  | 'insert'
+  | 'removeChild'
+  | 'clear'
+  | 'children'
+  | 'getChildrenSorted'
+  | 'getChildrenDeepSorted'
+  | typeof Symbol.iterator
+> {}
 
 /**
  * Creates an empty route tree, for a framework that scans and watches the page

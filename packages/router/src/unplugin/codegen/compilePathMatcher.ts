@@ -1,6 +1,6 @@
-import { createRouteTree, type TreeNode } from '../core/tree'
+import { createRouteTree, PrefixTree, type TreeNode } from '../core/tree'
 import { ImportsMap } from '../core/utils'
-import type { Options } from '../options'
+import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
 import { NATIVE_PARAM_PARSERS } from './generateParamParsers'
 import { generatePathMatcher } from './generateRouteResolver'
@@ -97,7 +97,9 @@ export function compileStringPathMatcher(
   options: CompileStringPathMatcherOptions = {}
 ): CompiledPathMatcher {
   return compileNode(
-    createRouteTree(options).insertParsedPath(path.replace(/^\//, ''))
+    new PrefixTree(resolveOptions(options)).insertParsedPath(
+      path.replace(/^\//, '')
+    )
   )
 }
 

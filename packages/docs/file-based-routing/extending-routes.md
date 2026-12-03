@@ -155,7 +155,7 @@ tree.insert('index@aside', '/app/pages/index@aside.vue')
 // removes the node if it has no files and no children left
 tree.removeChild('/app/pages/index@aside.vue')
 
-for (const node of tree.getChildrenDeep()) {
+for (const node of tree.getChildrenDeepSorted()) {
   if (node.isMatchable()) {
     const { code, imports, params, score } = compileTreeNodeMatcher(node)
   }
