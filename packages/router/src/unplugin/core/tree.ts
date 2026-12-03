@@ -701,11 +701,7 @@ export class PrefixTree extends TreeNode {
  */
 export interface CreateRouteTreeOptions extends Pick<
   Options,
-  | 'extensions'
-  | 'getRouteName'
-  | 'pathParser'
-  | 'caseSensitive'
-  | 'trailingSlash'
+  'getRouteName' | 'pathParser' | 'caseSensitive' | 'trailingSlash'
 > {}
 
 /**

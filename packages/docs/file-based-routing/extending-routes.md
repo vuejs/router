@@ -141,31 +141,30 @@ A framework that scans and watches the page files itself can build the route tre
 import { compileTreeNodeMatcher, createRouteTree } from 'vue-router/unplugin'
 
 const tree = createRouteTree({
-  // from the highest to the lowest priority
-  roots: ['/app/pages', '/layer/pages'],
-  // `about.client.vue` creates the `/about` route with the `client` mode
-  modes: ['client', 'server'],
-  extensions: ['.vue'],
+  caseSensitive: true,
+  pathParser: { dotNesting: false },
 })
 
-tree.addFile('/layer/pages/about.vue')
-// shadows the file of the layer
-const file = tree.addFile('/app/pages/about.client.vue')!
-file.mode // 'client'
-file.node.fullPath // '/about'
-file.node.components // { default: '/app/pages/about.client.vue' }
+// route path relative to the pages folder, without the extension
+const node = tree.insert('users/[id=int]', '/app/pages/users/[id=int].vue')
+node.fullPath // '/users/:id'
+node.components // { default: '/app/pages/users/[id=int].vue' }
 
-// the file of the layer is active again
-tree.removeFile('/app/pages/about.client.vue')
+tree.insert('index@aside', '/app/pages/index@aside.vue')
 
-for (const node of tree.root.getChildrenDeep()) {
+// removes the node if it has no files and no children left
+tree.removeChild('/app/pages/index@aside.vue')
+
+for (const node of tree.getChildrenDeep()) {
   if (node.isMatchable()) {
     const { code, imports, params, score } = compileTreeNodeMatcher(node)
   }
 }
+
+// before a full rescan
+tree.clear()
 ```
 
-- `roots` are the folders of the files, from the highest to the lowest priority. A file shadows the files of lower priority roots that render the same view of the same route. `tree.getNodeFiles(node)` returns all the files of a node, with `active: false` for the shadowed ones.
-- `modes` are suffixes between the file name and the extension. They are removed from the route path and kept in `file.mode`. Files with different modes do not shadow each other.
+- `insert(routePath, filePath)` takes the path of the file relative to its pages folder, without the extension. Remove other suffixes, e.g. `.client`, before you insert the file. When files of different folders create the same route, insert only the one to use.
 - `getRouteName`, `pathParser`, `caseSensitive` and `trailingSlash` are the same as the plugin options.
-- `compileTreeNodeMatcher(node)` compiles the path of a node into the code of a path matcher for `createFixedResolver()`, like `compileFilePathMatcher()`. It keeps the native param parsers of the file names, e.g. `[id=int]`.
+- `compileTreeNodeMatcher(node)` compiles the path of a node into the code of a path matcher for `createFixedResolver()`, like `compileFilePathMatcher()`. It uses the `caseSensitive` and `trailingSlash` options of the tree and keeps the native param parsers of the file names, e.g. `[id=int]`.
