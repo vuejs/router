@@ -466,6 +466,31 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
     }
   )
 
+  it.each([
+    ['null', 'Exclude<Param_set, undefined>'],
+    ['() => null', 'Exclude<Param_set, undefined>'],
+    ['getDefault', 'Exclude<Param_set, undefined>'],
+    ["'a'", 'Exclude<Param_set, null | undefined>'],
+  ])('keeps null for raw query param with default %s', (defaultValue, type) => {
+    const params = [
+      {
+        paramName: 'q',
+        parser: 'set',
+        type: 'query' as const,
+        format: 'value' as const,
+        defaultValue,
+      },
+    ]
+    expect(
+      EXPERIMENTAL_generateRouteParams(
+        params,
+        ['Param_set'],
+        false,
+        makeParsersMap('set', true)
+      )
+    ).toBe(`{ 'q': ${type} /* raw param parser */ }`)
+  })
+
   // a missing or invalid array query param is an empty array
   it.each([
     ['int', 'number', 'number[]'],

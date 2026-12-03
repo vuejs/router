@@ -26,11 +26,10 @@ const NON_NULL_EXPRESSIONS = new Set<Expression['type']>([
 ])
 
 /**
- * `definePage()` constrains hash defaults to `T | null` or a factory of it,
- * so only a possible `null` widens the type. Unknown values, like page-local
- * bindings, are assumed to be nullable.
+ * Checks if a param default (a value or a factory) can be `null`. Unknown
+ * values, like page-local bindings, are assumed to be nullable.
  */
-function mayHashDefaultBeNull(defaultValue: string): boolean {
+function mayDefaultBeNull(defaultValue: string): boolean {
   const statement = babelParse(`(\n${defaultValue}\n)`, 'ts').body[0]
   if (statement?.type !== 'ExpressionStatement') return true
   let expression = statement.expression
@@ -155,7 +154,7 @@ export function EXPERIMENTAL_generateRouteParams(
             ) {
               type = `Exclude<${type}, undefined>`
             }
-            if (hasDefault && mayHashDefaultBeNull(param.defaultValue!)) {
+            if (hasDefault && mayDefaultBeNull(param.defaultValue!)) {
               type += ' | null'
             }
             if (isLoose ? isOptional : !hasDefault && !param.required) {
@@ -198,7 +197,12 @@ export function EXPERIMENTAL_generateRouteParams(
           const hasFallback = param.required || hasTreeParamDefault(param)
           if (isRawParser) {
             if (hasFallback) {
-              extractedType = `Exclude<${type}, null | undefined> /* raw param parser */`
+              const excluded =
+                hasTreeParamDefault(param) &&
+                mayDefaultBeNull(param.defaultValue!)
+                  ? 'undefined'
+                  : 'null | undefined'
+              extractedType = `Exclude<${type}, ${excluded}> /* raw param parser */`
             }
           } else if (!isRepeatable && !hasFallback) {
             if (type?.startsWith('Param_')) {
