@@ -335,7 +335,7 @@ export type DefinePageQueryParamOptions<
   /**
    * How to format the query parameter value.
    *
-   * - 'value' - keep the first value only and pass that to parser
+   * - 'value' - keep the last value only and pass that to parser
    * - 'array' - keep all values (even one or none) as an array and pass that to parser
    *
    * @default 'value'
