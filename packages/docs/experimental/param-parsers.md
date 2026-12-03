@@ -267,6 +267,8 @@ Options per query field:
 
 To remove an optional query param or one with a `default`, set it to `undefined` when navigating (e.g. `router.push({ params: { page: undefined } })`). The key is removed from the URL and `route.params.page` falls back to the `default`. Other query keys are kept.
 
+Query keys that you do not declare stay in `route.query` as arrays. To read one of them as a single string, use `String(route.query.q ?? '')`. See [Query values are arrays](./router-resolver.md#Query-values-are-arrays).
+
 ### Hash params
 
 Declare one named hash param in `definePage()`. Without a parser, the param is the hash contents without `#`:

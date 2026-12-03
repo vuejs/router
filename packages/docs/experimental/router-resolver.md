@@ -69,6 +69,19 @@ route.query.page // undefined
 
 When you [register the router on `TypesConfig`](#Opt-in-to-typed-useRouter-useRoute-), `route.query` has this type too: each value is `(string | null)[] | undefined`.
 
+::: tip Migrate code that reads one value
+Use `String()` to get a single string. It converts `['vue']` to `'vue'` and `[null]` to `''`. Add `?? ''` for missing keys, because `String(undefined)` is `'undefined'`:
+
+```ts
+// /search?q=vue&debug
+String(route.query.q ?? '') // 'vue'
+String(route.query.debug ?? '') // ''
+String(route.query.page ?? '') // ''
+```
+
+The same code works with the stable router, where `route.query.q` is `'vue'` or `null`. Several values are joined with commas: `['a', 'b']` gives `'a,b'`. To parse and type query values, use [param parsers](./param-parsers.md#Query-params).
+:::
+
 When you navigate, also pass arrays. A non array value still works, but it shows a deprecation warning in development:
 
 ```ts
