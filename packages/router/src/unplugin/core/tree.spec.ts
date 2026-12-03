@@ -49,6 +49,22 @@ describe('Tree', () => {
     expect(child.children.size).toBe(0)
   })
 
+  it('does not make a splat from a dot inside a param name', () => {
+    const tree = new PrefixTree(RESOLVED_OPTIONS)
+    const node = tree.insert('[a.b]', '[a.b].vue')
+    expect(node.fullPath).toBe('/:ab')
+    expect(node.pathParams).toMatchObject([{ paramName: 'ab', isSplat: false }])
+    expect('VUE_ROUTER_B0027').toHaveBeenWarned()
+  })
+
+  it('escapes a colon of a static file segment in the path', () => {
+    const tree = new PrefixTree(RESOLVED_OPTIONS)
+    const node = tree.insert('a:b', 'a:b.vue')
+    expect(node.fullPath).toBe('/a\\:b')
+    expect(node.pathParams).toEqual([])
+    expect(node.regexp).toBe('/^\\/a:b$/')
+  })
+
   it('parses a custom param type', () => {
     const tree = new PrefixTree(RESOLVED_OPTIONS)
     tree.insert('[id=int]', '[id=int].vue')
