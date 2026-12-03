@@ -2266,6 +2266,28 @@ describe('Tree', () => {
       expect(nested.children.has('index')).toBe(true)
       expect(nested.children.has('other')).toBe(true)
     })
+
+    it('keeps _parent node when removing its last child', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('users/_parent', 'users/_parent.vue')
+      tree.insert('users/[id]', 'users/[id].vue')
+
+      tree.removeChild('users/[id].vue')
+
+      expect(tree.children.get('users')?.value.components.get('default')).toBe(
+        'users/_parent.vue'
+      )
+    })
+
+    it('keeps _parent node when its last child deletes itself', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('users/_parent', 'users/_parent.vue')
+      tree.insert('users/[id]', 'users/[id].vue').delete()
+
+      expect(tree.children.get('users')?.value.components.get('default')).toBe(
+        'users/_parent.vue'
+      )
+    })
   })
 
   describe('Invalid param names in file names', () => {

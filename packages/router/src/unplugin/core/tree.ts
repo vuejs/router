@@ -243,7 +243,7 @@ export class TreeNode {
   protected deleteChild(child: TreeNode): void {
     this.children.delete(child.value.rawSegment)
     // recursively delete empty parents
-    if (!this.isRoot() && !this.isMatchable() && this.children.size === 0) {
+    if (!this.isRoot() && !this.hasComponents && this.children.size === 0) {
       this.delete()
     }
   }
