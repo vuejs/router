@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { RouterLink, useBeforeRouteUpdate } from '../../router-react'
-import { users } from './data'
+import { users } from '../../data/users'
+import { definePage } from 'vue-router/experimental'
 
-// `id` comes from the route params (`props: { default: true }`)
+definePage({ name: 'user', props: true })
+
+// `id` comes from the route params (`definePage({ props: true })`)
 export default function UserDetail({ id }: { id: number }) {
   const [updates, setUpdates] = useState(0)
   const user = users.find(u => u.id === id)

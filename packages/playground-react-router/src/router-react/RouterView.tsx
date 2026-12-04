@@ -22,13 +22,13 @@ export function RouterView({ name = 'default' }: { name?: string }) {
   // lazy components are resolved by the router before the navigation ends
   if (typeof Component === 'function' && !('displayName' in Component)) {
     throw new Error(
-      `Route component "${name}" at depth ${depth} is not resolved. Use defineRouteComponent().`
+      `Route component "${name}" at depth ${depth} is not resolved. Mark it with defineRouteComponent().`
     )
   }
 
   const props =
     typeof record.props?.[name] === 'function'
-      ? record.props[name](route)
+      ? record.props[name](route as any)
       : record.props?.[name] === true
         ? route.params
         : record.props?.[name] || {}

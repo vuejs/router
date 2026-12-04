@@ -1,3 +1,7 @@
+import { definePage } from 'vue-router/experimental'
+
+definePage({ meta: { title: 'About' } })
+
 export default function About() {
   return (
     <section>

@@ -1,22 +1,18 @@
 import { useMemo, type AnchorHTMLAttributes, type MouseEvent } from 'react'
-import type {
-  RouteLocationRaw,
-  RouteParamsGeneric,
-  RouteParamValue,
-} from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
 import type { EXPERIMENTAL_RouteRecordNormalized } from 'vue-router/experimental'
 import { useRouter } from './context'
 import { useRoute } from './useRoute'
 
 type Record_ = EXPERIMENTAL_RouteRecordNormalized
-type ParamValue = RouteParamValue | readonly RouteParamValue[] | undefined
+type Params = Record<string, unknown>
 
 const orig = (r: Record_ | undefined) => r && (r.aliasOf || r)
 
 const indexOfRecord = (matched: Record_[], record: Record_) =>
   matched.findIndex(r => orig(r) === orig(record))
 
-function sameParamValue(a: ParamValue, b: ParamValue): boolean {
+function sameParamValue(a: unknown, b: unknown): boolean {
   const aa = Array.isArray(a) ? a : [a]
   const bb = Array.isArray(b) ? b : [b]
   return (
@@ -24,11 +20,11 @@ function sameParamValue(a: ParamValue, b: ParamValue): boolean {
   )
 }
 
-function includesParams(outer: RouteParamsGeneric, inner: RouteParamsGeneric) {
+function includesParams(outer: Params, inner: Params) {
   return Object.keys(inner).every(key => sameParamValue(inner[key], outer[key]))
 }
 
-function sameParams(a: RouteParamsGeneric, b: RouteParamsGeneric) {
+function sameParams(a: Params, b: Params) {
   return Object.keys(a).length === Object.keys(b).length && includesParams(a, b)
 }
 

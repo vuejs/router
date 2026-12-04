@@ -1,3 +1,7 @@
+import { definePage } from 'vue-router/experimental'
+
+definePage({ meta: { requiresAuth: true } })
+
 export default function Admin() {
   return (
     <section>

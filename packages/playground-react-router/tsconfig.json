@@ -10,11 +10,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "allowImportingTsExtensions": true,
-    "paths": {
-      "vue-router/experimental": ["../router/src/experimental/index.ts"],
-      "vue-router": ["../router/src/index.ts"]
-    }
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "vite.config.ts", "../router/src/global.d.ts"]
+  "include": ["src", "vite.config.ts"]
 }

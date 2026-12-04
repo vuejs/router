@@ -1,5 +1,5 @@
 import { RouterLink } from '../../router-react'
-import { users } from './data'
+import { users } from '../../data/users'
 
 export default function UserList() {
   return (

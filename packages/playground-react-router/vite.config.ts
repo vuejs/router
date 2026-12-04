@@ -1,19 +1,60 @@
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import VueRouter from 'vue-router/vite'
+
+/**
+ * The router calls a route component without `displayName` as a lazy loader.
+ * React function components are plain functions: mark each lazy page.
+ */
+function markRouteComponents(): Plugin {
+  return {
+    name: 'react-router-playground:mark-route-components',
+    enforce: 'post',
+    transform: {
+      filter: { id: /^\0vue-router\/auto-resolver$/ },
+      handler(code) {
+        return (
+          code.replace(
+            /\(\) => import\(([^)]+)\)/g,
+            '() => import($1).then(_markRouteComponent)'
+          ) +
+          `\nimport { defineRouteComponent as _defineRouteComponent } from '/src/router-react/defineRouteComponent.ts'` +
+          `\nfunction _markRouteComponent(mod) { _defineRouteComponent(mod.default); return mod }`
+        )
+      },
+    },
+  }
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    VueRouter({
+      routesFolder: 'src/pages',
+      extensions: ['.tsx'],
+      dts: './src/route-map.d.ts',
+      caseSensitive: true,
+      experimental: { paramParsers: true },
+    }),
+    markRouteComponents(),
+    react(),
+  ],
   resolve: {
-    alias: {
+    alias: [
       // use the vue-router source code directly
-      'vue-router/experimental': fileURLToPath(
-        new URL('../router/src/experimental/index.ts', import.meta.url)
-      ),
-      'vue-router': fileURLToPath(
-        new URL('../router/src/index.ts', import.meta.url)
-      ),
-    },
+      {
+        find: /^vue-router\/experimental$/,
+        replacement: fileURLToPath(
+          new URL('../router/src/experimental/index.ts', import.meta.url)
+        ),
+      },
+      {
+        find: /^vue-router$/,
+        replacement: fileURLToPath(
+          new URL('../router/src/index.ts', import.meta.url)
+        ),
+      },
+    ],
   },
   // replacements used in the vue-router source code
   define: {

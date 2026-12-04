@@ -13,12 +13,3 @@ export function defineRouteComponent<C extends ComponentType<any>>(
   }
   return component
 }
-
-/**
- * Lazy loads a route component: `lazy(() => import('./pages/About'))`.
- */
-export function lazy<C extends ComponentType<any>>(
-  loader: () => Promise<{ default: C }>
-): () => Promise<C> {
-  return () => loader().then(mod => defineRouteComponent(mod.default))
-}

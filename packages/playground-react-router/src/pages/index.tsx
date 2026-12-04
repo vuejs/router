@@ -1,8 +1,11 @@
 import { useState } from 'react'
-import { auth } from '../router'
-import { defineRouteComponent, useRoute, useRouter } from '../router-react'
+import { definePage } from 'vue-router/experimental'
+import { auth } from '../data/auth'
+import { useRoute, useRouter } from '../router-react'
 
-export default defineRouteComponent(function Home() {
+definePage({ name: 'home' })
+
+export default function Home() {
   const router = useRouter()
   const route = useRoute()
   const [loggedIn, setLoggedIn] = useState(auth.loggedIn)
@@ -12,7 +15,8 @@ export default defineRouteComponent(function Home() {
     <section>
       <h2>Home</h2>
       <p>
-        This page is loaded eagerly. Other pages use <code>lazy()</code>.
+        Every page comes from <code>src/pages</code>; <code>definePage()</code>{' '}
+        adds names, meta, params and props.
       </p>
       <label>
         <input
@@ -38,4 +42,4 @@ export default defineRouteComponent(function Home() {
       )}
     </section>
   )
-})
+}

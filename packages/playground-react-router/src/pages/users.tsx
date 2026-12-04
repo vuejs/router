@@ -1,5 +1,5 @@
-import { RouterLink, RouterView } from '../../router-react'
-import { users } from './data'
+import { RouterLink, RouterView } from '../router-react'
+import { users } from '../data/users'
 
 export default function UsersLayout() {
   return (
