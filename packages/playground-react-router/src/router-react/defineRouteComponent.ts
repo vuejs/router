@@ -1,0 +1,15 @@
+import type { ComponentType } from 'react'
+
+/**
+ * Marks a React component as a route component. The router calls any route
+ * component without `displayName` (or `props`) as a lazy loader, and a
+ * React function component is a plain function.
+ */
+export function defineRouteComponent<C extends ComponentType<any>>(
+  component: C
+): C {
+  if (!('displayName' in component)) {
+    component.displayName = component.name || 'RouteComponent'
+  }
+  return component
+}
