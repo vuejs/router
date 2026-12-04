@@ -1,0 +1,25 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+body {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+nav a.router-link-active {
+  font-weight: bold;
+}
+nav a.router-link-exact-active {
+  text-decoration: underline wavy;
+}
+footer pre {
+  padding: 0.5rem;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  overflow: auto;
+}
