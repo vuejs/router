@@ -934,19 +934,6 @@ export function experimental_createRouter(
       })
   }
 
-  /**
-   * Helper to reject and skip all navigation guards if a new navigation happened
-   * @param to
-   * @param from
-   */
-  function checkCanceledNavigationAndReject(
-    to: RouteLocationNormalized,
-    from: RouteLocationNormalized
-  ): Promise<void> {
-    const error = checkCanceledNavigation(to, from)
-    return error ? Promise.reject(error) : Promise.resolve()
-  }
-
   function runWithContext<T>(fn: () => T): T {
     const app: App | undefined = installedApps.values().next().value
     return app?.runWithContext ? app.runWithContext(fn) : fn()
@@ -978,26 +965,17 @@ export function experimental_createRouter(
       })
     }
 
-    const canceledNavigationCheck = checkCanceledNavigationAndReject.bind(
-      null,
-      to,
-      from
-    )
-
-    guards.push(canceledNavigationCheck)
-
     // run the queue of per route beforeRouteLeave guards
     return (
-      runGuardQueue(guards)
+      runGuardQueue(guards, to, from)
         .then(() => {
           // check global guards beforeEach
           guards = []
           for (const guard of beforeGuards.list()) {
             guards.push(guardToPromiseFn(guard, to, from))
           }
-          guards.push(canceledNavigationCheck)
 
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // check in components beforeRouteUpdate
@@ -1013,10 +991,9 @@ export function experimental_createRouter(
               guards.push(guardToPromiseFn(guard, to, from))
             })
           }
-          guards.push(canceledNavigationCheck)
 
           // run the queue of per route beforeEnter guards
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // check the route beforeEnter
@@ -1032,10 +1009,9 @@ export function experimental_createRouter(
               }
             }
           }
-          guards.push(canceledNavigationCheck)
 
           // run the queue of per route beforeEnter guards
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // NOTE: at this point to.matched is normalized and does not contain any () => Promise<Component>
@@ -1053,10 +1029,9 @@ export function experimental_createRouter(
             from,
             runWithContext
           )
-          guards.push(canceledNavigationCheck)
 
           // run the queue of per route beforeEnter guards
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
         .then(() => {
           // check global guards beforeResolve
@@ -1064,15 +1039,14 @@ export function experimental_createRouter(
           for (const guard of beforeResolveGuards.list()) {
             guards.push(guardToPromiseFn(guard, to, from))
           }
-          guards.push(canceledNavigationCheck)
 
-          return runGuardQueue(guards)
+          return runGuardQueue(guards, to, from)
         })
-        // catch any navigation canceled
-        .catch(err =>
-          isNavigationFailure(err, ErrorTypes.NAVIGATION_CANCELLED)
-            ? err
-            : Promise.reject(err)
+        // a guard abort or redirect skips the cancellation checks of the queue
+        .catch(
+          err =>
+            (isNavigationFailure(err) && checkCanceledNavigation(to, from)) ||
+            Promise.reject(err)
         )
     )
   }
@@ -1451,11 +1425,26 @@ export function experimental_createRouter(
   }
 
   // TODO: type this as NavigationGuardReturn or similar instead of any
-  function runGuardQueue(guards: Lazy<any>[]): Promise<any> {
-    return guards.reduce(
-      (promise, guard) => promise.then(() => runWithContext(guard)),
-      Promise.resolve()
-    )
+  function runGuardQueue(
+    guards: Lazy<any>[],
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized
+  ): Promise<any> {
+    // skip the remaining guards and steps if a newer navigation started
+    const rejectIfCancelled = () => {
+      const cancelled = checkCanceledNavigation(to, from)
+      if (cancelled) throw cancelled
+    }
+    return guards
+      .reduce(
+        (promise, guard) =>
+          promise.then(() => {
+            rejectIfCancelled()
+            return runWithContext(guard)
+          }),
+        Promise.resolve()
+      )
+      .then(rejectIfCancelled)
   }
 
   if (__DEV__) {
