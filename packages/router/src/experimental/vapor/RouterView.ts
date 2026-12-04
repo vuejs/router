@@ -1,12 +1,11 @@
 import {
-  computed,
   createComponent,
   createDynamicComponent,
   createTemplateRefSetter,
   defineVaporComponent,
-  isVaporComponent,
   nextTick,
   onActivated,
+  onDeactivated,
   onMounted,
   onUnmounted,
   watch,
@@ -58,83 +57,101 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
         { flush: 'post' }
       )
     }
-    const ViewComponent = computed(() => {
-      const matchedRoute = matchedRouteRef.value
-      return matchedRoute && matchedRoute.components![props.name]
-    })
+
     const setRef = createTemplateRefSetter()
-    // last created view, undefined if nothing is displayed
-    let view: VaporComponentInstance | undefined
+    // mounted or activated view. Unset while a Transition out-in leaves: the
+    // new view (e.g. keyed) is mounted or activated later
+    let active: Block | undefined
 
     const settleView = () => {
       const route = routeToDisplay.value
       nextTick(() => {
-        // mounted views: Transition out-in mounts them later
-        if (
-          view &&
-          (!isVaporComponent(view) || (view.isMounted && !view.isDeactivated))
-        ) {
-          settle(route)
-        }
+        if (active) settle(route)
       })
     }
-    // reused and activated views
+    // reused views
     watch(routeToDisplay, settleView, { flush: 'post' })
 
-    // the instance is created when read, so KeepAlive can cache it
-    const slotProps = {
-      get Component() {
-        const Component = ViewComponent.value as VaporComponent | undefined
-        if (!Component) return (view = undefined)
-        // a view created but not mounted yet is reused, e.g. when read by
-        // `v-if` and `:is`
-        if (!view || view.type !== Component || view.isMounted) {
-          // only read ViewComponent: a new route record with the same
-          // component must reuse the view
-          view = createComponent(Component, {
-            $: [
-              () => {
-                const route = routeToDisplay.value
-                const routePropsOption =
-                  matchedRouteRef.value!.props[props.name]
-                return assign(
-                  {},
-                  routePropsOption
-                    ? routePropsOption === true
-                      ? route.params
-                      : typeof routePropsOption === 'function'
-                        ? routePropsOption(route)
-                        : routePropsOption
-                    : null,
-                  attrs
-                )
-              },
-            ],
-          })
-          setRef(view, viewRef)
-          // VDOM component through vaporInteropPlugin
-          if (!isVaporComponent(view)) settleView()
-          // not cached by KeepAlive
-          else if (!view.isMounted) {
-            const instance = view
-            onMounted(() => {
+    // one wrapper per route component: `<component :is>` creates it, so
+    // KeepAlive and `:key` see the creation
+    const wrappers = new WeakMap<VaporComponent, VaporComponent>()
+    const getViewWrapper = () => {
+      const record = matchedRouteRef.value
+      const Component =
+        record && (record.components![props.name] as VaporComponent)
+      if (!Component) return
+      let Wrapper = wrappers.get(Component)
+      if (!Wrapper) {
+        wrappers.set(
+          Component,
+          (Wrapper = defineVaporComponent({
+            name: Component.name || (Component as any).__name,
+            setup(_props, { expose }) {
+              const instance = createComponent(
+                Component,
+                {
+                  $: [
+                    () => {
+                      const route = routeToDisplay.value
+                      const record = matchedRouteRef.value
+                      // a view cached by KeepAlive can have no record
+                      const routePropsOption =
+                        record && record.props[props.name]
+                      return assign(
+                        {},
+                        routePropsOption
+                          ? routePropsOption === true
+                            ? route.params
+                            : typeof routePropsOption === 'function'
+                              ? routePropsOption(route)
+                              : routePropsOption
+                          : null,
+                        attrs
+                      )
+                    },
+                  ],
+                },
+                undefined,
+                // attrs of `<component>` fall through to the view
+                true
+              )
               if ((__DEV__ || __FEATURE_PROD_DEVTOOLS__) && isBrowser) {
-                const record = matchedRouteRef.value
+                // the wrapper is reused by other records of the same component
+                const record = matchedRouteRef.value!
                 // @ts-expect-error: internal
                 instance.__vrv_devtools = {
                   depth: depth!.value,
-                  name: record!.name,
-                  path: record!.path,
-                  meta: record!.meta,
+                  name: record.name,
+                  path: record.path,
+                  meta: record.meta,
                 } satisfies RouterViewDevtoolsContext
               }
-              settleView()
-            }, instance)
-            // a new function: the hook is wrapped once per function
-            onActivated(() => settleView(), instance)
-          }
-        }
-        return view
+              const activate = () => {
+                active = instance
+                // KeepAlive restores a view created before others
+                setRef(instance, viewRef)
+                settleView()
+              }
+              const deactivate = () => {
+                active = undefined
+              }
+              onMounted(activate)
+              onActivated(activate)
+              onDeactivated(deactivate)
+              onUnmounted(deactivate)
+              // template refs on `<component>` get the view
+              expose((instance as VaporComponentInstance).exposed!)
+              return instance
+            },
+          }))
+        )
+      }
+      return Wrapper
+    }
+
+    const slotProps = {
+      get Component() {
+        return getViewWrapper()
       },
       get route() {
         return routeToDisplay.value
@@ -143,7 +160,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
 
     return slots.default
       ? slots.default(slotProps)
-      : createDynamicComponent(() => slotProps.Component)
+      : createDynamicComponent(getViewWrapper)
   },
 })
 

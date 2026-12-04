@@ -15,6 +15,7 @@ import {
   VaporKeepAlive,
   VaporTransition,
   vaporInteropPlugin,
+  watch,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from '../../history/memory'
@@ -415,6 +416,99 @@ describe('Vapor RouterView', () => {
       expect(events).not.toContain('mounted:Counter')
     })
 
+    it('keeps keyed views alive', async () => {
+      const Counter = page(
+        'Counter',
+        `<button @click="count++">{{ count }}</button>`
+      )
+      const { go } = await setup(
+        [
+          { path: '/a', component: Counter },
+          { path: '/b', component: Counter },
+        ],
+        `<RouterView v-slot="{ Component, route }">
+          <KeepAlive><component :is="Component" :key="route.fullPath" /></KeepAlive>
+        </RouterView>`
+      )
+      await go('/a')
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('1')
+      await go('/b')
+      expect(dom()).toBe('0')
+      await go('/a')
+      expect(dom()).toBe('1')
+      expect(events).toContain('activated:Counter')
+      expect(events).not.toContain('mounted:Counter')
+    })
+
+    // navigates between users with a cached view, returns the id changes
+    async function cachedUserIds(key = '') {
+      const User = defineVaporComponent({
+        props: { id: String },
+        setup(props) {
+          watch(
+            () => props.id,
+            id => events.push(`id:${id}`)
+          )
+        },
+        render: compileVapor('<p>{{ $props.id }}</p>'),
+      })
+      const { go } = await setup([
+        {
+          path: '/p',
+          component: page(
+            'P',
+            `<p>P</p><RouterView v-slot="{ Component, route }">
+              <KeepAlive><component :is="Component" ${key} /></KeepAlive>
+            </RouterView>`
+          ),
+          children: [
+            { path: 'b', component: staticPage('B') },
+            { path: ':id', component: User, props: true },
+          ],
+        },
+      ])
+      await go('/p/1')
+      expect(dom()).toBe('P1')
+      const seen: string[] = []
+      // no record at this depth, another component, then the same component
+      for (const to of ['/p', '/p/b', '/p/2', '/p/3', '/p/1']) {
+        await go(to)
+        seen.push(...events.filter(e => e.startsWith('id:')))
+      }
+      expect(dom()).toBe('P1')
+      return seen
+    }
+
+    it('displays a cached view again after routes without it', async () => {
+      // the helper checks the DOM
+      await cachedUserIds()
+    })
+
+    // In Vue, components cached by KeepAlive continue to update. Vue has no
+    // fix for this at the moment and the router must not work around it.
+    it.todo('keeps the props of a view cached by KeepAlive', async () => {
+      expect(await cachedUserIds()).toEqual(['id:2', 'id:3', 'id:1'])
+    })
+    it.todo('keeps the props of keyed views cached by KeepAlive', async () => {
+      // one view per id: cached views keep their id
+      expect(await cachedUserIds(':key="route.path"')).toEqual([])
+    })
+
+    it('passes attrs of `<component>` to the view', async () => {
+      const { go } = await setup(
+        [{ path: '/a', component: staticPage('A') }],
+        `<RouterView class="view" v-slot="{ Component }">
+          <component :is="Component" data-x="1" />
+        </RouterView>`
+      )
+      await go('/a')
+      const p = host.querySelector('p')!
+      expect(p.className).toBe('view')
+      expect(p.getAttribute('data-x')).toBe('1')
+    })
+
     it('exposes the view through a template ref', async () => {
       const Page = defineVaporComponent({
         setup: (_props, { expose }) => expose({ msg: 'hi' }),
@@ -621,6 +715,60 @@ describe('Vapor RouterView', () => {
       await go('/b')
       await vi.waitFor(() =>
         expect(events).toEqual(['mounted:B', 'settled:0:/b dom="B /b"'])
+      )
+    })
+
+    it('Transition in-out', async () => {
+      const { go } = await setup(
+        [
+          { path: '/a', component: page('A') },
+          { path: '/b', component: page('B') },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <Transition mode="in-out"><component :is="Component" /></Transition>
+        </RouterView>`
+      )
+      await go('/a')
+      await go('/b')
+      // A leaves after B is mounted
+      await vi.waitFor(() => expect(dom()).toBe('B /b'))
+      await go('/b?q=1')
+      expect(events).toEqual(['settled:0:/b?q=1 dom="B /b?q=1"'])
+    })
+
+    it('Transition out-in + keyed views', async () => {
+      const { go } = await setup(
+        [{ path: '/u/:id', component: page('U') }],
+        `<RouterView v-slot="{ Component, route }">
+          <Transition mode="out-in">
+            <component :is="Component" :key="route.path" />
+          </Transition>
+        </RouterView>`
+      )
+      await go('/u/1')
+      await vi.waitFor(() => expect(dom()).toBe('U /u/1'))
+      await go('/u/2')
+      await vi.waitFor(() =>
+        expect(events).toEqual(['mounted:U', 'settled:0:/u/2 dom="U /u/2"'])
+      )
+    })
+
+    it('Transition out-in + KeepAlive + keyed views', async () => {
+      const { go } = await setup(
+        [{ path: '/u/:id', component: page('U') }],
+        `<RouterView v-slot="{ Component, route }">
+          <Transition mode="out-in">
+            <KeepAlive><component :is="Component" :key="route.path" /></KeepAlive>
+          </Transition>
+        </RouterView>`
+      )
+      await go('/u/1')
+      await vi.waitFor(() => expect(dom()).toBe('U /u/1'))
+      await go('/u/2')
+      await vi.waitFor(() => expect(dom()).toBe('U /u/2'))
+      await go('/u/1')
+      await vi.waitFor(() =>
+        expect(events).toEqual(['activated:U', 'settled:0:/u/1 dom="U /u/1"'])
       )
     })
 
