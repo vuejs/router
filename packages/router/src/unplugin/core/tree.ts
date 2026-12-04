@@ -1,4 +1,4 @@
-import { type ResolvedOptions } from '../options'
+import { resolveOptions, type Options, type ResolvedOptions } from '../options'
 import {
   CONVENTION_OVERRIDE_NAME,
   createTreeNodeValue,
@@ -649,6 +649,14 @@ export class PrefixTree extends TreeNode {
   }
 
   /**
+   * Removes all the nodes, e.g. before a full rescan.
+   */
+  clear() {
+    this.children.clear()
+    this.map.clear()
+  }
+
+  /**
    * Returns the tree node of the given file path.
    *
    * @param filePath - file path of the tree node to get
@@ -686,6 +694,51 @@ export class PrefixTree extends TreeNode {
       }
     }
   }
+}
+
+/**
+ * Options of {@link createRouteTree}.
+ */
+export interface CreateRouteTreeOptions extends Pick<
+  Options,
+  'getRouteName' | 'pathParser' | 'caseSensitive' | 'trailingSlash'
+> {}
+
+/**
+ * Route tree built from files that are already known, see
+ * {@link createRouteTree}.
+ */
+export interface RouteTree extends Pick<
+  PrefixTree,
+  | 'insert'
+  | 'removeChild'
+  | 'clear'
+  | 'children'
+  | 'getChildrenSorted'
+  | 'getChildrenDeepSorted'
+  | typeof Symbol.iterator
+> {}
+
+/**
+ * Creates an empty route tree, for a framework that scans and watches the page
+ * files itself. Add files with `insert(routePath, filePath)`, where
+ * `routePath` is relative to the pages folder without the extension, and remove
+ * them with `removeChild(filePath)`. Read the nodes to generate routes or
+ * matchers, e.g. with {@link compileTreeNodeMatcher}.
+ *
+ * @param options - options of the tree
+ *
+ * @example
+ * ```ts
+ * const tree = createRouteTree({ caseSensitive: true })
+ * const node = tree.insert('users/[id]', '/app/pages/users/[id].vue')
+ * node.fullPath // '/users/:id'
+ * ```
+ */
+export function createRouteTree(
+  options: CreateRouteTreeOptions = {}
+): RouteTree {
+  return new PrefixTree(resolveOptions(options))
 }
 
 /**

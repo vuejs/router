@@ -41,7 +41,10 @@ export { DEFAULT_OPTIONS }
 export {
   compileFilePathMatcher,
   compileStringPathMatcher,
+  compileTreeNodeMatcher,
 } from './codegen/compilePathMatcher'
+export { createRouteTree } from './core/tree'
+export type { CreateRouteTreeOptions, RouteTree } from './core/tree'
 export type {
   CompileFilePathMatcherOptions,
   CompileStringPathMatcherOptions,

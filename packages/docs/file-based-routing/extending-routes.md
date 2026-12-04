@@ -132,3 +132,39 @@ routes.push({
 ```
 
 One benefit of adding redirects at runtime only is that they are not reflected in the generated `typed-router.d.ts` and won't appear in autocompletion but will still work as expected when the user enters the URL or clicks on a link.
+
+## Building a route tree from known files
+
+A framework that scans and watches the page files itself can build the route tree with `createRouteTree()` from `vue-router/unplugin`. The tree uses the same conventions as the plugin, without its file system scan:
+
+```ts
+import { compileTreeNodeMatcher, createRouteTree } from 'vue-router/unplugin'
+
+const tree = createRouteTree({
+  caseSensitive: true,
+  pathParser: { dotNesting: false },
+})
+
+// route path relative to the pages folder, without the extension
+const node = tree.insert('users/[id=int]', '/app/pages/users/[id=int].vue')
+node.fullPath // '/users/:id'
+node.components // { default: '/app/pages/users/[id=int].vue' }
+
+tree.insert('index@aside', '/app/pages/index@aside.vue')
+
+// removes the node if it has no files and no children left
+tree.removeChild('/app/pages/index@aside.vue')
+
+for (const node of tree.getChildrenDeepSorted()) {
+  if (node.isMatchable()) {
+    const { code, imports, params, score } = compileTreeNodeMatcher(node)
+  }
+}
+
+// before a full rescan
+tree.clear()
+```
+
+- `insert(routePath, filePath)` takes the path of the file relative to its pages folder, without the extension. Remove other suffixes, e.g. `.client`, before you insert the file. When files of different folders create the same route, insert only the one to use.
+- `getRouteName`, `pathParser`, `caseSensitive` and `trailingSlash` are the same as the plugin options.
+- `compileTreeNodeMatcher(node)` compiles the path of a node into the code of a path matcher for `createFixedResolver()`, like `compileFilePathMatcher()`. It uses the `caseSensitive` and `trailingSlash` options of the tree and keeps the native param parsers of the file names, e.g. `[id=int]`.
