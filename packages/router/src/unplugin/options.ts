@@ -231,13 +231,12 @@ export interface Options {
   pathParser?: ParseSegmentOptions
 
   /**
-   * Match paths case sensitively in the experimental resolver. Not setting it
-   * warns because the default will change to `true` in the next major. Without
-   * the experimental resolver, use the `sensitive` option of `createRouter()`.
+   * Match paths case sensitively in the experimental resolver. Without the
+   * experimental resolver, use the `sensitive` option of `createRouter()`.
    * Percent-encoded characters must use uppercase hex digits (`%C3%A9`, not
    * `%c3%a9`), as browsers do when they encode URLs.
    *
-   * @default `false`
+   * @default `true`
    */
   caseSensitive?: boolean
 
@@ -338,7 +337,7 @@ export const DEFAULT_OPTIONS = {
     dotNesting: true,
   },
   watch: !process.env.CI,
-  caseSensitive: false,
+  caseSensitive: true,
   trailingSlash: 'never',
   experimental: {},
 } satisfies Options

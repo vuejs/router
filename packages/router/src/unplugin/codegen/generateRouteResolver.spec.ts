@@ -496,7 +496,7 @@ describe('generateRouteResolver', () => {
     `)
   })
 
-  it('generates case insensitive matchers without caseSensitive', () => {
+  it('generates case insensitive matchers with caseSensitive: false', () => {
     const options = resolveOptions({ caseSensitive: false })
     const tree = new PrefixTree(options)
     tree.insert('a', 'a.vue')
