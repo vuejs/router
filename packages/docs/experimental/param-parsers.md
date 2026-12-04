@@ -291,7 +291,11 @@ Options per query field:
 
 Without `default` or `required`, a missing `format: 'value'` param is `undefined` and a `null` result stays `null` (e.g. `route.params.page` is `number | null | undefined`). The parser can give `?key` a meaning: `bool` turns `?active` into `true`.
 
-A `format: 'array'` param is never `undefined`. When `get` throws, the router treats the value as missing: it uses the `default`, or calls `get([])` again. Without a parser, or with `int`, `bool`, or `string`, the result is `[]` (e.g. `int` with `?ids=abc`). This way, `route.params.ids` is always an array (e.g. `number[]`).
+A `format: 'array'` param is never `undefined`. When `get` throws:
+
+- a `required` param rejects the match.
+- a param with a `default` uses the `default`.
+- an optional param without a `default` calls `get([])` again. Without a parser, or with `int`, `bool`, or `string`, the result is `[]` (e.g. `int` with `?ids=abc`). This way, `route.params.ids` is always an array (e.g. `number[]`).
 
 ::: danger
 When a `format: 'array'` param is missing, the router uses the `default` and does not call `get`. Without a `default`, the router gives `[]` to `get`. For this reason, a parser used with `format: 'array'` must not throw for `[]`: it must return its empty value (e.g. `new Set()`). If it throws, the route does not match, even when the param is missing from the URL.
