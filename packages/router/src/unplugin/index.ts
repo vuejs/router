@@ -47,7 +47,7 @@ export type {
   CompileStringPathMatcherOptions,
   CompiledPathMatcher,
 } from './codegen/compilePathMatcher'
-export { comparePathScore } from './codegen/generateRouteResolver'
+export { comparePathScore } from '../experimental/route-resolver/matchers/path-score'
 
 export { AutoExportLoaders } from '../experimental/data-loaders/auto-exports'
 export type { AutoExportLoadersOptions } from '../experimental/data-loaders/auto-exports'
