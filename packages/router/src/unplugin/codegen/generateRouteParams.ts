@@ -26,11 +26,10 @@ const NON_NULL_EXPRESSIONS = new Set<Expression['type']>([
 ])
 
 /**
- * `definePage()` constrains hash defaults to `T | null` or a factory of it,
- * so only a possible `null` widens the type. Unknown values, like page-local
- * bindings, are assumed to be nullable.
+ * Checks if a param default (a value or a factory) can be `null`. Unknown
+ * values, like page-local bindings, are assumed to be nullable.
  */
-function mayHashDefaultBeNull(defaultValue: string): boolean {
+function mayDefaultBeNull(defaultValue: string): boolean {
   const statement = babelParse(`(\n${defaultValue}\n)`, 'ts').body[0]
   if (statement?.type !== 'ExpressionStatement') return true
   let expression = statement.expression
@@ -155,7 +154,7 @@ export function EXPERIMENTAL_generateRouteParams(
             ) {
               type = `Exclude<${type}, undefined>`
             }
-            if (hasDefault && mayHashDefaultBeNull(param.defaultValue!)) {
+            if (hasDefault && mayDefaultBeNull(param.defaultValue!)) {
               type += ' | null'
             }
             if (isLoose ? isOptional : !hasDefault && !param.required) {
@@ -193,13 +192,38 @@ export function EXPERIMENTAL_generateRouteParams(
             return `${paramName}: ${extractedType}`
           }
 
-          // Raw parsers always receive the array form at runtime, so they
-          // never leave route.params undefined. Pushing still accepts it under
-          // `exactOptionalPropertyTypes`. Pushing `undefined` removes the key.
+          // a null result (e.g. `?key`) uses the default or misses if required,
+          // otherwise it stays null
+          const hasFallback = param.required || hasTreeParamDefault(param)
+          if (isRawParser) {
+            if (hasFallback) {
+              const excluded =
+                hasTreeParamDefault(param) &&
+                mayDefaultBeNull(param.defaultValue!)
+                  ? 'undefined'
+                  : 'null | undefined'
+              extractedType = `Exclude<${type}, ${excluded}> /* raw param parser */`
+            }
+          } else if (!isRepeatable && !hasFallback) {
+            if (type?.startsWith('Param_')) {
+              extractedType = `Exclude<${type}, unknown[]>`
+            } else if (type !== 'boolean') {
+              // bool turns `?key` into true
+              extractedType += ' | null'
+            }
+          }
+
+          // Array params (raw parsers are always arrays at runtime) fall back
+          // to `get([])`, so they never leave route.params undefined. Pushing
+          // still accepts it under `exactOptionalPropertyTypes`. Pushing
+          // `undefined` removes the key.
           if (
             isLoose
               ? isOptional
-              : !param.required && !hasTreeParamDefault(param) && !isRawParser
+              : !param.required &&
+                !hasTreeParamDefault(param) &&
+                !isRawParser &&
+                !isRepeatable
           ) {
             extractedType += ' | undefined'
           }
