@@ -85,6 +85,22 @@ export interface ScrollRestorationSessionEntry {
 }
 
 /**
+ * History entry of a route, passed to `key`. A subset of the Navigation API
+ * `NavigationHistoryEntry`.
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/NavigationHistoryEntry
+ */
+export interface ScrollRestorationHistoryEntry {
+  // TODO: use `NavigationHistoryEntry.key` with the Navigation API
+  /**
+   * Identifies the entry. With the History API, it is the position of the
+   * entry in the history, which a new entry can reuse after Back. It is an
+   * empty string with `createMemoryHistory()`.
+   */
+  key: string
+}
+
+/**
  * Context of the navigation passed to `restore`.
  */
 export interface ScrollRestorationContext<
@@ -157,17 +173,23 @@ export interface UseScrollRestorationOptions<
   Name extends keyof RouteMap = keyof RouteMap,
 > {
   /**
-   * A key, derived from the route, that is used to store the scroll position.
-   * By default, the key is the route's path + hash, meaning going from
-   * `/search?q=shoes` to `/search?q=shirts` will reuse the scroll position,
-   * but going from `/search?q=shoes` to `/search?q=shoes#anchor` will not.
+   * A key, derived from the route and its history entry, that is used to
+   * store the scroll position. By default, it is
+   * `entry.key + to.path + to.hash`: each history entry has its own position,
+   * like in browsers. Use `to => to.path + to.hash` to share a position
+   * between all visits of a page.
    * All calls with the same key share one saved entry. When a call and a
    * nested call (e.g. a layout and its page) resolve to the same key, only
    * the nested call captures and restores. Other calls active at the same time
    * should use different keys, one per scroll container: with the same key,
    * each one captures and restores, and the last capture wins.
    */
-  key?: string | ((to: RouteLocationNormalized<Name>) => string)
+  key?:
+    | string
+    | ((
+        to: RouteLocationNormalized<Name>,
+        entry: ScrollRestorationHistoryEntry
+      ) => string)
 
   /**
    * Synchronously captures all positions that must be saved for this page.
@@ -381,7 +403,7 @@ const SCROLL_RESTORATION_PLUGIN_OPTIONS_DEFAULTS: Required<
   // these should be passed by the user
   // capture: SCROLL_RESTORATION_CAPTURE_DEFAULT,
   // restore: SCROLL_RESTORATION_RESTORE_DEFAULT,
-  key: to => to.path + to.hash,
+  key: (to, entry) => entry.key + to.path + to.hash,
   manual: false,
   setupListeners: SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT,
 }
@@ -439,6 +461,23 @@ function ScrollRestorationClient(
     navigationType: 'push',
   }
   let traversing = false
+  // history entries of displayed routes, a route can be captured after leaving it
+  // TODO: remove the map and getKey() once the Navigation API gives the entry
+  // (`NavigationHistoryEntry.key`), e.g. through the router
+  const entries = new WeakMap<
+    RouteLocationNormalized,
+    ScrollRestorationHistoryEntry
+  >()
+  const setEntry = (route: RouteLocationNormalized) =>
+    entries.set(route, {
+      key: '' + (router.options.history.state.position ?? ''),
+    })
+  // the app can be mounted after the initial navigation
+  setEntry(router.currentRoute.value)
+  const getKey = (
+    { key }: ScrollRestorationRegistration,
+    route: RouteLocationNormalized
+  ) => toValueWithArgs(key, route, entries.get(route) || { key: '' })
   const removeHistoryListener = router.options.history.listen(
     (_to, _from, info) => info.delta && (traversing = true)
   )
@@ -460,13 +499,10 @@ function ScrollRestorationClient(
   ): boolean {
     const owner = registrations.get(registration)
     if (!owner?.[0]) return false
-    const key = toValueWithArgs(registration.key, route)
+    const key = getKey(registration, route)
     // calls of the same component never match: the walk starts at the parent
     for (let [other, parent] of registrations) {
-      if (
-        (!capturing || parent[0]) &&
-        toValueWithArgs(other.key, route) === key
-      ) {
+      if ((!capturing || parent[0]) && getKey(other, route) === key) {
         while ((parent = parent[2]!)) if (parent[1] === owner[1]) return false
       }
     }
@@ -474,18 +510,18 @@ function ScrollRestorationClient(
   }
 
   function restoreScroll(
-    { restore, key }: ScrollRestorationRegistration,
+    registration: ScrollRestorationRegistration,
     to: RouteLocationNormalized = router.currentRoute.value
   ) {
-    let entry: ScrollRestorationSessionEntry | null | undefined
+    let saved: ScrollRestorationSessionEntry | null | undefined
     let value: string | undefined | null
     // using the sessionStorage can fail in many ways (security, quota, etc.), so we ignore any errors
     try {
-      entry =
-        (value = sessionStorage[storageKeyPrefix + toValueWithArgs(key, to)]) &&
+      saved =
+        (value = sessionStorage[storageKeyPrefix + getKey(registration, to)]) &&
         JSON.parse(value)
     } catch {}
-    restore(entry, { ...context, to })
+    registration.restore(saved, { ...context, to })
   }
 
   app.provide(SCROLL_RESTORATION_REGISTRATIONS, [
@@ -501,7 +537,7 @@ function ScrollRestorationClient(
     }
     for (const registration of registrations.keys()) {
       if (!isActive(registration, route, true)) continue
-      const key = storageKeyPrefix + toValueWithArgs(registration.key, route)
+      const key = storageKeyPrefix + getKey(registration, route)
       if (__DEV__) {
         const other = devTrackedCapturedOptions!.get(key)
         // same key with the defaults is harmless: same values
@@ -527,6 +563,7 @@ function ScrollRestorationClient(
 
   const removeAfterEach = router.afterEach((to, from, failure) => {
     if (!failure) {
+      setEntry(to)
       context = {
         from,
         navigationType: traversing ? 'traverse' : 'push',
