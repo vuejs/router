@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "semver": "^7.8.6",
-    "valibot": "^1.5.0",
+    "valibot": "^1.6.0",
     "vue": "^3.6.0-rc.18",
     "vue-router": "workspace:*",
     "zod": "^4.6.7"
