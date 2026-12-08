@@ -513,6 +513,26 @@ describe('useScrollRestoration', () => {
     history.destroy()
   })
 
+  it('gives a push context to a duplicate hash push after a traverse', async () => {
+    const contexts: string[] = []
+    const { navigate, router } = await mountRouter(
+      [{ path: '/page', component: ScrollPage }],
+      {
+        restore: (_saved, { from, navigationType }) =>
+          contexts.push(`${navigationType} ${from.fullPath}`),
+      }
+    )
+
+    await navigate('/page#details')
+    await navigate('/neutral')
+    router.back()
+    await flushPromises()
+    contexts.length = 0
+    await navigate('/page#details')
+
+    expect(contexts).toEqual(['push /page#details'])
+  })
+
   it('shares a scroll position between pages with the same key', async () => {
     const PageA = defineComponent({
       setup() {

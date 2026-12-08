@@ -579,7 +579,7 @@ function ScrollRestorationClient(
         // `to` is a new object without a history entry, `from` is the same
         // location and has one
         if (!toValue(registration.manual) && isActive(registration, from))
-          registration.restore(null, { ...context, to })
+          registration.restore(null, { to, from, navigationType: 'push' })
   })
   optionsWithDefaults.setupListeners(
     capture,
