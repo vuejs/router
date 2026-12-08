@@ -12,6 +12,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Diagnostic } from 'nostics'
 import { createMemoryHistory } from '../history/memory'
+import { createWebHistory } from '../history/html5'
+import type { RouterHistory } from '../history/common'
 import { RouterView } from '../RouterView'
 import { createRouter } from '../router'
 import type { RouteRecordRaw } from '../types'
@@ -70,6 +72,7 @@ interface MountRouterOptions extends Partial<ScrollRestorationPluginOptions> {
   attachTo?: Element
   // mount the app after this initial navigation
   initialPath?: string
+  history?: RouterHistory
 }
 
 async function mountRouter(
@@ -79,6 +82,7 @@ async function mountRouter(
     attachTo,
     storageKeyPrefix,
     initialPath,
+    history = createMemoryHistory(),
     setupListeners,
     capture = SCROLL_RESTORATION_CAPTURE_DEFAULT,
     restore = SCROLL_RESTORATION_RESTORE_DEFAULT,
@@ -86,7 +90,7 @@ async function mountRouter(
 ) {
   const setScroll = mockWindowScroll()
   const router = createRouter({
-    history: createMemoryHistory(),
+    history,
     routes: [
       { path: '/', component: EmptyPage },
       { path: '/neutral', component: NeutralPage },
@@ -469,6 +473,45 @@ describe('useScrollRestoration', () => {
       expect(window.scrollY).toBe(180)
     }
   )
+
+  it('resolves owners with the current history entry on a duplicate hash push', async () => {
+    const restored: string[] = []
+    const Layout = defineComponent({
+      components: { RouterView },
+      setup() {
+        useScrollRestoration({
+          key: to => to.path + to.hash,
+          restore: () => restored.push('layout'),
+        })
+      },
+      template: '<main><RouterView /></main>',
+    })
+    const Page = defineComponent({
+      setup() {
+        useScrollRestoration({ restore: () => restored.push('page') })
+      },
+      template: '<section>Page</section>',
+    })
+    const history = createWebHistory()
+    const { navigate } = await mountRouter(
+      [
+        {
+          path: '/layout',
+          component: Layout,
+          children: [{ path: '', component: Page }],
+        },
+      ],
+      { history }
+    )
+
+    await navigate('/layout#details')
+    restored.length = 0
+    await navigate('/layout#details')
+
+    // the keys differ, so both calls restore
+    expect(restored.sort()).toEqual(['layout', 'page'])
+    history.destroy()
+  })
 
   it('shares a scroll position between pages with the same key', async () => {
     const PageA = defineComponent({
