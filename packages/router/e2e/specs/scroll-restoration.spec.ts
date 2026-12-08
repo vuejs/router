@@ -161,6 +161,22 @@ for (const history of ['web', 'navigation'] as const) {
         await expect.poll(() => scrollY(page)).toBe(500)
       })
 
+      test('ignores state updates after a native link', async ({ page }) => {
+        test.skip(history === 'web', 'needs the Navigation API')
+        await click(page.locator('#native-anchor'))
+        await expect
+          .poll(() => page.evaluate(() => window.vm.$route.hash))
+          .toBe('#target')
+        await page.evaluate(() => navigation.updateCurrentEntry({ state: {} }))
+        await page.evaluate(() => window.scrollTo(0, 1234))
+
+        await page.evaluate(() => window.vm.$router.push('/other'))
+        await expect(page.locator('.other')).toBeVisible()
+        await page.evaluate(() => window.history.back())
+        await expect(page.locator('.anchors')).toBeVisible()
+        await expect.poll(() => scrollY(page)).toBe(1234)
+      })
+
       test('scrolls again to the current hash with a router-link', async ({
         page,
       }) => {

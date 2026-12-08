@@ -338,11 +338,13 @@ export function SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT(
       { signal }
     )
     // intercepted navigations (e.g. the router's) have a transition. Only
-    // set: createWebHistory() replaces the entry right after
+    // set: createWebHistory() replaces the entry right after. A null
+    // navigationType is a state update, not a navigation
     navigation.addEventListener(
       'currententrychange',
-      () => {
-        if (isFragment && !navigation.transition) browserScrolled = true
+      e => {
+        if (isFragment && e.navigationType && !navigation.transition)
+          browserScrolled = true
       },
       { signal }
     )
