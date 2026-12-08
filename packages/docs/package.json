@@ -13,11 +13,11 @@
     "docs:preview": "vitepress preview ."
   },
   "dependencies": {
-    "@shikijs/vitepress-twoslash": "^4.6.0",
+    "@shikijs/vitepress-twoslash": "^4.6.1",
     "typedoc-vitepress-theme": "^1.1.4",
-    "vitepress": "2.0.0-alpha.20",
-    "vitepress-plugin-group-icons": "^1.8.1",
-    "vitepress-plugin-llms": "^1.14.0",
+    "vitepress": "2.0.0-alpha.21",
+    "vitepress-plugin-group-icons": "^1.8.2",
+    "vitepress-plugin-llms": "^1.15.0",
     "vitepress-translation-helper": "^0.2.2",
     "vue": "^3.6.0-rc.18",
     "vue-router": "workspace:*"
