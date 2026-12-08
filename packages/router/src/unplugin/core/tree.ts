@@ -65,7 +65,7 @@ export class TreeNode {
    * import at build time. Tracked per-file to avoid race conditions when multiple files (e.g. named views) map to the
    * same node.
    */
-  private _needsDefinePageImport: Set<string> = new Set()
+  protected _needsDefinePageImport: Set<string> = new Set()
 
   /**
    * Whether at least one component file uses `definePage()` with runtime properties (meta, props, etc.) that require a
@@ -654,6 +654,13 @@ export class PrefixTree extends TreeNode {
   clear() {
     this.children.clear()
     this.map.clear()
+    // a root `_parent` file writes to the root node
+    this.value = createTreeNodeValue(
+      '',
+      undefined,
+      this.options.treeNodeOptions || this.options.pathParser
+    )
+    this._needsDefinePageImport.clear()
   }
 
   /**

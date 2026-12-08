@@ -2431,4 +2431,19 @@ describe('createRouteTree', () => {
       '/users/:id'
     )
   })
+
+  it('clears a root _parent file', () => {
+    const tree = createRouteTree()
+    const root = tree.insert('_parent', '_parent.vue')
+    root.setCustomRouteBlock('_parent.vue', { meta: { auth: true } })
+    root.setDefinePageImport('_parent.vue', true)
+    tree.clear()
+    const node = tree.insert('index', 'index.vue')
+    expect(node.parent).toBe(root)
+    expect(root.isRoot()).toBe(true)
+    expect(root.metaAsObject).toEqual({})
+    expect(root.needsDefinePageImport).toBe(false)
+    expect(node.fullPath).toBe('/')
+    expect(node.name).toBe('/')
+  })
 })
