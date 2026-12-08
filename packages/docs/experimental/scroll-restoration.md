@@ -339,3 +339,7 @@ onMounted(async () => {
 ```
 
 With the default `setupListeners`, the router still captures the position automatically.
+
+[Data loaders](../data-loaders/) that block the navigation do not need `manual`: the page renders with its data, so the restore runs on the complete page. [Lazy loaders](../data-loaders/defining-loaders.md#Non-blocking-loaders-with-lazy) do not block it.
+
+`scroll()` restores the position once. If the user scrolls before the content is ready, `scroll()` moves the page back. If the content is still too short when `scroll()` runs, the page stops before the saved position. To handle these cases, for example to apply the position again while the content grows and to stop on user input, write that logic in a custom `restore`.
