@@ -28,6 +28,8 @@ export {
   SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT,
 } from './scroll-restoration'
 
+export { createNavigationHistory } from '../history/navigation'
+
 export { RouterLink, useLink } from './RouterLink'
 export type {
   _RouterLinkI,

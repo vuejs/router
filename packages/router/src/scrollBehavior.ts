@@ -184,8 +184,10 @@ function persistScrollPositions() {
 }
 
 function getScrollKey(path: string, delta: number): string {
-  const position: number = history.state ? history.state.position - delta : -1
-  return position + path
+  // createNavigationHistory() leaves history.state empty
+  const position: number | undefined =
+    history.state?.position ?? window.navigation?.currentEntry?.index
+  return (position == null ? -1 : position - delta) + path
 }
 
 /**

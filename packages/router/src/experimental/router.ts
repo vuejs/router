@@ -11,7 +11,7 @@ import { nextTick, shallowRef, unref, warn, type App } from 'vue'
 import {
   NavigationType,
   type HistoryState,
-  type RouterHistory,
+  type EXPERIMENTAL_RouterHistory,
 } from '../history/common'
 // `stringifyQuery` is only read by the classic router, so it is typed after
 // the classic query, whose values can also be scalars
@@ -125,7 +125,7 @@ export interface EXPERIMENTAL_RouterOptions_Base extends PathParserOptions {
    * })
    * ```
    */
-  history: RouterHistory
+  history: EXPERIMENTAL_RouterHistory
 
   /**
    * Function to control scrolling when navigating between pages. Can return a
