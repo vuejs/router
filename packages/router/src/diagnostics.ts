@@ -54,6 +54,12 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Cannot resolve a relative location without a "name": there is no current location, or the current location has no route. This crashes in production.\nLocation: ${stringifyRoute(p.location)}`,
       fix: 'Pass the location it is relative to as the second argument of resolve(), or use a location with a "name" or an absolute "path".',
     },
+    VUE_ROUTER_R0132: {
+      why: (p: { name: string }) =>
+        `The current route "${p.name}" was replaced. The relative location is resolved against the removed record.`,
+      fix: 'Navigate again after you add or remove routes, e.g. router.replace(router.currentRoute.value.fullPath).',
+      docs: 'https://router.vuejs.org/guide/advanced/dynamic-routing.html#Adding-routes',
+    },
     VUE_ROUTER_R0125: {
       why: (p: { name: string }) =>
         `The params, query, or hash do not match the route "${p.name}".`,

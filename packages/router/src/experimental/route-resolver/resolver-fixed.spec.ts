@@ -1736,4 +1736,16 @@ describe('fixed resolver', () => {
       expect('VUE_ROUTER_R0125').toHaveBeenWarnedTimes(1)
     })
   })
+
+  describe('hash', () => {
+    mockWarn()
+
+    it('warns when a hash does not start with "#"', () => {
+      const resolver = createFixedResolver([
+        { name: 'home', path: new MatcherPatternPathStatic('/') },
+      ])
+      resolver.resolve({ name: 'home', params: {}, hash: 'top' })
+      expect('VUE_ROUTER_R0007').toHaveBeenWarned()
+    })
+  })
 })

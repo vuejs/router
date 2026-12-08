@@ -6,6 +6,10 @@ import { afterEach, beforeEach, expect, type MockInstance, vi } from 'vitest'
 const getMessage = (args: any[]): string =>
   args[0] === '%s' ? args[1] : args[0]
 
+// shared so that matchers work in sibling describe blocks that each call mockWarn()
+let warn: MockInstance
+const asserted = new Map<string, string | RegExp>()
+
 export function mockWarn() {
   expect.extend({
     toHaveBeenWarned(received: string | RegExp) {
@@ -86,9 +90,6 @@ export function mockWarn() {
       }
     },
   })
-
-  let warn: MockInstance
-  const asserted = new Map<string, string | RegExp>()
 
   beforeEach(() => {
     asserted.clear()

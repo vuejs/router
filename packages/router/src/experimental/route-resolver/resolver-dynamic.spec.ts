@@ -90,6 +90,36 @@ describe('createDynamicResolver', () => {
     expect(resolver.resolve('/b').name).toBe('a')
   })
 
+  it('warns when resolving relative to a replaced route', () => {
+    const resolver = createDynamicResolver([
+      { name: 'user', path: '/users/:id', components },
+    ])
+    const current = resolver.resolve('/users/1')
+    resolver.addRoute({ name: 'user', path: '/u/:id', components })
+
+    resolver.resolve({ params: { id: '2' } }, current)
+    expect('VUE_ROUTER_R0132').toHaveBeenWarned()
+  })
+
+  it('does not warn when resolving relative to an alias', () => {
+    const resolver = createDynamicResolver()
+    const user = resolver.addRoute({
+      name: 'user',
+      path: '/users/:id',
+      components,
+    })
+    resolver.addRoute({
+      name: 'user',
+      path: '/u/:id',
+      components,
+      aliasOf: user,
+    })
+    const current = resolver.resolve('/u/1')
+
+    expect(resolver.resolve({ params: { id: '2' } }, current).path).toBe('/u/2')
+    expect('VUE_ROUTER_R0132').not.toHaveBeenWarned()
+  })
+
   it('removes children and aliases with the record', () => {
     const resolver = createDynamicResolver()
     const parent = resolver.addRoute({

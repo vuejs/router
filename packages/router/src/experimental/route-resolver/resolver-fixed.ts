@@ -28,7 +28,6 @@ import type {
 } from './resolver-abstract'
 import { NO_MATCH_LOCATION } from './resolver-abstract'
 import type { MatcherPatternQuery } from './matchers/matcher-pattern-query'
-import { warn } from '../../warning'
 import { diagnostics } from '../../diagnostics'
 import { assign } from '../../utils'
 import { MatchMiss, miss } from './matchers/errors'
@@ -289,10 +288,18 @@ export function createResolve<
           throw new Error(`Record "${String(name)}" not found`)
         }
 
+        // the current route was replaced without a new navigation
+        const registered = recordMap.get(name)
+        if (
+          !to.name &&
+          record !== registered &&
+          record.aliasOf !== registered
+        ) {
+          diagnostics.VUE_ROUTER_R0132({ name: String(name) })
+        }
+
         if (typeof to === 'object' && to.hash && !to.hash.startsWith('#')) {
-          warn(
-            `A "hash" should always start with the character "#". Replace "${to.hash}" with "#${to.hash}".`
-          )
+          diagnostics.VUE_ROUTER_R0007({ hash: to.hash })
         }
       }
 
