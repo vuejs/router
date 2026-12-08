@@ -52,6 +52,10 @@ export function createNavigationHistory(
   // traversals and fragment navigations are handled by the router, like popstate
   let notify = false
   // key of the entry targeted by `go(delta, false)`
+  // TODO: a navigation during the paused traversal desyncs URL and route
+  // (aborted in WebKit: stale key; committed later in Chromium/Firefox).
+  // Needs the navigator contract: the router should own restoring rejected
+  // traversals instead of this pause/resume emulation.
   let pausedKey: string | null = null
 
   function change(
