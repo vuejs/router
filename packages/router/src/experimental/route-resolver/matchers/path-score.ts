@@ -6,8 +6,8 @@ export type PathScore = number[][]
 
 /**
  * Parts of a path as passed to `MatcherPatternPathDynamic`: strings are static
- * parts, `1` are params, `0` are splat params, and arrays are segments with
- * multiple sub segments.
+ * parts, `1` are params, `2` are params with a custom regexp, `0` are splat
+ * params, and arrays are segments with multiple sub segments.
  */
 export type PathParts = ReadonlyArray<
   string | number | ReadonlyArray<string | number>
@@ -23,16 +23,26 @@ export type PathScoreParamOptions = readonly [
   optional?: boolean,
 ]
 
-const enum Score {
+/**
+ * Scores of the sub segments of a path. Shared with the codegen.
+ *
+ * @internal
+ */
+export const enum Score {
   Static = 300,
   Param = 80,
-  Optional = 10,
+  CustomRegExp = 10,
+  // below CustomRegExp so `/:id(\\d+)?` ranks before `/:id`
+  Optional = 8,
+  // above CustomRegExp like the classic router: `/:id` ranks before
+  // `/:ids(\\d+)+`. Either order can be argued, but routes that both match
+  // the same path are a design issue of the app
   Repeatable = 20,
   Splat = 500,
 }
 
 /**
- * Computes the score of a path. Must stay in sync with the codegen
+ * Computes the score of a path. Must rank like the codegen
  * (`subSegmentsToScore()`) so runtime records rank like generated ones.
  *
  * @param pathParts - parts of the path
@@ -47,7 +57,8 @@ export function getPathScore(
     if (typeof part === 'string') return Score.Static
     const [, repeatable, optional] = params[paramIndex++] || []
     return (
-      Score.Param -
+      Score.Param +
+      (part > 1 ? Score.CustomRegExp : 0) -
       (part
         ? (optional ? Score.Optional : 0) + (repeatable ? Score.Repeatable : 0)
         : Score.Splat)

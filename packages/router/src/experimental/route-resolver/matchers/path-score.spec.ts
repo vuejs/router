@@ -15,8 +15,12 @@ describe('path score', () => {
     const ranked = [
       '/users/list',
       '/users',
+      '/users/:id(\\d+)',
+      '/users/:id(\\d+)?',
       '/users/:id',
       '/users/:id?',
+      '/users/:ids(\\d+)+',
+      '/users/:ids(\\d+)*',
       '/users/:ids+',
       '/users/:ids*',
       '/:a-:b',

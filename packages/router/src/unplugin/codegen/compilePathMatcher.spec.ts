@@ -98,18 +98,21 @@ describe('compileStringPathMatcher', () => {
 
 describe('comparePathScore', () => {
   it('sorts paths by priority', () => {
-    const paths = [
-      '/:path(.*)*',
-      '/users/:id',
-      '/users/:id?',
+    const ranked = [
       '/users/new',
       '/',
+      '/users/:id(\\d+)',
+      '/users/:id(\\d+)?',
+      '/users/:id',
+      '/users/:id?',
+      '/:path(.*)*',
     ]
     expect(
-      paths
+      [...ranked]
+        .reverse()
         .map(path => ({ path, score: compileStringPathMatcher(path).score }))
         .sort((a, b) => comparePathScore(a.score, b.score))
         .map(({ path }) => path)
-    ).toEqual(['/users/new', '/', '/users/:id', '/users/:id?', '/:path(.*)*'])
+    ).toEqual(ranked)
   })
 })

@@ -1587,25 +1587,25 @@ describe('Tree', () => {
           '[id]',
           '/foo/:id([0-9]+)',
           String.raw`/^\/foo\/([0-9]+)$/`,
-          ['foo', 1],
+          ['foo', 2],
         ],
         [
           '[id]',
           String.raw`/foo/:id(\d+)`,
           String.raw`/^\/foo\/(\d+)$/`,
-          ['foo', 1],
+          ['foo', 2],
         ],
         [
           '[id]',
           String.raw`/foo/:id(\d+(?:-\d+\))`,
           String.raw`/^\/foo\/(\d+(?:-\d+))$/`,
-          ['foo', 1],
+          ['foo', 2],
         ],
         [
           '[id]',
           '/foo/:id([0-9]+)+',
           String.raw`/^\/foo\/((?:[0-9]+)(?:\/(?:[0-9]+))*)$/`,
-          ['foo', 1],
+          ['foo', 2],
         ],
       ])('uses the override of %s: %s', (file, path, re, parts) => {
         const node = new PrefixTree(RESOLVED_OPTIONS).insert(

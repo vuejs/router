@@ -1,3 +1,4 @@
+import { Score } from '../../experimental/route-resolver/matchers/path-score'
 import { resolveOptions, type Options, type ResolvedOptions } from '../options'
 import {
   CONVENTION_OVERRIDE_NAME,
@@ -519,7 +520,7 @@ export class TreeNode {
   get score(): number[][] {
     // an empty segment is scored like a static one
     return this._pathSegments.map(subSegments =>
-      subSegments.length ? subSegmentsToScore(subSegments) : [300]
+      subSegments.length ? subSegmentsToScore(subSegments) : [Score.Static]
     )
   }
 
@@ -560,7 +561,9 @@ export class TreeNode {
           : // param
             segment.isSplat
             ? 0
-            : 1
+            : segment.re
+              ? 2
+              : 1
       )
 
       if (subSegments.length > 1) {

@@ -115,7 +115,7 @@ export function parseClassicPath(
 
         // key order must follow token order: numeric keys break it (R0091)
         params[value] = [undefined, repeatable, optional]
-        parts.push(isSplat ? 0 : 1)
+        parts.push(isSplat ? 0 : token.regexp ? 2 : 1)
         endsWithSplat = isSplat
       }
     }

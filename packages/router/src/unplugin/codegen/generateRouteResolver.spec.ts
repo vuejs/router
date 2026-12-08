@@ -2000,7 +2000,7 @@ describe('path params custom regexp', () => {
           {
             org: [/* no parser */],
           },
-          ["orgs",1],
+          ["orgs",2],
           /* trailingSlash */
         ),
         components: {
@@ -2015,7 +2015,7 @@ describe('path params custom regexp', () => {
           {
             tags: [/* no parser */, /* repeatable: */ true],
           },
-          ["tags",1],
+          ["tags",2],
           /* trailingSlash */
         ),
         components: {
