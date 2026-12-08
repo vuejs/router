@@ -387,6 +387,13 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       docs: 'https://router.vuejs.org/guide/essentials/route-matching-syntax.html#Repeatable-params',
     },
 
+    // --- experimental/route-resolver/resolver-dynamic.ts ---
+    VUE_ROUTER_R0133: {
+      why: (p: { name: string }) =>
+        `The route "${p.name}" has a custom path matcher. createDynamicResolver() cannot rank it, so its position in the matched routes is not reliable.`,
+      fix: 'Use a string path, a MatcherPatternPathStatic, or a MatcherPatternPathDynamic. To control the order yourself, use createFixedResolver().',
+    },
+
     // --- history/hash.ts ---
     VUE_ROUTER_R0110: {
       why: `A hash base must end with a "#"`,

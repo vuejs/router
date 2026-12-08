@@ -80,6 +80,23 @@ describe('createDynamicResolver', () => {
     expect('VUE_ROUTER_R0002').toHaveBeenWarned()
   })
 
+  it('warns when adding a custom path matcher', () => {
+    const resolver = createDynamicResolver()
+    resolver.addRoute({
+      name: 'custom',
+      path: {
+        match: (path: string) => {
+          if (path !== '/custom') throw new Error('no match')
+          return {}
+        },
+        build: () => '/custom',
+      },
+      components,
+    })
+    expect(resolver.resolve('/custom').name).toBe('custom')
+    expect('VUE_ROUTER_R0133').toHaveBeenWarned()
+  })
+
   it('replaces a route with the same name', () => {
     const resolver = createDynamicResolver([
       { name: 'a', path: '/a', components },
