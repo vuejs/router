@@ -334,6 +334,31 @@ describe('useScrollRestoration', () => {
     expect(window.scrollY).toBe(135)
   })
 
+  it('lets restore ignore the saved position on a push', async () => {
+    const { navigate, router, setScroll } = await mountRouter(
+      [{ path: '/page', component: ScrollPage }],
+      {
+        restore: (saved, context) =>
+          SCROLL_RESTORATION_RESTORE_DEFAULT(
+            context.navigationType === 'push' ? null : saved,
+            context
+          ),
+      }
+    )
+
+    await navigate('/page')
+    setScroll(0, 100)
+    await navigate('/neutral')
+    await navigate('/page')
+    expect(window.scrollY).toBe(0)
+
+    setScroll(0, 200)
+    await navigate('/neutral')
+    router.back()
+    await flushPromises()
+    expect(window.scrollY).toBe(200)
+  })
+
   it('scrolls to the top on a new page without a saved entry', async () => {
     const NewPage = defineComponent({
       setup() {

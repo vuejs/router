@@ -85,8 +85,8 @@ const sidebar = useTemplateRef('sidebar')
 const { scroll } = useScrollRestoration({
   key: 'sidebar',
   capture: () => ({ sidebar: { top: sidebar.value?.scrollTop } }),
-  restore: entry => {
-    sidebar.value?.scrollTo({ top: entry?.sidebar?.top ?? 0 })
+  restore: saved => {
+    sidebar.value?.scrollTo({ top: saved?.sidebar?.top ?? 0 })
   },
 })
 
@@ -177,10 +177,10 @@ useScrollRestoration({
     default: { top: window.scrollY },
     sidebar: { top: sidebar.value?.scrollTop },
   }),
-  restore: entry => {
-    // scroll to top if no entry is found (new visit)
-    window.scrollTo({ top: entry?.default?.top ?? 0 })
-    sidebar.value!.scrollTop = entry?.sidebar?.top ?? 0
+  restore: saved => {
+    // scroll to top if nothing is saved (new visit)
+    window.scrollTo({ top: saved?.default?.top ?? 0 })
+    sidebar.value!.scrollTop = saved?.sidebar?.top ?? 0
   },
 })
 </script>
@@ -217,17 +217,17 @@ useScrollRestoration({
           },
         }
       : null,
-  restore: entry => {
-    if (!entry?.default?.el) return
+  restore: saved => {
+    if (!saved?.default?.el) return
 
-    const element = document.querySelector(entry.default.el)
+    const element = document.querySelector(saved.default.el)
     if (!element) return
 
     window.scrollTo({
       top:
         element.getBoundingClientRect().top +
         window.scrollY -
-        (entry.default.top ?? 0),
+        (saved.default.top ?? 0),
     })
   },
 })
@@ -241,6 +241,28 @@ Rely on `scroll-margin` in CSS instead of `el` + `top` to scroll a bit above an 
 :::
 
 Return `null` from `capture()` to remove the saved entry.
+
+## Navigation type
+
+`restore(saved, context)` receives the context of the navigation:
+
+- `to`: the route that is displayed
+- `from`: the previous route. It is `START_LOCATION` for the first navigation
+- `navigationType`: `traverse` for Back, Forward, and `router.go()`. `push` for all other navigations, including `router.replace()`. These are the names of the [Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/NavigateEvent/navigationType)
+
+For example, with a key that is shared between visits, restore the position only on Back and Forward:
+
+```ts
+useScrollRestoration({
+  key: 'products',
+  restore: (saved, context) => {
+    if (context.navigationType === 'push') saved = null
+    SCROLL_RESTORATION_RESTORE_DEFAULT(saved, context)
+  },
+})
+```
+
+The History API cannot tell how the page was loaded, so the first navigation is always a `push`, even after a reload. After a reload or after a return from another site, `from` is `START_LOCATION` and the history entry usually has a saved position.
 
 ## Keys
 
