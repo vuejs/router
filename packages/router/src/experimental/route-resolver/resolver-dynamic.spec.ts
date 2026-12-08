@@ -120,6 +120,21 @@ describe('createDynamicResolver', () => {
     expect(resolver.getRoutes().map(r => r.name)).toEqual(['other'])
   })
 
+  it('groups records under a parent without a path', () => {
+    const resolver = createDynamicResolver()
+    const group = normalizeRouteRecord({ meta: { auth: true }, components })
+    resolver.addRoute({ name: 'a', path: '/a', components, parent: group })
+    resolver.addRoute({ name: 'b', path: '/b', components, parent: group })
+    expect(resolver.getRoutes().map(r => r.name)).toEqual(['a', 'b'])
+    expect(resolver.resolve('/a').matched).toEqual([
+      group,
+      resolver.getRoute('a'),
+    ])
+
+    resolver.removeRoute(group)
+    expect(resolver.getRoutes()).toEqual([])
+  })
+
   it('clears all routes', () => {
     const resolver = createDynamicResolver([
       { name: 'a', path: '/a', components },
