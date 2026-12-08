@@ -10,7 +10,7 @@
     "type-check": "vue-tsc --build"
   },
   "dependencies": {
-    "vue": "^3.6.0-rc.16",
+    "vue": "^3.6.0-rc.18",
     "vue-router": "workspace:*"
   },
   "devDependencies": {
@@ -21,6 +21,6 @@
     "typescript": "~6.0.3",
     "vite": "^8.4.1",
     "vite-plugin-vue-devtools": "^8.2.1",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.1"
   }
 }

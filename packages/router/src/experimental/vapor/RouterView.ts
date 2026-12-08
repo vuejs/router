@@ -13,6 +13,7 @@ import {
   type Block,
   type VaporComponent,
   type VaporComponentInstance,
+  type VaporFragment,
 } from 'vue'
 import type { RouteLocationNormalizedLoaded } from '../../typed-routes'
 import {
@@ -64,7 +65,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
     })
     const setRef = createTemplateRefSetter()
     // last created view, undefined if nothing is displayed
-    let view: VaporComponentInstance | undefined
+    let view: VaporComponentInstance | VaporFragment | undefined
 
     const settleView = () => {
       const route = routeToDisplay.value
@@ -88,7 +89,12 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
         if (!Component) return (view = undefined)
         // a view created but not mounted yet is reused, e.g. when read by
         // `v-if` and `:is`
-        if (!view || view.type !== Component || view.isMounted) {
+        if (
+          !view ||
+          !isVaporComponent(view) ||
+          view.type !== Component ||
+          view.isMounted
+        ) {
           // only read ViewComponent: a new route record with the same
           // component must reuse the view
           view = createComponent(Component, {
