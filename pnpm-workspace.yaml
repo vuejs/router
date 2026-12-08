@@ -10,7 +10,7 @@ overrides:
   '@vue/compiler-sfc': '^3.6.0-rc.16'
   '@vue/runtime-dom': '^3.6.0-rc.16'
   '@vue/server-renderer': '^3.6.0-rc.16'
-  'vite': '^8.3.7'
+  'vite': '^8.4.1'
   'vue': '^3.6.0-rc.16'
 
 peerDependencyRules:
