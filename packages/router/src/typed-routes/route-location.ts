@@ -325,11 +325,9 @@ export type RouteLocationAsPath<Name extends keyof RouteMap = keyof RouteMap> =
  */
 export type RouteLocationRaw<Name extends keyof RouteMap = keyof RouteMap> =
   RouteMapGeneric extends RouteMap
-    ?
-        | RouteLocationAsString
-        | RouteLocationAsRelativeGeneric
-        | RouteLocationAsPathGeneric
-    :
-        | _LiteralUnion<RouteLocationAsStringTypedList<RouteMap>[Name], string>
-        | RouteLocationAsRelativeTypedList<RouteMap>[Name]
-        | RouteLocationAsPathTypedList<RouteMap>[Name]
+    ? | RouteLocationAsString
+      | RouteLocationAsRelativeGeneric
+      | RouteLocationAsPathGeneric
+    : | _LiteralUnion<RouteLocationAsStringTypedList<RouteMap>[Name], string>
+      | RouteLocationAsRelativeTypedList<RouteMap>[Name]
+      | RouteLocationAsPathTypedList<RouteMap>[Name]
