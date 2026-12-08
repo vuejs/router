@@ -87,6 +87,12 @@ function useHistoryListeners(
       }
       delta = fromState ? state.position - fromState.position : 0
     } else {
+      // a new entry made by the browser, e.g. by a native hash link
+      historyState.value = assign({}, fromState, {
+        back: from,
+        forward: null,
+        position: fromState.position + 1,
+      })
       replace(to)
     }
 
