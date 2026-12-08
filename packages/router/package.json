@@ -170,7 +170,7 @@
     "@vue/compiler-sfc": "^3.6.0-rc.16",
     "@vue/language-core": "^3.3.14",
     "@vue/server-renderer": "^3.6.0-rc.16",
-    "@vue/test-utils": "^2.5.1",
+    "@vue/test-utils": "^2.6.0",
     "connect-history-api-fallback": "^2.0.0",
     "happy-dom": "^21.0.4",
     "pinia": "^4.1.0",
