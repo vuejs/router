@@ -110,6 +110,6 @@ describe('comparePathScore', () => {
         .map(path => ({ path, score: compileStringPathMatcher(path).score }))
         .sort((a, b) => comparePathScore(a.score, b.score))
         .map(({ path }) => path)
-    ).toEqual(['/users/new', '/users/:id', '/users/:id?', '/', '/:path(.*)*'])
+    ).toEqual(['/users/new', '/', '/users/:id', '/users/:id?', '/:path(.*)*'])
   })
 })

@@ -14,11 +14,11 @@ describe('path score', () => {
   it('ranks paths like the classic matcher', () => {
     const ranked = [
       '/users/list',
+      '/users',
       '/users/:id',
       '/users/:id?',
       '/users/:ids+',
       '/users/:ids*',
-      '/users',
       '/:a-:b',
       '/:a',
       '/:a?',

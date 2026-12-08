@@ -141,8 +141,8 @@ describe('createDynamicResolver', () => {
     ])
     expect(resolver.getRoutes().map(r => r.name)).toEqual([
       'static',
-      'param',
       'home',
+      'param',
       'optional',
       'splat',
     ])
@@ -185,5 +185,17 @@ describe('createDynamicResolver', () => {
     expect(resolver.resolve('/Users/1/')).toMatchObject(NO_MATCH_LOCATION)
     expect(resolver.resolve('/about/').name).toBe('about')
     expect(resolver.resolve('/about')).toMatchObject(NO_MATCH_LOCATION)
+  })
+
+  it('matches a path before its optional param child with an ignored trailing slash', () => {
+    const resolver = createDynamicResolver(
+      [
+        { name: 'user', path: '/users/:id?', components },
+        { name: 'users', path: '/users', components },
+      ],
+      { trailingSlash: 'ignore' }
+    )
+    expect(resolver.resolve('/users/').name).toBe('users')
+    expect(resolver.resolve('/users/1').name).toBe('user')
   })
 })

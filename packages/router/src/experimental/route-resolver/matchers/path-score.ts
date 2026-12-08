@@ -80,11 +80,6 @@ function compareSegmentScore(a: number[], b: number[]): number {
   return 0
 }
 
-function isLastScoreNegative(score: PathScore): boolean {
-  const last = score[score.length - 1]
-  return score.length > 0 && last[last.length - 1] < 0
-}
-
 /**
  * Compares two path scores, e.g. the `score` returned by
  * `compileFilePathMatcher()`. Use it with `Array.prototype.sort()` to order
@@ -103,12 +98,8 @@ export function comparePathScore(a: PathScore, b: PathScore): number {
     i++
   }
 
-  // a trailing splat sorts after a path with one segment less
-  if (Math.abs(b.length - a.length) === 1) {
-    if (isLastScoreNegative(a)) return 1
-    if (isLastScoreNegative(b)) return -1
-  }
-
-  // more segments are more specific
-  return b.length - a.length
+  // the end of a path ranks after a static segment, before a dynamic one
+  if (i < a.length) return a[i][0] === Score.Static ? -1 : 1
+  if (i < b.length) return b[i][0] === Score.Static ? 1 : -1
+  return 0
 }

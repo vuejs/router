@@ -598,10 +598,10 @@ describe('generateRouteResolver', () => {
       export const resolver = createFixedResolver([
         __route_2,  // /a/about
         __route_1,  // /a
+        __route_0,  // /a
         __route_5,  // /p/:id/details
         __route_4,  // /p/:id
         __route_3,  // /p/:id
-        __route_0,  // /a
       ])
       "
     `)
@@ -1003,8 +1003,8 @@ describe('generateRouteResolver', () => {
       expect(getRouteOrderFromResolver(tree)).toEqual([
         '/a/b',
         '/a/:id/c',
-        '/a/:x/:y',
         '/a/:x',
+        '/a/:x/:y',
       ])
     })
 
@@ -1020,8 +1020,8 @@ describe('generateRouteResolver', () => {
 
       expect(getRouteOrderFromResolver(tree)).toEqual([
         '/users/edit',
-        '/users/:id',
         '/about',
+        '/users/:id',
         '/:id',
       ])
     })
@@ -1082,6 +1082,7 @@ describe('generateRouteResolver', () => {
         '/prefix/sub-:opt?-end/suffix',
         '/prefix/sub-:opt?/suffix',
         '/prefix/sub-:opt?',
+        '/prefix',
         '/prefix/:id-end/suffix',
         '/prefix/:id/suffix',
         '/prefix/:id',
@@ -1092,7 +1093,6 @@ describe('generateRouteResolver', () => {
         '/prefix/:repeat+',
         '/prefix/:optRepeat*/suffix',
         '/prefix/:optRepeat*',
-        '/prefix',
         '/prefix-:id-suffix',
         '/:id',
         // one should never have both a regular id and an optional id in the same position
@@ -2093,9 +2093,9 @@ describe('trailingSlash', () => {
       })
 
       export const resolver = createFixedResolver([
-        __route_3,  // /users/:id
         __route_2,  // /users
         __route_0,  // /
+        __route_3,  // /users/:id
         __route_1,  // /:path(.*)
       ])
       "
@@ -2172,9 +2172,9 @@ describe('trailingSlash', () => {
       })
 
       export const resolver = createFixedResolver([
-        __route_3,  // /users/:id
         __route_2,  // /users
         __route_0,  // /
+        __route_3,  // /users/:id
         __route_1,  // /:path(.*)
       ])
       "
