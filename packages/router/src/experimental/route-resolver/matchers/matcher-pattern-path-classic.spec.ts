@@ -163,6 +163,7 @@ describe('parseClassicPath', () => {
 
   it('parses repeatable splat params', () => {
     const pattern = parseClassicPath('/:pathMatch(.*)*')
+    expect('VUE_ROUTER_R0092').toHaveBeenWarned()
     expect(pattern.match('/')).toEqual({ pathMatch: [] })
     expect(pattern.match('/a/b')).toEqual({ pathMatch: ['a', 'b'] })
     expect(pattern.build({ pathMatch: ['a', 'b'] })).toBe('/a/b')

@@ -38,7 +38,7 @@ export interface ClassicPathOptions {
 
 /**
  * Parses a path written with the classic route syntax (e.g. `/users/:id(\\d+)`,
- * `/:pathMatch(.*)*`) into a {@link MatcherPatternPathStatic} or a
+ * `/:pathMatch(.*)`) into a {@link MatcherPatternPathStatic} or a
  * {@link MatcherPatternPathDynamic}. A param with a `(.*)` regexp is a splat:
  * its slashes are not encoded. Param names are not sanitized: names like
  * `__proto__` are not supported.
@@ -90,6 +90,9 @@ export function parseClassicPath(
           }
           if (/^\d+$/.test(value)) {
             diagnostics.VUE_ROUTER_R0091({ name: value, path })
+          }
+          if (isSplat && repeatable) {
+            diagnostics.VUE_ROUTER_R0092({ name: value, path })
           }
         }
 

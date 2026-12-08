@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDynamicResolver } from './resolver-dynamic'
 import { NO_MATCH_LOCATION } from './resolver-abstract'
-import { MatcherPatternPathStar } from './matchers/matcher-pattern-path-star'
 import { MatcherPatternPathStatic } from './matchers/matcher-pattern'
 import { MatcherPatternQueryParam } from './matchers/matcher-pattern-query'
 import { parseClassicPath } from './matchers/matcher-pattern-path-classic'
@@ -133,7 +132,7 @@ describe('createDynamicResolver', () => {
 
   it('ranks routes regardless of the insertion order', () => {
     const resolver = createDynamicResolver([
-      { name: 'splat', path: '/:pathMatch(.*)*', components },
+      { name: 'splat', path: '/:pathMatch(.*)', components },
       { name: 'param', path: '/users/:id', components },
       { name: 'static', path: '/users/me', components },
       { name: 'optional', path: '/:lang?', components },

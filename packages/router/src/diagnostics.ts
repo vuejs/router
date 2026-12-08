@@ -317,6 +317,12 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `The param "${p.name}" in path "${p.path}" has a numeric name. Numeric names are not supported and can assign values to the wrong params.`,
       fix: 'Start the param name with a letter or an underscore, e.g. ":p1".',
     },
+    VUE_ROUTER_R0092: {
+      why: (p: { name: string; path: string }) =>
+        `The param "${p.name}" in path "${p.path}" is a repeatable splat. "(.*)" already matches any number of segments.`,
+      fix: (p: { name: string }) =>
+        `Remove the trailing "*": use ":${p.name}(.*)". The param becomes a string instead of an array.`,
+    },
 
     // --- matcher/index.ts ---
     VUE_ROUTER_R0100: {
