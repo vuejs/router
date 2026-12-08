@@ -576,7 +576,9 @@ function ScrollRestorationClient(
       isNavigationFailure(failure, ErrorTypes.NAVIGATION_DUPLICATED)
     )
       for (const registration of registrations.keys())
-        if (!toValue(registration.manual) && isActive(registration, to))
+        // `to` is a new object without a history entry, `from` is the same
+        // location and has one
+        if (!toValue(registration.manual) && isActive(registration, from))
           registration.restore(null, { ...context, to })
   })
   optionsWithDefaults.setupListeners(
