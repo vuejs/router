@@ -2,14 +2,18 @@
 
 import { afterEach, beforeEach, expect, type MockInstance, vi } from 'vitest'
 
+// nostics logs `console.warn("%s", message, cause)` when there is a cause
+const getMessage = (args: any[]): string =>
+  args[0] === '%s' ? args[1] : args[0]
+
 export function mockWarn() {
   expect.extend({
     toHaveBeenWarned(received: string | RegExp) {
       asserted.set(received.toString(), received)
       const passed = warn.mock.calls.some(args =>
         typeof received === 'string'
-          ? args[0].indexOf(received) > -1
-          : received.test(args[0])
+          ? getMessage(args).indexOf(received) > -1
+          : received.test(getMessage(args))
       )
       if (passed) {
         return {
@@ -17,7 +21,7 @@ export function mockWarn() {
           message: () => `expected "${received}" not to have been warned.`,
         }
       } else {
-        const msgs = warn.mock.calls.map(args => args[0]).join('\n - ')
+        const msgs = warn.mock.calls.map(getMessage).join('\n - ')
         return {
           pass: false,
           message: () =>
@@ -34,7 +38,7 @@ export function mockWarn() {
           message: () => 'expected console.warn to have been called.',
         }
       }
-      const lastCall = warn.mock.calls.at(-1)?.[0]
+      const lastCall = getMessage(warn.mock.calls.at(-1)!)
       const passed =
         typeof received === 'string'
           ? lastCall.indexOf(received) > -1
@@ -45,7 +49,7 @@ export function mockWarn() {
           message: () => `expected "${received}" not to have been warned last.`,
         }
       } else {
-        const msgs = warn.mock.calls.map(args => args[0]).join('\n - ')
+        const msgs = warn.mock.calls.map(getMessage).join('\n - ')
         return {
           pass: false,
           message: () =>
@@ -60,8 +64,8 @@ export function mockWarn() {
       warn.mock.calls.forEach(args => {
         const isFound =
           typeof received === 'string'
-            ? args[0].indexOf(received) > -1
-            : received.test(args[0])
+            ? getMessage(args).indexOf(received) > -1
+            : received.test(getMessage(args))
         if (isFound) {
           found++
         }
@@ -95,7 +99,7 @@ export function mockWarn() {
   afterEach(() => {
     const assertedArray = Array.from(asserted)
     const nonAssertedWarnings = warn.mock.calls
-      .map(args => args[0])
+      .map(getMessage)
       .filter(received => {
         return !assertedArray.some(([_key, assertedMsg]) => {
           return typeof assertedMsg === 'string'
