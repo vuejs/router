@@ -134,7 +134,9 @@ test.describe('scroll-restoration', () => {
 
       await click(page.locator('#native-anchor'))
       await expect(page).toHaveURL(/#target$/)
-      await expect.poll(() => targetTop(page)).toBeLessThan(1)
+      await expect
+        .poll(async () => Math.abs(await targetTop(page)))
+        .toBeLessThan(1)
     })
 
     test('restores a position set in the same task as a router-link click', async ({
