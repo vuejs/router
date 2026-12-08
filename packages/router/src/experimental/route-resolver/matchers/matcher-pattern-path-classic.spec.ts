@@ -194,4 +194,9 @@ describe('parseClassicPath', () => {
     parseClassicPath('/:id/:id')
     expect('VUE_ROUTER_R0090').toHaveBeenWarned()
   })
+
+  it('warns about numeric param names', () => {
+    parseClassicPath('/:2/:1')
+    expect('VUE_ROUTER_R0091').toHaveBeenWarned()
+  })
 })

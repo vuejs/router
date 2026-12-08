@@ -84,8 +84,13 @@ export function parseClassicPath(
         const isSplat = regexp === '.*'
         allOptional &&= optional
 
-        if (__DEV__ && value in params) {
-          diagnostics.VUE_ROUTER_R0090({ name: value, path })
+        if (__DEV__) {
+          if (value in params) {
+            diagnostics.VUE_ROUTER_R0090({ name: value, path })
+          }
+          if (/^\d+$/.test(value)) {
+            diagnostics.VUE_ROUTER_R0091({ name: value, path })
+          }
         }
 
         let subPattern = repeatable
@@ -105,6 +110,7 @@ export function parseClassicPath(
         if (optional) subPattern += '?'
         re += subPattern
 
+        // key order must follow token order: numeric keys break it (R0091)
         params[value] = [undefined, repeatable, optional]
         parts.push(isSplat ? 0 : 1)
         endsWithSplat = isSplat

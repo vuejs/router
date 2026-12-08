@@ -312,6 +312,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Give each param a unique name within the path.',
       docs: 'https://router.vuejs.org/guide/essentials/route-matching-syntax.html',
     },
+    VUE_ROUTER_R0091: {
+      why: (p: { name: string; path: string }) =>
+        `The param "${p.name}" in path "${p.path}" has a numeric name. Numeric names are not supported and can assign values to the wrong params.`,
+      fix: 'Start the param name with a letter or an underscore, e.g. ":p1".',
+    },
 
     // --- matcher/index.ts ---
     VUE_ROUTER_R0100: {
