@@ -329,11 +329,30 @@ export function SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT(
 ): void {
   // entries created by the browser (e.g. native hash links) are already scrolled
   let browserScrolled = false
-  // capture phase: runs before the router's own listener
-  window.addEventListener('popstate', e => (browserScrolled = !e.state), {
-    capture: true,
-    signal,
-  })
+  if (window.navigation) {
+    // history.state can't tell: createNavigationHistory() leaves it empty
+    let isFragment = false
+    navigation.addEventListener(
+      'navigate',
+      e => (isFragment = e.hashChange && e.navigationType !== 'traverse'),
+      { signal }
+    )
+    // intercepted navigations (e.g. the router's) have a transition. Only
+    // set: createWebHistory() replaces the entry right after
+    navigation.addEventListener(
+      'currententrychange',
+      () => {
+        if (isFragment && !navigation.transition) browserScrolled = true
+      },
+      { signal }
+    )
+  } else {
+    // capture phase: runs before the router's own listener
+    window.addEventListener('popstate', e => (browserScrolled = !e.state), {
+      capture: true,
+      signal,
+    })
+  }
   // runs before a native hash link scrolls
   document.addEventListener('click', () => capture(), { capture: true, signal })
   // The DOM still shows `from` until the next render flush.

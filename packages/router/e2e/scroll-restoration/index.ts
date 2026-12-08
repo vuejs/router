@@ -1,12 +1,20 @@
 import type { RouteComponent } from 'vue-router'
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 import { createApp, defineComponent } from 'vue'
 import {
   ScrollRestoration,
   useScrollRestoration,
   SCROLL_RESTORATION_CAPTURE_DEFAULT,
   SCROLL_RESTORATION_RESTORE_DEFAULT,
+  createNavigationHistory,
 } from 'vue-router/experimental'
+
+declare global {
+  interface Window {
+    // set by the specs
+    __history?: 'web' | 'navigation'
+  }
+}
 
 function createAutomaticPage(name: string): RouteComponent {
   return defineComponent({
@@ -56,7 +64,11 @@ const Neutral: RouteComponent = {
 }
 
 const router = createRouter({
-  history: createWebHistory('/scroll-restoration/'),
+  history:
+    window.__history === 'navigation'
+      ? // the router only uses the methods it has
+        (createNavigationHistory('/scroll-restoration/') as RouterHistory)
+      : createWebHistory('/scroll-restoration/'),
   routes: [
     { path: '/', redirect: '/automatic-a' },
     { path: '/automatic-a', component: AutomaticA },
