@@ -6,6 +6,7 @@ import {
   SCROLL_RESTORATION_RESTORE_DEFAULT as restore,
 } from './scroll-restoration'
 import { mockWarn } from '../../__tests__/vitest-mock-warn'
+import { START_LOCATION_NORMALIZED as START } from '../location'
 import {
   vi,
   describe,
@@ -15,6 +16,12 @@ import {
   afterAll,
   beforeAll,
 } from 'vitest'
+
+const traverse = {
+  to: START,
+  from: START,
+  navigationType: 'traverse',
+} as const
 
 describe('scroll', () => {
   mockWarn()
@@ -68,7 +75,7 @@ describe('scroll', () => {
       [{ left: 10 }, 10, 60],
       [{ left: 10, top: 100, behavior: 'smooth' as const }, 10, 100],
     ])('restores saved coordinates %j', async (position, left, top) => {
-      restore({ default: position })
+      restore({ default: position }, traverse)
       await vi.waitFor(() => {
         expect(window.scrollX).toBe(left)
         expect(window.scrollY).toBe(top)
@@ -78,7 +85,7 @@ describe('scroll', () => {
     it.each(['#text', '[data-scroll=true]', '#special~characters'])(
       'scrolls to %s',
       el => {
-        restore({ default: { el } })
+        restore({ default: { el } }, traverse)
         expect(window.scrollX).toBe(0)
         expect(window.scrollY).toBe(0)
       }
@@ -89,7 +96,7 @@ describe('scroll', () => {
       const rect = vi
         .spyOn(element, 'getBoundingClientRect')
         .mockReturnValue(new DOMRect(100, 200, 10, 10))
-      restore({ default: { el: '#text', left: 5, top: 15 } })
+      restore({ default: { el: '#text', left: 5, top: 15 } }, traverse)
       expect(window.scrollX).toBe(95)
       expect(window.scrollY).toBe(185)
       rect.mockRestore()
@@ -102,7 +109,7 @@ describe('scroll', () => {
       ['[', 'VUE_ROUTER_R0041'],
       ['#invalid[', 'VUE_ROUTER_R0041'],
     ])('warns and keeps the scroll position for %s', (el, code) => {
-      restore({ default: { el } })
+      restore({ default: { el } }, traverse)
       expect(code).toHaveBeenWarnedTimes(1)
       expect(el).toHaveBeenWarned()
       expect(window.scrollX).toBe(50)

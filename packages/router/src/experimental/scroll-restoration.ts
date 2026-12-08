@@ -85,6 +85,32 @@ export interface ScrollRestorationSessionEntry {
 }
 
 /**
+ * Context of the navigation passed to `restore`.
+ */
+export interface ScrollRestorationContext<
+  Name extends keyof RouteMap = keyof RouteMap,
+> {
+  /**
+   * The route being displayed.
+   */
+  to: RouteLocationNormalized<Name>
+
+  /**
+   * The previous route. It is `START_LOCATION` for the first navigation.
+   */
+  from: RouteLocationNormalized
+
+  /**
+   * How the navigation happened, with the names of the Navigation API:
+   * `traverse` for Back, Forward, and `router.go()`, `push` otherwise. The
+   * first navigation is always a `push`: the History API cannot tell a reload.
+   *
+   * @see https://developer.mozilla.org/en-US/docs/Web/API/NavigateEvent/navigationType
+   */
+  navigationType: 'push' | 'traverse'
+}
+
+/**
  * Options for the {@link ScrollRestoration} plugin.
  */
 export interface ScrollRestorationPluginOptions extends UseScrollRestorationOptions {
@@ -151,15 +177,15 @@ export interface UseScrollRestorationOptions<
 
   /**
    * Synchronously restores all positions previously returned by `capture`.
-   * The route can be used to handle a hash or other route details.
+   * The context can be used to handle a hash or the navigation type.
    * Unless `manual` is enabled, it runs after each navigation, once the new
    * route is displayed.
    *
    * @see {@link onRouteRendered}
    */
   restore?: (
-    entry: ScrollRestorationSessionEntry | null | undefined,
-    to: RouteLocationNormalized<Name>
+    saved: ScrollRestorationSessionEntry | null | undefined,
+    context: ScrollRestorationContext<Name>
   ) => void
 
   /**
@@ -197,10 +223,10 @@ export const SCROLL_RESTORATION_CAPTURE_DEFAULT =
  * @see {@link ScrollRestoration}
  */
 export function SCROLL_RESTORATION_RESTORE_DEFAULT(
-  entry: ScrollRestorationSessionEntry | null | undefined,
-  to?: RouteLocationNormalized
+  saved: ScrollRestorationSessionEntry | null | undefined,
+  { to }: ScrollRestorationContext
 ): void {
-  const position = entry?.default
+  const position = saved?.default
   let options: ScrollToOptions = position || { left: 0, top: 0 }
   let element: Element | null | undefined
 
@@ -250,7 +276,7 @@ export function SCROLL_RESTORATION_RESTORE_DEFAULT(
       __DEV__ && diagnostics.VUE_ROUTER_R0042({ el })
       return
     }
-  } else if (!position && to?.hash) {
+  } else if (!position && to.hash) {
     element = document.getElementById(to.hash.slice(1))
   }
 
@@ -405,6 +431,17 @@ function ScrollRestorationClient(
     ScrollRestorationOwner
   >()
   history.scrollRestoration = 'manual'
+
+  // context of the current route
+  // TODO: use the Navigation API to also know reloads (`navigation.activation`)
+  let context: Omit<ScrollRestorationContext, 'to'> = {
+    from: START_LOCATION_NORMALIZED,
+    navigationType: 'push',
+  }
+  let traversing = false
+  const removeHistoryListener = router.options.history.listen(
+    (_to, _from, info) => info.delta && (traversing = true)
+  )
   // WebKit doesn't copy it to entries created by fragment navigations
   // https://bugs.webkit.org/show_bug.cgi?id=325987
   const listenersController = new AbortController()
@@ -448,7 +485,7 @@ function ScrollRestorationClient(
         (value = sessionStorage[storageKeyPrefix + toValueWithArgs(key, to)]) &&
         JSON.parse(value)
     } catch {}
-    restore(entry, to)
+    restore(entry, { ...context, to })
   }
 
   app.provide(SCROLL_RESTORATION_REGISTRATIONS, [
@@ -488,15 +525,22 @@ function ScrollRestorationClient(
     }
   }
 
-  // a link to the current hash scrolls to it again, like native links
-  const removeAfterEach = router.afterEach((to, _from, failure) => {
+  const removeAfterEach = router.afterEach((to, from, failure) => {
+    if (!failure) {
+      context = {
+        from,
+        navigationType: traversing ? 'traverse' : 'push',
+      }
+    }
+    traversing = false
+    // a link to the current hash scrolls to it again, like native links
     if (
       to.hash &&
       isNavigationFailure(failure, ErrorTypes.NAVIGATION_DUPLICATED)
     )
       for (const registration of registrations.keys())
         if (!toValue(registration.manual) && isActive(registration, to))
-          registration.restore(null, to)
+          registration.restore(null, { ...context, to })
   })
   optionsWithDefaults.setupListeners(
     capture,
@@ -507,6 +551,7 @@ function ScrollRestorationClient(
   app.onUnmount(() => {
     listenersController.abort()
     removeAfterEach()
+    removeHistoryListener()
   })
 }
 
