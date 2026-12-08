@@ -20,6 +20,7 @@ import { ErrorTypes, isNavigationFailure } from '../errors'
 import { START_LOCATION_NORMALIZED } from '../location'
 import type { RouteLocationNormalized, RouteMap } from '../typed-routes'
 import type { Router } from '../router'
+import type { RouterHistory } from '../history/common'
 import { noop, toValueWithArgs } from '../utils'
 import type { EXPERIMENTAL_Router } from './router'
 import { onRouteRendered } from './on-route-rendered'
@@ -491,7 +492,12 @@ function ScrollRestorationClient(
   >()
   const setEntry = (route: RouteLocationNormalized) =>
     entries.set(route, {
-      key: '' + (router.options.history.state.position ?? ''),
+      // createNavigationHistory() has no state
+      key:
+        '' +
+        ((router.options.history as RouterHistory).state?.position ??
+          window.navigation?.currentEntry?.key ??
+          ''),
     })
   // the app can be mounted after the initial navigation
   setEntry(router.currentRoute.value)
