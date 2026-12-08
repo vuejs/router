@@ -33,6 +33,28 @@ describe('History HTMl5', () => {
       element.remove()
   })
 
+  it('reports the delta of Back after a browser-made entry', () => {
+    const history = createWebHistory()
+    history.push('/anchors')
+    const anchorsState = window.history.state
+    const spy = vi.fn()
+    history.listen(spy)
+
+    // a native hash link: the browser makes the entry, without a state
+    window.history.pushState(null, '', '/anchors#target')
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    // Back to the entry made by the router
+    window.history.replaceState(anchorsState, '', '/anchors')
+    window.dispatchEvent(new PopStateEvent('popstate', { state: anchorsState }))
+
+    expect(spy).toHaveBeenLastCalledWith(
+      '/anchors',
+      '/anchors#target',
+      expect.objectContaining({ delta: -1 })
+    )
+    history.destroy()
+  })
+
   it('handles a basic base', () => {
     expect(createWebHistory().base).toBe('')
     expect(createWebHistory('/').base).toBe('')
