@@ -75,7 +75,17 @@ test.describe('createNavigationHistory', () => {
     await expectRoute(page, '/bar')
 
     await page.evaluate(() => (window.blockedPath = '/'))
-    await page.evaluate(() => window.r.go(-2))
+    // wait for the guard to reject
+    await page.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          const remove = window.r.afterEach(() => {
+            remove()
+            resolve()
+          })
+          window.r.go(-2)
+        })
+    )
     await expectRoute(page, '/bar')
     expect(await page.evaluate(() => navigation.currentEntry!.index)).toBe(2)
 
