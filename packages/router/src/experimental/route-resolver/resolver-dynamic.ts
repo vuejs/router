@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { isRouteName } from '../../types/typeGuards'
 import type { RawRouteComponent } from '../../types'
 import { diagnostics } from '../../diagnostics'
@@ -143,6 +144,8 @@ export function createDynamicResolver(
   // original (non alias) records by name
   const recordMap = new Map<RecordName, TRecord>()
   const scores = new WeakMap<EXPERIMENTAL_ResolverRecord_Base, PathScore>()
+  // lets computed() that call resolve() follow added and removed routes
+  const version = shallowRef(0)
 
   function getScore(record: EXPERIMENTAL_ResolverRecord_Base): PathScore {
     let score = scores.get(record)
@@ -199,6 +202,7 @@ export function createDynamicResolver(
       recordMap.set(record.name, record)
     }
     matchers.splice(findInsertionIndex(record), 0, record)
+    version.value++
     return record
   }
 
@@ -224,12 +228,17 @@ export function createDynamicResolver(
         }
       }
     }
+    version.value++
   }
 
   records.forEach(addRoute)
+  const resolve = createResolve(matchers, recordMap)
 
   return {
-    resolve: createResolve(matchers, recordMap),
+    resolve: ((to: any, from: any) => (
+      version.value,
+      resolve(to, from)
+    )) as typeof resolve,
     getRoutes: () => matchers,
     getRoute: name => recordMap.get(name),
     addRoute,
@@ -237,6 +246,7 @@ export function createDynamicResolver(
     clearRoutes() {
       matchers.length = 0
       recordMap.clear()
+      version.value++
     },
   }
 }

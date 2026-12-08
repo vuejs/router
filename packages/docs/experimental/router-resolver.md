@@ -310,7 +310,7 @@ const resolver = createDynamicResolver(routes, {
 ```
 
 ::: tip
-A `<RouterLink>` resolves its `to` location once. If you add the route it points to later, the link is updated on its next render.
+`<RouterLink>`, `useLink()`, and any `computed()` that calls `router.resolve()` update when you add or remove routes. A link to a route that you add later points to it at once.
 :::
 
 ## With Data Loaders
