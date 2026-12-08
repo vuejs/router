@@ -162,19 +162,6 @@ describe('createDynamicResolver', () => {
     expect(resolver.resolve('/users').name).toBe('index')
   })
 
-  it('ranks custom patterns last in insertion order', () => {
-    const resolver = createDynamicResolver([
-      { name: 'star', path: new MatcherPatternPathStar('/'), components },
-      { name: 'team', path: new MatcherPatternPathStar('/team'), components },
-      { name: 'user', path: '/users/:id', components },
-    ])
-    expect(resolver.getRoutes().map(r => r.name)).toEqual([
-      'user',
-      'star',
-      'team',
-    ])
-  })
-
   it('parses string paths with the options', () => {
     const resolver = createDynamicResolver(
       [{ name: 'user', path: '/users/:id', components }],

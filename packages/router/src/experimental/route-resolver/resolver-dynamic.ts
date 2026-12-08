@@ -257,8 +257,7 @@ function dependsOn(
 }
 
 /**
- * Computes the score of a path pattern. Custom patterns rank last, in
- * insertion order.
+ * Computes the score of a path pattern.
  */
 function getPatternScore(pattern: MatcherPatternPath): PathScore {
   return pattern instanceof MatcherPatternPathDynamic
