@@ -101,6 +101,31 @@ onMounted(scroll)
 </template>
 ```
 
+A component outside of a `<RouterView>` that scrolls with the page cannot know when the new page is rendered. For example, a Nuxt layout is outside of `<NuxtPage>`. Set `manual: true` and call `scroll()` from a hook of your framework that runs after the page renders:
+
+```vue [layouts/dashboard.vue]
+<script setup lang="ts">
+import { onScopeDispose, useTemplateRef } from 'vue'
+import { useScrollRestoration } from 'vue-router/experimental'
+
+const panel = useTemplateRef('panel')
+const { scroll } = useScrollRestoration({
+  manual: true,
+  capture: () => ({ default: { top: panel.value?.scrollTop } }),
+  restore: saved => {
+    panel.value?.scrollTo({ top: saved?.default?.top ?? 0 })
+  },
+})
+
+// runs once the page is rendered, also after a reload
+onScopeDispose(useNuxtApp().hook('page:loading:end', scroll))
+</script>
+
+<template>
+  <div ref="panel" class="panel"><slot /></div>
+</template>
+```
+
 A layout component lets you call it once for all of its child pages. A page can call it again to use different options, for example `manual: true` to wait for an animation. When a page call and a layout call use the same key, the page call replaces the layout call: only the page captures and restores the position.
 
 ## Migrating from `scrollBehavior` %{#migrating-from-scrollbehavior}%
