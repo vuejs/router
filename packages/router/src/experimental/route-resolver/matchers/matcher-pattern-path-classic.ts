@@ -40,7 +40,8 @@ export interface ClassicPathOptions {
  * Parses a path written with the classic route syntax (e.g. `/users/:id(\\d+)`,
  * `/:pathMatch(.*)*`) into a {@link MatcherPatternPathStatic} or a
  * {@link MatcherPatternPathDynamic}. A param with a `(.*)` regexp is a splat:
- * its slashes are not encoded.
+ * its slashes are not encoded. Param names are not sanitized: names like
+ * `__proto__` are not supported.
  *
  * @param path - absolute path with the classic syntax
  * @param options - case sensitivity and trailing slash handling

@@ -237,7 +237,7 @@ With `props: true`, the plugin also adds the params of the route to the type of 
 
 ## Dynamic routing
 
-`createFixedResolver()` needs all the records when it is created. Use `createDynamicResolver()` to add and remove routes at runtime. It accepts raw route records and normalizes them. A record `path` can be a string with the [classic syntax](../guide/essentials/route-matching-syntax.md): the resolver parses it when the record is added.
+`createFixedResolver()` needs all the records when it is created. Use `createDynamicResolver()` to add and remove routes at runtime. It accepts raw route records and normalizes them. A record `path` can be a string with the [classic syntax](../guide/essentials/route-matching-syntax.md): the resolver parses it when the record is added. Param names are not sanitized: if paths come from user input, sanitize them yourself (names like `__proto__` do not work).
 
 ```ts
 import { createWebHistory } from 'vue-router'
