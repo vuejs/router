@@ -18,6 +18,7 @@ export {
   ScrollRestoration,
   useScrollRestoration,
   type ScrollRestorationContext,
+  type ScrollRestorationHistoryEntry,
   type ScrollRestorationPluginOptions,
   type ScrollRestorationPosition,
   type ScrollRestorationSessionEntry,

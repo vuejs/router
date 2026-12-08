@@ -28,7 +28,6 @@ const Anchors = defineComponent({
       <h2>anchors</h2>
       <a id="native-anchor" href="#target">native #target</a>
       <router-link id="router-link-anchor" to="#target">router-link #target</router-link>
-      <router-link id="query-link" :to="{ query: { page: '2' }, hash: '#target' }">?page=2#target</router-link>
       <div style="height:2000px"></div>
       <p id="target">target</p>
     </main>
@@ -39,6 +38,18 @@ const Other = defineComponent({
     useScrollRestoration()
   },
   template: `<main class="view other"><h2>other</h2></main>`,
+})
+const Search = defineComponent({
+  setup() {
+    // share the position between visits and queries
+    useScrollRestoration({ key: to => to.path + to.hash })
+  },
+  template: `
+    <main class="view search">
+      <h2>search</h2>
+      <router-link id="query-link" :to="{ query: { page: '2' } }">?page=2</router-link>
+    </main>
+  `,
 })
 const Neutral: RouteComponent = {
   template: '<main class="view neutral"><h2>neutral</h2></main>',
@@ -52,6 +63,7 @@ const router = createRouter({
     { path: '/automatic-b', component: AutomaticB },
     { path: '/anchors', component: Anchors },
     { path: '/other', component: Other },
+    { path: '/search', component: Search },
     { path: '/neutral', component: Neutral },
   ],
 })

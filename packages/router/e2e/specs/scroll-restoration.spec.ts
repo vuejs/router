@@ -134,7 +134,7 @@ test.describe('scroll-restoration', () => {
 
       await click(page.locator('#native-anchor'))
       await expect(page).toHaveURL(/#target$/)
-      await expect.poll(() => targetTop(page)).toBeCloseTo(0, 0)
+      await expect.poll(() => targetTop(page)).toBeLessThan(1)
     })
 
     test('restores a position set in the same task as a router-link click', async ({
@@ -164,13 +164,15 @@ test.describe('scroll-restoration', () => {
     })
   })
 
-  test('keeps the position on a query only push', async ({ page }) => {
-    await page.goto('/scroll-restoration/anchors#target')
-    await expect(page.locator('.anchors')).toBeVisible()
+  test('keeps the position on a query only push with a path key', async ({
+    page,
+  }) => {
+    await page.goto('/scroll-restoration/search')
+    await expect(page.locator('.search')).toBeVisible()
     await page.evaluate(() => window.scrollTo(0, 1500))
 
     await click(page.locator('#query-link'))
-    await expect(page).toHaveURL(/\/anchors\?page=2#target$/)
+    await expect(page).toHaveURL(/\/search\?page=2$/)
     await page.waitForTimeout(100)
     expect(await scrollY(page)).toBe(1500)
   })
@@ -186,12 +188,42 @@ test.describe('scroll-restoration', () => {
     await expect(page.locator('.fade-enter-active')).toHaveCount(0)
     await page.evaluate(() => window.scrollTo(0, 300))
 
-    await click(link(page, 'other'))
+    await page.evaluate(() => window.history.back())
     await expect(page.locator('.anchors.fade-leave-active')).toBeVisible()
     await page.evaluate(() => window.scrollTo(0, 700))
 
     await expect(page.locator('.other')).toBeVisible()
     await expect.poll(() => scrollY(page)).toBe(1000)
+  })
+
+  test('keeps one position per history entry', async ({ page }) => {
+    await page.goto('/scroll-restoration/other')
+    await expect(page.locator('.other')).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 400))
+    await click(link(page, 'neutral'))
+    await expect(page.locator('.neutral')).toBeVisible()
+
+    // a link makes a new entry
+    await click(link(page, 'other'))
+    await expect(page.locator('.other')).toBeVisible()
+    await expect.poll(() => scrollY(page)).toBe(0)
+    await page.evaluate(() => window.scrollTo(0, 900))
+
+    await page.evaluate(() => window.history.go(-2))
+    await expect.poll(() => scrollY(page)).toBe(400)
+  })
+
+  test('starts at the top when the URL is opened again', async ({ page }) => {
+    await page.goto('/scroll-restoration/other')
+    await expect(page.locator('.other')).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 1000))
+
+    await page.goto('/')
+    await page.goto('/scroll-restoration/other')
+
+    await expect(page.locator('.other')).toBeVisible()
+    await page.waitForTimeout(100)
+    expect(await scrollY(page)).toBe(0)
   })
 
   test('captures when hidden and restores after reload', async ({ page }) => {

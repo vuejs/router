@@ -35,7 +35,7 @@ app.use(ScrollRestoration, {
   capture: SCROLL_RESTORATION_CAPTURE_DEFAULT,
   restore: SCROLL_RESTORATION_RESTORE_DEFAULT,
   // optional, these are the default values
-  // key: to => to.path + to.hash,
+  // key: (to, entry) => entry.key + to.path + to.hash,
   // storageKeyPrefix: 'vue:scroll:',
 })
 app.use(router)
@@ -45,10 +45,12 @@ app.mount('#app')
 
 The plugin saves positions in `sessionStorage`, with keys that start with `storageKeyPrefix`. Saved positions stay after a page reload in the same tab.
 
+By default, each history entry has its own saved position, like in browsers. Back, Forward, and reload restore the position of the entry. A link creates a new entry, so it starts at the top or at the hash, even if the page was visited before.
+
 The default `capture` and `restore` functions do these steps:
 
 - Save the window scroll position when you leave a page
-- If a position is saved, restore it
+- If a position is saved for the key, restore it
 - Else, scroll to the element with the id in the hash, if it exists
 - Else, scroll to the top of the page
 
@@ -56,13 +58,13 @@ When a `<RouterLink>` goes to the current location and it has a hash (e.g. a cli
 
 The plugin alone does not capture or restore positions. At least one component must call [`useScrollRestoration()`](#useScrollRestoration).
 
-Note that the `key` determines which pages share a saved position. By default, going from `/search?q=shoes` to `/search?q=shoes&p=2` will not scroll to the top, because both pages share the same key: `/search` and therefore reuse the saved position. You can change this in the search page only. The other pages keep the default behavior:
+Note that the `key` determines which pages share a saved position. By default, going from `/search?q=shoes` to `/search?q=shoes&p=2` with a link scrolls to the top, because the link creates a new history entry. To keep the position when only the query changes, use a key without the history entry in the search page only. The other pages keep the default behavior:
 
 ```ts [pages/Search.vue]
 import { useScrollRestoration } from 'vue-router/experimental'
 
 useScrollRestoration({
-  key: to => to.path + `?p=${to.query.p ?? ''}` + to.hash,
+  key: to => to.path + to.hash,
 })
 ```
 
@@ -266,19 +268,19 @@ The History API cannot tell how the page was loaded, so the first navigation is 
 
 ## Keys
 
-By default, the key is `to.path + to.hash`. The same path and hash always use the same saved entry, including a new visit from a link. For example, if the user navigates to `/articles/42#comments`, scrolls down, and then navigates to `/articles/43`, navigating back **or** navigating directly again to `/articles/42#comments` will restore the previous position.
+By default, the key is `entry.key + to.path + to.hash`, where `entry` is the history entry of the route. Each history entry has its own saved position. For example, if the user navigates to `/articles/42#comments`, scrolls down, and then navigates to `/articles/43`, navigating back will restore the previous position. A link to `/articles/42#comments` creates a new entry and scrolls to `#comments`.
 
-Use a different key when pages must share or split entries:
+Use a key without `entry` to share a position between all visits of a page:
 
 ```ts
-// same position for all hashes on a page
+// same position for all visits of a path and hash
 useScrollRestoration({
-  key: to => to.path,
+  key: to => to.path + to.hash,
 })
 
-// different positions for different queries
+// same position for all visits and hashes of a page
 useScrollRestoration({
-  key: to => to.fullPath,
+  key: to => to.path,
 })
 
 // same position for different pages
@@ -286,6 +288,8 @@ useScrollRestoration({
   key: 'products',
 })
 ```
+
+The History API does not give unique ids to history entries, so `entry.key` is the position of the entry in the history. After Back, a new navigation reuses the position of the entries it removes. If it goes to the same path and hash, it restores their old position. With `createMemoryHistory()`, `entry.key` is an empty string, so all visits of a path and hash share a position.
 
 A nested call with the same key replaces the calls of its parent components, see [`useScrollRestoration()`](#useScrollRestoration). Other components that are active at the same time, like two sibling components, must use different keys, one for each scroll container. With the same key, they all capture and restore, and the last capture replaces the others.
 
