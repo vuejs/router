@@ -812,6 +812,7 @@ export interface ParseSegmentOptions {
 }
 
 const IS_VARIABLE_CHAR_RE = /[0-9a-zA-Z_]/
+const COLON_RE = /:/g
 // same rule as the core path tokenizer
 const INVALID_PARAM_NAME_CHARS_RE = /[^0-9a-zA-Z_]/g
 
@@ -845,7 +846,8 @@ function parseFileSegment(
         .split('/')
         .map(part => encodePath(part))
         .join('/')
-      pathSegment += encodedBuffer
+      // a `:` would start a param in the path string
+      pathSegment += encodedBuffer.replace(COLON_RE, '\\:')
       subSegments.push(encodedBuffer)
     } else if (state === ParseFileSegmentState.modifier) {
       currentTreeRouteParam.paramName = buffer
@@ -930,7 +932,8 @@ function parseFileSegment(
           pos++
         }
         state = ParseFileSegmentState.modifier
-      } else if (c === '.') {
+      } else if (c === '.' && !buffer && segment.startsWith('..', pos + 1)) {
+        // `[[...path]]`, a dot inside the name is not a splat
         currentTreeRouteParam.isSplat = true
         pos += 2 // skip the other 2 dots
       } else if (c === '=') {

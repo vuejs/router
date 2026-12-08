@@ -82,8 +82,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     }
 
     // start from scratch to drop pages removed since the last scan
-    routeTree.children.clear()
-    routeTree.map.clear()
+    routeTree.clear()
     paramParsersMap.clear()
 
     const paramParsersInclude = options.experimental.paramParsers?.include ?? []

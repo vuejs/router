@@ -1,4 +1,4 @@
-import { PrefixTree, type TreeNode } from '../core/tree'
+import { createRouteTree, PrefixTree, type TreeNode } from '../core/tree'
 import { ImportsMap } from '../core/utils'
 import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
@@ -60,13 +60,25 @@ export function compileFilePathMatcher(
   path: string,
   options: CompileFilePathMatcherOptions = {}
 ): CompiledPathMatcher {
-  const node = new PrefixTree(resolveOptions(options)).insert(
-    path.replace(/^\//, ''),
-    path
-  )
+  const node = createRouteTree(options).insert(path.replace(/^\//, ''), path)
+  return compileTreeNodeMatcher(node)
+}
+
+/**
+ * Compiles the path of a node of a route tree, e.g. from
+ * {@link createRouteTree}, into the code of a path matcher for
+ * `createFixedResolver()`. It uses the `caseSensitive` and `trailingSlash`
+ * options of the tree.
+ *
+ * @param node - node of the route
+ */
+export function compileTreeNodeMatcher(node: TreeNode): CompiledPathMatcher {
   for (const param of node.pathParams) {
     if (param.parser && !NATIVE_PARAM_PARSERS.includes(param.parser)) {
-      diagnostics.VUE_ROUTER_B0031({ parser: param.parser, path })
+      diagnostics.VUE_ROUTER_B0031({
+        parser: param.parser,
+        path: node.fullPath,
+      })
     }
   }
   return compileNode(node)
