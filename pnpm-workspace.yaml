@@ -25,3 +25,15 @@ allowBuilds:
   geckodriver: true
   simple-git-hooks: true
   '@nightwatch/nightwatch-inspector': false
+
+permissions:
+  nostics:
+    skills: [nostics]
+  tsdown:
+    skills: false
+
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
+    - .github/skills

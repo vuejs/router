@@ -26,3 +26,6 @@ tsconfig.vitest-temp.json
 .claude/settings.local.json
 .deepsec
 .pnpm-store/
+.agents/skills
+.claude/skills
+.github/skills
