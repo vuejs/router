@@ -209,7 +209,7 @@ importers:
         version: 6.1.1(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vue@3.6.0-rc.18(typescript@6.0.3))
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(playwright@1.65.0)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -238,8 +238,8 @@ importers:
         specifier: ^1.96.0
         version: 1.96.0
       playwright:
-        specifier: ^1.65.0
-        version: 1.65.0
+        specifier: ^1.65.2
+        version: 1.65.2
       semver:
         specifier: ^7.8.6
         version: 7.8.6
@@ -455,8 +455,8 @@ importers:
         specifier: ^1.4.9
         version: 1.4.9(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.6.0-rc.18(typescript@6.0.3)))(vue@3.6.0-rc.18(typescript@6.0.3))
       '@playwright/test':
-        specifier: ^1.65.0
-        version: 1.65.0
+        specifier: ^1.65.2
+        version: 1.65.2
       '@rollup/plugin-commonjs':
         specifier: ^29.1.0
         version: 29.1.0(rollup@4.70.0)
@@ -1178,8 +1178,8 @@ packages:
       pinia: ^2.2.6 || ^3.0.0 || ^4.0.2
       vue: ^3.6.0-rc.18
 
-  '@playwright/test@1.65.0':
-    resolution: {integrity: sha512-iGURLGuKDLakSEl7Pgfv8h7f+XLT+V861Wfhz0zlEl5nyFuKUopdkFBPKqTllTUp06aOwPuH8iuUEb3yp3MpbQ==}
+  '@playwright/test@1.65.2':
+    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -2968,13 +2968,13 @@ packages:
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
 
-  playwright-core@1.65.0:
-    resolution: {integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==}
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.0:
-    resolution: {integrity: sha512-F3AMWcR44qMBt4kq+6Kb6mX7bjGXshktKFOPULd7reED6ZJWevjbNRqysP7q+AATE9kdPEZBibex1BYsvpVoeA==}
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -3574,25 +3574,15 @@ packages:
       jsdom:
         optional: true
 
-  vscode-jsonrpc@10.0.0:
-    resolution: {integrity: sha512-USSfxg0vDIpTQqlQBGxF3mBARyoS8cU7LHLpbYNh6dOJt32dlskxPWB0Irrh5TllTmyf7oNLAvqDqzklbwwnpA==}
-    engines: {node: '>=14.17.0'}
-
   vscode-jsonrpc@10.0.2:
     resolution: {integrity: sha512-U6K7wa1t8jTZf7eoHJLKSNdHE0oi9r/+/4TSXWPSLQ2FSQVMYLR5TvzQHrYjwW/lLjq0eTm+pi8vWz4jSV7o4w==}
     engines: {node: '>=14.17.0'}
-
-  vscode-languageserver-protocol@3.18.5:
-    resolution: {integrity: sha512-FW4fBMzZ99N8xeob4py0l050wgCoRgTpEq5Xcsb9lM1bc29UKGR/wSV+4knaqFxssFHajy7OzNiKP/m3U1ZEuA==}
 
   vscode-languageserver-protocol@3.18.7:
     resolution: {integrity: sha512-5oItSZDTTehe0zXzwJCFUMso6RfUb2FWVTFfQxAesV3nTbkY1hjW3O6q8872M9TACEXFcALaU5xU37sGudYI8g==}
 
   vscode-languageserver-textdocument@1.0.16:
     resolution: {integrity: sha512-qeNEuOi9a3qkqRf7Gfez2WL2VwlBTLCNekHBGO9kxPVUp9XuY15yfTJ9jwvOwKI0I2MhUUfZq95NSp+LK1CLQg==}
-
-  vscode-languageserver-types@3.18.5:
-    resolution: {integrity: sha512-kPd6+JQNz3HMJvjKlqUxERSlZHAntl/aGpsk7ImwIh0ewDKDcjgAEyVSYciPiOJD3ftbK9IrfiqUeTZLSbCizw==}
 
   vscode-languageserver-types@3.18.6:
     resolution: {integrity: sha512-DEDtik4YupS+nOg4JxqJ2H5ec/m4tTD9a5mGcBVGYkQKZQo1AIF3ZToiP8+A0kUzyhyqX5dMnPDEnhtmzts7GA==}
@@ -4203,9 +4193,9 @@ snapshots:
       pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.6.0-rc.18(typescript@6.0.3))
       vue: 3.6.0-rc.18(typescript@6.0.3)
 
-  '@playwright/test@1.65.0':
+  '@playwright/test@1.65.2':
     dependencies:
-      playwright: 1.65.0
+      playwright: 1.65.2
 
   '@polka/url@1.0.0-next.29': {}
 
@@ -4619,11 +4609,11 @@ snapshots:
       vite: 8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
       vue: 3.6.0-rc.18(typescript@6.0.3)
 
-  '@vitest/browser-playwright@5.1.2(playwright@1.65.0)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)':
+  '@vitest/browser-playwright@5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@vitest/browser': 5.1.2(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
-      playwright: 1.65.0
+      playwright: 1.65.2
       tinyrainbow: 3.2.1
       vitest: 5.1.2(@types/node@26.6.6)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
     transitivePeerDependencies:
@@ -4713,7 +4703,7 @@ snapshots:
   '@volar/language-service@2.4.30(typescript@6.0.3)':
     dependencies:
       '@volar/language-core': 2.4.30
-      vscode-languageserver-protocol: 3.18.5
+      vscode-languageserver-protocol: 3.18.7
       vscode-languageserver-textdocument: 1.0.16
       vscode-uri: 3.2.0
     optionalDependencies:
@@ -6033,11 +6023,11 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  playwright-core@1.65.0: {}
+  playwright-core@1.65.2: {}
 
-  playwright@1.65.0:
+  playwright@1.65.2:
     dependencies:
-      playwright-core: 1.65.0
+      playwright-core: 1.65.2
 
   pngjs@7.0.0: {}
 
@@ -6704,23 +6694,14 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.6
-      '@vitest/browser-playwright': 5.1.2(playwright@1.65.0)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/browser-playwright': 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       '@vitest/ui': 5.1.2(vitest@5.1.2)
       happy-dom: 21.0.4
     transitivePeerDependencies:
       - msw
 
-  vscode-jsonrpc@10.0.0:
-    optional: true
-
   vscode-jsonrpc@10.0.2: {}
-
-  vscode-languageserver-protocol@3.18.5:
-    dependencies:
-      vscode-jsonrpc: 10.0.0
-      vscode-languageserver-types: 3.18.5
-    optional: true
 
   vscode-languageserver-protocol@3.18.7:
     dependencies:
@@ -6728,9 +6709,6 @@ snapshots:
       vscode-languageserver-types: 3.18.6
 
   vscode-languageserver-textdocument@1.0.16: {}
-
-  vscode-languageserver-types@3.18.5:
-    optional: true
 
   vscode-languageserver-types@3.18.6: {}
 

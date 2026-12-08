@@ -39,7 +39,7 @@
     "lint-staged": "^17.7.0",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
-    "playwright": "^1.65.0",
+    "playwright": "^1.65.2",
     "semver": "^7.8.6",
     "simple-git-hooks": "^2.14.0",
     "typedoc": "^0.28.20",
