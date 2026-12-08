@@ -272,5 +272,7 @@ function getPatternScore(pattern: MatcherPatternPath): PathScore {
       )
     : pattern instanceof MatcherPatternPathStatic
       ? getPathScore(pattern.path.split('/').filter(Boolean), [])
-      : []
+      : __DEV__
+        ? (diagnostics.VUE_ROUTER_R0133(), [])
+        : []
 }
