@@ -2435,6 +2435,14 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([])
     })
 
+    it('does not report a non-matchable layout with a group default child', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested/(home)', 'nested/(home).vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
     it('reports competing records with a non-matchable layout', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('nested/_parent', 'nested/_parent.vue')
