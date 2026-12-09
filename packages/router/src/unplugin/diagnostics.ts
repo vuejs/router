@@ -68,6 +68,14 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Prefix the extension with a dot, e.g. ".vue".',
     },
 
+    // --- core/extendRoutes.ts ---
+    VUE_ROUTER_B0032: {
+      why: (p: { routePath: string; fullPath: string }) =>
+        `insertFile("${p.routePath}") received an absolute path, but it must be relative to "${p.fullPath}".`,
+      fix: (p: { routePath: string }) =>
+        `Remove the leading "/" from "${p.routePath}".`,
+    },
+
     // --- core/treeNodeValue.ts ---
     VUE_ROUTER_B0010: {
       why: (p: { segment: string }) =>

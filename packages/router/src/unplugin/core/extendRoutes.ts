@@ -2,6 +2,7 @@ import { type RouteMeta } from '../../types'
 import { isAbsolutePath } from '../utils'
 import { type CustomRouteBlock } from './customBlock'
 import { TreeNode } from './tree'
+import { diagnostics } from '../diagnostics'
 
 /**
  * A route node that can be modified by the user. The tree can be iterated to be traversed.
@@ -86,9 +87,10 @@ export class EditableTreeNode {
    */
   insertFile(routePath: string, filePath: string): EditableTreeNode {
     if (isAbsolutePath(routePath)) {
-      throw new Error(
-        `insertFile("${routePath}") expects a path relative to "${this.node.fullPath}", without a leading "/".`
-      )
+      throw diagnostics.VUE_ROUTER_B0032({
+        routePath,
+        fullPath: this.node.fullPath,
+      })
     }
     // skip PrefixTree.insert(): its file map is only for the watched page files
     return new EditableTreeNode(

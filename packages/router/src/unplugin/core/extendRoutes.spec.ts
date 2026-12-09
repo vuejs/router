@@ -194,6 +194,7 @@ describe('EditableTreeNode', () => {
       const root = new EditableTreeNode(new PrefixTree(RESOLVED_OPTIONS))
 
       expect(() => root.insertFile('/admin', 'admin.vue')).toThrow(/relative/)
+      expect('VUE_ROUTER_B0032').toHaveBeenWarned()
     })
 
     it('is not removed with the scanned page of the same file', () => {
