@@ -50,6 +50,38 @@ describe('warnDuplicatedRoutes', () => {
     ).toHaveBeenWarned()
   })
 
+  it('detects the "_parent" suffix with a multi-part extension', () => {
+    const tree = new PrefixTree(
+      resolveOptions({ extensions: ['.vue', '.page.vue'] })
+    )
+    tree.insert('nested/_parent', 'nested/_parent.page.vue')
+    tree.insert('nested', 'nested.page.vue')
+
+    warnDuplicatedRoutes(tree)
+
+    expect(
+      'fix: Remove "nested.page.vue". Defining both a "_parent" file and a sibling file for the same route is deprecated; keep only the "_parent" file. Removing a file leaves the route tree inconsistent until the dev server restarts.'
+    ).toHaveBeenWarned()
+  })
+
+  it('detects the "@default" suffix with a multi-part extension', () => {
+    const tree = new PrefixTree(
+      resolveOptions({ extensions: ['.vue', '.page.vue'] })
+    )
+    tree.insert('foo', 'foo.page.vue')
+    tree.insert('foo@default', 'foo@default.page.vue')
+
+    warnDuplicatedRoutes(tree)
+    warnDeprecatedDefaultViews(tree)
+
+    expect(
+      'The "@default" view suffix in "foo@default.page.vue" is deprecated; use the plain file name instead.'
+    ).toHaveBeenWarned()
+    expect(
+      'The explicit "@default" view suffix in "foo@default.page.vue" is deprecated because the default view is already implied by the file name.'
+    ).toHaveBeenWarned()
+  })
+
   it('lists every file that creates the same route', () => {
     const tree = new PrefixTree(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
