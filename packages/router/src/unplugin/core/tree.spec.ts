@@ -2421,8 +2421,31 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/nested',
-          files: ['nested/_parent.vue', 'nested/index.vue'],
+          files: [],
           replaced: ['nested.vue'],
+        },
+      ])
+    })
+
+    it('does not report a non-matchable layout with its default child', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested/index', 'nested/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('reports competing records with a non-matchable layout', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested/index', 'nested/index.vue')
+      tree.insert('(group)/nested/index', '(group)/nested/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/nested',
+          files: ['(group)/nested/index.vue', 'nested/index.vue'],
+          replaced: [],
         },
       ])
     })

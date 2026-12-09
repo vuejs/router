@@ -826,13 +826,22 @@ export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
 
   const duplicates: DuplicatedRoute[] = []
   for (const nodes of nodesByUrlPattern.values()) {
+    // a non-matchable node (e.g. `_parent.vue`) is only a layout for its
+    // matching default child (e.g. `index.vue`); it doesn't create a record
+    // matching the URL itself so it doesn't conflict with that child
+    const layoutNodes = new Set(
+      nodes.filter(
+        node =>
+          !node.isMatchable() && nodes.some(other => isAncestor(node, other))
+      )
+    )
     // files of a single node are views of the same record, they don't conflict
-    const hasConflict = nodes.length > 1
+    const hasConflict = nodes.length - layoutNodes.size > 1
     const files: string[] = []
     const replaced: string[] = []
     for (const node of nodes) {
       const used = [...node.value.components.values()]
-      if (hasConflict) files.push(...used)
+      if (hasConflict && !layoutNodes.has(node)) files.push(...used)
       replaced.push(
         ...filesByNode.get(node)!.filter(file => !used.includes(file))
       )
@@ -847,6 +856,13 @@ export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
   }
 
   return duplicates
+}
+
+function isAncestor(ancestor: TreeNode, node: TreeNode): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent === ancestor) return true
+  }
+  return false
 }
 
 /**
