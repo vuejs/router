@@ -654,12 +654,20 @@ export class TreeNode {
 }
 
 /**
- * Creates the root node of a route tree. The root node doesn't represent a route.
+ * Creates the root node of an empty route tree. The root node doesn't represent
+ * a route. Add paths with `root.insert(routePath, filePath)` or use
+ * {@link createRouteTree} to also track the inserted files.
  *
- * @internal
  * @param options - options shared by all nodes
+ *
+ * @example
+ * ```ts
+ * const root = createRootTreeNode(resolveOptions({ caseSensitive: true }))
+ * const node = root.insert('users/[id]', '/app/pages/users/[id].vue')
+ * node.fullPath // '/users/:id'
+ * ```
  */
-export function createRootNode(options: ResolvedOptions): TreeNode {
+export function createRootTreeNode(options: ResolvedOptions): TreeNode {
   return new TreeNode(options, '')
 }
 
@@ -689,7 +697,7 @@ export class RouteTree {
   readonly files = new Map<string, TreeNode>()
 
   constructor(options: ResolvedOptions) {
-    this.root = createRootNode(options)
+    this.root = createRootTreeNode(options)
   }
 
   /**
@@ -831,7 +839,7 @@ export interface DuplicatedRoute {
  * don't distinguish patterns, but their effective patterns do: routes with
  * different constraints like `:id(\\d+)` and `:id([a-z]+)` are not duplicates.
  *
- * @param tree - prefix tree to scan
+ * @param tree - route tree to scan
  */
 export function collectDuplicatedRoutes(tree: RouteTree): DuplicatedRoute[] {
   const filesByNode = new Map<TreeNode, string[]>()

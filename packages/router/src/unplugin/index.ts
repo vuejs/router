@@ -43,7 +43,7 @@ export {
   compileStringPathMatcher,
   compileTreeNodeMatcher,
 } from './codegen/compilePathMatcher'
-export { createRouteTree } from './core/tree'
+export { createRootTreeNode, createRouteTree } from './core/tree'
 export type { CreateRouteTreeOptions, RouteTree } from './core/tree'
 export type {
   CompileFilePathMatcherOptions,

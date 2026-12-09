@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mockWarn } from '../../../__tests__/vitest-mock-warn'
-import { createRootNode, type TreeNode } from '../../unplugin/core/tree'
+import { createRootTreeNode, type TreeNode } from '../../unplugin/core/tree'
 import { ImportsMap } from '../../unplugin/core/utils'
 import { resolveOptions } from '../../unplugin/options'
 import { generateRouteRecordPath } from '../../unplugin/codegen/generateRouteResolver'
@@ -29,7 +29,7 @@ function generatePath(
   filePath: string,
   options?: Parameters<typeof resolveOptions>[0]
 ): MatcherPatternPath {
-  const tree = createRootNode(resolveOptions({ ...options }))
+  const tree = createRootTreeNode(resolveOptions({ ...options }))
   return compilePath(tree.insert(filePath, `${filePath}.vue`))
 }
 
@@ -69,7 +69,7 @@ describe('generated path matchers', () => {
   )
 
   it('matches and builds the root path with only optional repeatable params', () => {
-    const tree = createRootNode(resolveOptions({}))
+    const tree = createRootTreeNode(resolveOptions({}))
     const parent = tree.insert('[[a]]+', '[[a]]+.vue')
     parent.setCustomRouteBlock('[[a]]+.vue', {
       params: { path: { a: { re: '\\d+' } } },
@@ -98,7 +98,7 @@ describe('generated path matchers', () => {
   it.each(optionalPaths)(
     'matches and builds optional custom regexps in %s',
     filePath => {
-      const tree = createRootNode(resolveOptions({}))
+      const tree = createRootTreeNode(resolveOptions({}))
       const aPath = filePath.slice(
         0,
         filePath.indexOf('[[a]]') + '[[a]]'.length
@@ -134,7 +134,7 @@ describe('generated path matchers', () => {
   )
 
   it('matches and builds optional repeatable custom regexps', () => {
-    const tree = createRootNode(resolveOptions({}))
+    const tree = createRootTreeNode(resolveOptions({}))
     const parent = tree.insert('[[a]]+', '[[a]]+.vue')
     parent.setCustomRouteBlock('[[a]]+.vue', {
       params: { path: { a: { re: '\\d+' } } },
@@ -376,7 +376,7 @@ describe('generated path matchers', () => {
   })
 
   it('uses custom regexps to reject invalid params', () => {
-    const tree = createRootNode(resolveOptions({}))
+    const tree = createRootTreeNode(resolveOptions({}))
     const node = tree.insert('orgs/[org]', 'orgs/[org].vue')
     node.setCustomRouteBlock('orgs/[org].vue', {
       params: { path: { org: { re: '@\\w+' } } },

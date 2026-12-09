@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import type { TreeNode } from '../core/tree'
-import { createRootNode } from '../core/tree'
+import { createRootTreeNode } from '../core/tree'
 import { EXPERIMENTAL_generateRouteParams } from './generateRouteParams'
 import { generateParamsTypes } from './generateParamParsers'
 import type { ParamParsersMap } from './generateParamParsers'
@@ -14,7 +14,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
   const RESOLVED_OPTIONS = resolveOptions(DEFAULT_OPTIONS)
 
   function createTreeWithParam(segment: string): TreeNode {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     return tree.insert(segment, `${segment}.vue`)
   }
 
@@ -213,7 +213,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
   })
 
   it('inherits path and query params but keeps hash params local', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const parent = tree.insert('[id]', 'parent.vue')
     parent.setCustomRouteBlock('parent.vue', {
       params: { query: { page: 'int' }, hash: { section: 'string' } },
@@ -514,7 +514,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
       paramName: string,
       parserName: string
     ): TreeNode {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = tree.insert('b', 'b.vue')
       node.setCustomRouteBlock('b.vue', {
         params: {

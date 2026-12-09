@@ -1,5 +1,5 @@
 import { expect, describe, it } from 'vitest'
-import { createRootNode, RouteTree } from './tree'
+import { createRootTreeNode, RouteTree } from './tree'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import { EditableTreeNode } from './extendRoutes'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -21,14 +21,14 @@ describe('EditableTreeNode', () => {
     caseSensitive: true,
   })
   it('creates an editable tree node', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     expect(editable.children).toEqual([])
   })
 
   it('reflects changes made on the tree', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     tree.insert('foo', 'file.vue')
@@ -37,7 +37,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('reflects changes made on the editable tree', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute('foo', 'file.vue')
@@ -47,7 +47,7 @@ describe('EditableTreeNode', () => {
 
   describe('insertRoute()', () => {
     it('creates one node for a nested path', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = new EditableTreeNode(tree).insertRoute(
         '/admin/dashboard',
         'dashboard.vue'
@@ -60,7 +60,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('creates a pass-through node with a null file', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
       const node = root.insertRoute('admin', null)
       node.insertRoute('users', 'users.vue')
 
@@ -69,7 +69,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('keeps the children of an existing route', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const root = new EditableTreeNode(tree)
       root.insertRoute('admin', 'a.vue').insertRoute('users', 'users.vue')
 
@@ -83,14 +83,14 @@ describe('EditableTreeNode', () => {
     })
 
     it('keeps the component of an existing route with a null file', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
       root.insertRoute('admin', 'admin.vue')
 
       expect(root.insertRoute('admin', null).component).toBe('admin.vue')
     })
 
     it('keeps the children of a route created by a file', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       tree.insert('admin/users', 'admin/users.vue')
 
       const node = new EditableTreeNode(tree).insertRoute('admin', 'admin.vue')
@@ -102,14 +102,14 @@ describe('EditableTreeNode', () => {
     })
 
     it('keeps an absolute path in a nested route', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
       const parent = root.insertRoute('parent', 'parent.vue')
 
       expect(parent.insertRoute('/abs', 'abs.vue').fullPath).toBe('/abs')
     })
 
     it('is aliased by the deprecated insert()', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
 
       expect(root.insert('a/b', null).isPassThrough).toBe(true)
       expect(root.children).toHaveLength(1)
@@ -118,7 +118,7 @@ describe('EditableTreeNode', () => {
 
   describe('insertFile()', () => {
     it('creates pass-through parents', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const root = new EditableTreeNode(tree)
 
       const leaf = root.insertFile('admin/dashboard', 'dashboard.vue')
@@ -132,7 +132,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('parses params and dot nesting like page files', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
 
       const user = root.insertFile('users.[id]', 'user.vue')
 
@@ -141,7 +141,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('adds no path segment for a group', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
 
       const child = root.insertFile('(group)/child', 'child.vue')
 
@@ -150,7 +150,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('handles named views and _parent like page files', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
 
       const index = root.insertFile('admin/index@aside', 'aside.vue')
       const admin = root.insertFile('admin/_parent', 'admin.vue')
@@ -162,7 +162,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('reuses existing nodes and keeps their children', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       tree.insert('admin/users', 'admin/users.vue')
       const root = new EditableTreeNode(tree)
 
@@ -179,7 +179,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('inserts relative to a nested route', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
       const parent = root.insertRoute('parent', 'parent.vue')
 
       const leaf = parent.insertFile('a/[id]', 'leaf.vue')
@@ -191,7 +191,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('rejects an absolute path', () => {
-      const root = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+      const root = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
 
       expect(() => root.insertFile('/admin', 'admin.vue')).toThrow(/relative/)
       expect('VUE_ROUTER_B0034').toHaveBeenWarned()
@@ -212,7 +212,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('names an inserted index path like any static path', () => {
-    const editable = new EditableTreeNode(createRootNode(RESOLVED_OPTIONS))
+    const editable = new EditableTreeNode(createRootTreeNode(RESOLVED_OPTIONS))
 
     const node = editable.insertRoute('index', 'index.vue')
     expect(node.fullPath).toBe('/index')
@@ -220,7 +220,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('can unset a route name with false', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     const node = editable.insertRoute('foo', 'foo.vue')
@@ -240,7 +240,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('removes parent when deleting last child of a non-matchable node', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
 
     const editable = new EditableTreeNode(tree)
     editable.insertRoute('about', 'about.vue')
@@ -256,7 +256,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('can nest routes', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     const node = editable.insertRoute('foo', 'file.vue')
@@ -270,7 +270,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('adds params', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':id', 'file.vue')
@@ -291,7 +291,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('adds params with modifiers', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':id+', 'file.vue')
@@ -312,7 +312,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('can have multiple params', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':foo/:bar', 'file.vue')
@@ -339,7 +339,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('can have multiple params with modifiers', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':foo/:bar+/:p-:o(\\d+)', 'file.vue')
@@ -380,7 +380,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('keeps renames of params with a declared parser or regexp', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const root = new EditableTreeNode(tree)
     tree
       .insert('[a]', 'a.vue')
@@ -403,7 +403,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('keeps param renames after other edits', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const root = new EditableTreeNode(tree)
     const parent = tree.insert('[a]', '[a].vue')
     parent.setCustomRouteBlock('[a].vue', { params: { path: { a: 'int' } } })
@@ -438,7 +438,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('keeps param edits after other edits', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const root = new EditableTreeNode(tree)
     const node = tree.insert('[a]/[b]', '[a]/[b].vue')
     const route = findRoute(root, '/[a]/[b]')
@@ -459,7 +459,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('validates regexps set on a param', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const root = new EditableTreeNode(tree)
     const route = root.insertRoute(':a/:b/:c(\\d+)', 'a.vue')
     const [a, b, c] = route.params
@@ -482,7 +482,7 @@ describe('EditableTreeNode', () => {
 
   describe('param name validation', () => {
     it('strips invalid characters when a param is renamed', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const root = new EditableTreeNode(tree)
       root.insertRoute(':id', 'a.vue')
       tree.insert('[id]', 'b.vue')
@@ -500,7 +500,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('keeps valid names when a param is renamed', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const root = new EditableTreeNode(tree)
       root.insertRoute(':id', 'a.vue')
       const node = findRoute(root, '/:id')
@@ -510,7 +510,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('warns when a param is renamed to an empty name', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const root = new EditableTreeNode(tree)
       root.insertRoute(':id', 'a.vue')
       const node = findRoute(root, '/:id')
@@ -522,7 +522,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('adds params with custom regex', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':id(\\d+)', 'file.vue')
@@ -541,7 +541,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('adds a param with empty regex', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':id()', 'file.vue')
@@ -560,7 +560,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('adds a param with a modifier and custom regex', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':id(\\d+)+', 'file.vue')
@@ -579,7 +579,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('adds a param with a modifier and empty regex', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute(':id()+', 'file.vue')
@@ -598,7 +598,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('detects a splat', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
 
     editable.insertRoute('/:path(.*)', 'file.vue')
@@ -618,7 +618,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('can override children path with relative ones', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
     const parent = editable.insertRoute('parent', 'file.vue')
     const child = parent.insertRoute('child', 'file.vue')
@@ -636,7 +636,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('can override paths at tho root', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
     const parent = editable.insertRoute('parent', 'file.vue')
     const child = parent.insertRoute('child', 'child.vue')
@@ -648,7 +648,7 @@ describe('EditableTreeNode', () => {
   })
 
   it('still creates valid paths if the path misses a leading slash', () => {
-    const tree = createRootNode(RESOLVED_OPTIONS)
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const editable = new EditableTreeNode(tree)
     const parent = editable.insertRoute('parent', 'file.vue')
     const child = parent.insertRoute('child', 'file.vue')
@@ -661,7 +661,7 @@ describe('EditableTreeNode', () => {
 
   describe('special characters (same as raw [x+hh])', () => {
     it('supports hex encoding in path format with single segment', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const editable = new EditableTreeNode(tree)
 
       const child = editable.insertRoute('.well-known', 'file.vue')
@@ -672,7 +672,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('special character within a param', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const editable = new EditableTreeNode(tree)
 
       const child = editable.insertRoute(':id.test', 'file.vue')
@@ -689,7 +689,7 @@ describe('EditableTreeNode', () => {
 
   describe('overrides stay up to date after reads', () => {
     it('name', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = new EditableTreeNode(tree).insertRoute('foo', 'foo.vue')
       expect(node.name).toBe('/foo')
       node.name = 'custom'
@@ -697,7 +697,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('path and params', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = new EditableTreeNode(tree).insertRoute('foo', 'foo.vue')
       expect(node.path).toBe('/foo')
       expect(node.params).toEqual([])
@@ -707,7 +707,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('meta with addToMeta and the setter', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = new EditableTreeNode(tree).insertRoute('foo', 'foo.vue')
       expect(node.meta).toEqual({})
       node.addToMeta({ a: 1 })
@@ -721,7 +721,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('alias', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = new EditableTreeNode(tree).insertRoute('foo', 'foo.vue')
       expect(node.alias).toBeUndefined()
       node.addAlias(['/a'])
@@ -733,7 +733,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('custom route blocks', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = tree.insert('foo', 'foo.vue')
       expect(node.name).toBe('/foo')
       node.setCustomRouteBlock('foo.vue', { name: 'from-block' })
@@ -743,7 +743,7 @@ describe('EditableTreeNode', () => {
     })
 
     it('parent overrides in the full path', () => {
-      const tree = createRootNode(RESOLVED_OPTIONS)
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const child = tree.insert('foo/bar', 'foo/bar.vue')
       expect(child.fullPath).toBe('/foo/bar')
       new EditableTreeNode(child.parent!).path = '/baz'

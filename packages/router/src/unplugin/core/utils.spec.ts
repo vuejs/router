@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getPascalCaseRouteName, joinPath, trimExtension } from './utils'
-import { createRootNode } from './tree'
+import { createRootTreeNode } from './tree'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 
 describe('utils', () => {
@@ -60,7 +60,7 @@ describe('utils', () => {
 
   describe('getPascalCaseRouteName', () => {
     it('adds Parent with an index child and strips groups', () => {
-      const tree = createRootNode(resolveOptions(DEFAULT_OPTIONS))
+      const tree = createRootTreeNode(resolveOptions(DEFAULT_OPTIONS))
       const parent = tree.insert('thing', 'thing.vue')
       const index = tree.insert('thing/index', 'thing/index.vue')
       const group = tree.insert('(home)', '(home).vue')

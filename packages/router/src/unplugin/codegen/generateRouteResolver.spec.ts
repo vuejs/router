@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createRootNode, type TreeNode } from '../core/tree'
+import { createRootTreeNode, type TreeNode } from '../core/tree'
 import { resolveOptions } from '../options'
 import {
   generateRouteResolver,
@@ -33,7 +33,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('returns empty string for non-matchable nodes without query params', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const node = tree.insert('a/b', 'a/b.vue').parent! // non-matchable parent
     expect(
       generateRouteRecordQuery({ importsMap, node, paramParsersMap: new Map() })
@@ -41,14 +41,14 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('returns empty string when no query params in a matchable node', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     expect(
       generateRouteRecordQuery({ importsMap, node, paramParsersMap: new Map() })
     ).toBe('')
   })
 
   it('generates query params for non-matchable nodes when they have query params', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const node = tree.insert('a/b', 'a/b.vue').parent! // non-matchable parent
     // Add query params to the non-matchable parent
     node.value.setEditOverride('params', {
@@ -64,7 +64,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('does not includes query params from parent nodes', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const parentNode = tree.insert('parent', 'parent.vue')
     const childNode = tree.insert('parent/child', 'parent/child.vue')
 
@@ -96,7 +96,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query property with single query param', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     // Mock the queryParams getter
     node.value.setEditOverride('params', {
       query: { search: {} },
@@ -111,13 +111,13 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it("emits identical query code for parser: 'string' and no parser", () => {
-    const treeNone = createRootNode(DEFAULT_OPTIONS)
+    const treeNone = createRootTreeNode(DEFAULT_OPTIONS)
     const nodeNone = treeNone.insert('a', 'a.vue')
     nodeNone.value.setEditOverride('params', {
       query: { search: {} },
     })
 
-    const treeString = createRootNode(DEFAULT_OPTIONS)
+    const treeString = createRootTreeNode(DEFAULT_OPTIONS)
     const nodeString = treeString.insert('a', 'a.vue')
     nodeString.value.setEditOverride('params', {
       query: { search: { parser: 'string' } },
@@ -142,7 +142,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query property with multiple query params', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: {
         search: {},
@@ -162,7 +162,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('adds MatcherPatternQueryParam import', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: { search: {} },
     })
@@ -175,7 +175,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query param with format "value"', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: { search: { format: 'value' } },
     })
@@ -189,7 +189,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query param with format "array"', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: { tags: { format: 'array' } },
     })
@@ -203,7 +203,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query param with default value', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: { limit: { default: '10' } },
     })
@@ -217,7 +217,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query param with format and default value', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: { page: { parser: 'int', format: 'array', default: '1' } },
     })
@@ -231,7 +231,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates query param with required and default', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: { page: { parser: 'int', default: '1', required: true } },
     })
@@ -245,7 +245,7 @@ describe('generateRouteRecordQuery', () => {
   })
 
   it('generates mixed query params with different configurations', () => {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
     node.value.setEditOverride('params', {
       query: {
         q: { format: 'value' },
@@ -283,7 +283,7 @@ describe('generateRouteRecordQuery', () => {
     }
 
     it('forces format=array for raw query parsers without user format', () => {
-      const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+      const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
       node.value.setEditOverride('params', {
         query: { tags: { parser: 'set' } },
       })
@@ -298,7 +298,7 @@ describe('generateRouteRecordQuery', () => {
     })
 
     it('forces format=array and emits a runtime warn when user specifies format=value', () => {
-      const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+      const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
       node.value.setEditOverride('params', {
         query: { tags: { parser: 'set', format: 'value' } },
       })
@@ -317,7 +317,7 @@ describe('generateRouteRecordQuery', () => {
     })
 
     it('keeps user format=array for raw parsers without emitting a runtime warn', () => {
-      const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+      const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
       node.value.setEditOverride('params', {
         query: { tags: { parser: 'set', format: 'array' } },
       })
@@ -333,7 +333,7 @@ describe('generateRouteRecordQuery', () => {
     })
 
     it('does not force array for non-raw parsers', () => {
-      const node = createRootNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+      const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
       node.value.setEditOverride('params', {
         query: { page: { parser: 'date', format: 'value' } },
       })
@@ -363,7 +363,7 @@ describe('generateRouteRecordQuery', () => {
 
 describe('generateRouteRecord', () => {
   it('serializes a simple static path', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
     const paramParsersMap: ParamParsersMap = new Map()
     expect(
@@ -407,8 +407,8 @@ describe('generateRouteRecord', () => {
   })
 
   it('emits identical path code for [id=string] and [id]', () => {
-    const treeNone = createRootNode(DEFAULT_OPTIONS)
-    const treeString = createRootNode(DEFAULT_OPTIONS)
+    const treeNone = createRootTreeNode(DEFAULT_OPTIONS)
+    const treeString = createRootTreeNode(DEFAULT_OPTIONS)
 
     const noneImports = new ImportsMap()
     const stringImports = new ImportsMap()
@@ -440,7 +440,7 @@ describe('generateRouteRecord', () => {
 
 describe('generateRouteResolver', () => {
   it('generates a resolver for a simple tree', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
     tree.insert('a', 'a.vue')
     tree.insert('b/c', 'b/c.vue')
@@ -498,7 +498,7 @@ describe('generateRouteResolver', () => {
 
   it('generates case insensitive matchers without caseSensitive', () => {
     const options = resolveOptions({ caseSensitive: false })
-    const tree = createRootNode(options)
+    const tree = createRootTreeNode(options)
     tree.insert('a', 'a.vue')
     tree.insert('[id]', '[id].vue')
     const resolver = generateRouteResolver(
@@ -513,7 +513,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('reuses parent path matcher when possible', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
     tree.insert('a', 'a.vue')
     tree.insert('a/index', 'a/index.vue')
@@ -608,7 +608,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('generates correct nested layouts', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
     tree.insert('a', 'a.vue')
     tree.insert('a/(a-home)', 'a/(a-home).vue')
@@ -702,7 +702,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('handles nested routes under layouts with skipped intermediate nodes', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
 
     // Create the file structure from issue #775
@@ -753,7 +753,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('handles nested group routes with same name at different levels', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
 
     // Test case: settings page with nested group layout
@@ -820,7 +820,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('handles nested group route without intermediate layout file', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
 
     // Test case: only nested (general-settings) without settings.vue
@@ -878,7 +878,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('handles route groups nested under a named route', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
 
     // Test case: route group nested under a named route
@@ -942,7 +942,7 @@ describe('generateRouteResolver', () => {
     mockWarn()
 
     function generate(files: string[]) {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       for (const file of files) tree.insert(file, file + '.vue')
       return generateRouteResolver(
         tree,
@@ -994,7 +994,7 @@ describe('generateRouteResolver', () => {
     }
 
     it('orders dot nested segments like folders', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('a/[x]', 'a/[x].vue')
       tree.insert('a.b', 'a.b.vue')
       tree.insert('a/[x]/[y]', 'a/[x]/[y].vue')
@@ -1009,7 +1009,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('orders grouped routes as if the group was not there', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('(admin)/[id]', '(admin)/[id].vue')
       tree.insert('about', 'about.vue')
       tree.insert(
@@ -1027,7 +1027,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('orders records based on specificity of paths', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       // static at root
       tree.insert('prefix', 'prefix.vue')
 
@@ -1106,7 +1106,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('strips off empty parent records', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
     // we want /a and /b/c but not /b
     tree.insert('a', 'a.vue')
@@ -1164,7 +1164,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('keeps non matchable parent records with name: false', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('a', 'a.vue').value.setEditOverride('name', false)
     tree.insert('a/index', 'a/index.vue')
     tree.insert('a/b', 'a/b.vue')
@@ -1210,7 +1210,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('retains parent chain when skipping empty intermediate nodes', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     // Create a meaningful parent
     tree.insert('a', 'a.vue')
     // Create a deeply nested child with empty intermediate nodes b and c
@@ -1249,7 +1249,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('preserves parent nodes with meta data', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     // Create a nested route
     tree.insert('a/b/c', 'a/b/c.vue')
     // Add meta to the intermediate b node (no components, but has meta)
@@ -1289,7 +1289,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('includes meta in route records with components', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     // Create a route with both component and meta
     tree.insert('users', 'users.vue')
     const usersNode = tree.children.get('users')!
@@ -1327,7 +1327,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('handles definePage imports correctly', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     // Create a route with a component
     tree.insert('profile', 'profile.vue')
     const profileNode = tree.children.get('profile')!
@@ -1369,7 +1369,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('only imports definePage for files that need it in named views', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('dashboard', 'dashboard.vue')
     tree.insert('dashboard@sidebar', 'dashboard@sidebar.vue')
     const dashboardNode = tree.children.get('dashboard')!
@@ -1390,7 +1390,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('generates valid definePage imports for any named view name', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('dashboard', 'dashboard.vue')
     const dashboardNode = tree.insert(
       'dashboard@side-bar',
@@ -1413,7 +1413,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('indexes definePage imports by view name', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const dashboardNode = tree.insert('dashboard', 'dashboard.vue')
     tree.insert('dashboard@sidebar', 'dashboard@sidebar.vue')
     dashboardNode.setDefinePageImport('dashboard.vue', true)
@@ -1432,7 +1432,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('includes query property in route records with query params', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('search', 'search.vue')
     const searchNode = tree.children.get('search')!
 
@@ -1473,7 +1473,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('encodes special characters in route resolver paths', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('my page', 'my page.vue')
     tree.insert('users/hello world', 'users/hello world.vue')
     tree.insert('café', 'café.vue')
@@ -1489,7 +1489,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('does not encode RFC 3986 valid path characters', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
 
     // @ character (common in profile/user routes)
     tree.insert('@profile', '@profile.vue')
@@ -1512,7 +1512,7 @@ describe('generateRouteResolver', () => {
   })
 
   it('handles multiple nested groups', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
 
     // Layout for [username]
@@ -1555,7 +1555,7 @@ describe('generateRouteResolver', () => {
 
   describe('path overrides', () => {
     it('builds the matcher regexp from an absolute path override', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('shop/[id]', 'shop/[id].vue')
       node.value.setOverride('shop/[id]', { path: '/store/:slug' })
 
@@ -1592,7 +1592,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('unescapes a static path override', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('foo', 'foo.vue')
       node.value.setOverride('foo', { path: '/foo\\:bar' })
 
@@ -1610,7 +1610,7 @@ describe('generateRouteResolver', () => {
       ['users/index', undefined],
       ['users/settings', ''],
     ])('sorts an empty child before its parent (%s %s)', (file, path) => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('users', 'users.vue')
       const node = tree.insert(file, file + '.vue')
       if (path != null) node.value.setOverride(file, { path })
@@ -1634,7 +1634,7 @@ describe('generateRouteResolver', () => {
 
   describe('aliases', () => {
     it('generates alias records for static alias paths', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const importsMap = new ImportsMap()
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users.vue', { alias: ['/people'] })
@@ -1670,7 +1670,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('generates alias records for dynamic alias paths', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const importsMap = new ImportsMap()
       const node = tree.insert('users/[id]', 'users/[id].vue')
       node.setCustomRouteBlock('users/[id].vue', {
@@ -1690,7 +1690,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('does not add a static part before a leading param of an alias', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       // `/1-x` matches both, the more specific route must come first
       tree.insert('[id]-x', '[id]-x.vue')
       const node = tree.insert('users', 'users.vue')
@@ -1709,7 +1709,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('generates multiple alias records', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const importsMap = new ImportsMap()
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users.vue', {
@@ -1738,7 +1738,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('alias records are included in the resolver array', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const importsMap = new ImportsMap()
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users.vue', { alias: ['/people'] })
@@ -1756,7 +1756,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('warns on relative aliases', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('admin/users', 'admin/users.vue')
       node.setCustomRouteBlock('admin/users.vue', { alias: ['users'] })
 
@@ -1768,7 +1768,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('does not warn on absolute aliases', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users.vue', { alias: ['/people'] })
 
@@ -1778,7 +1778,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('warns on each relative alias individually', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users.vue', {
         alias: ['people', '/members', 'folks'],
@@ -1809,7 +1809,7 @@ describe('generateRouteResolver', () => {
     }
 
     it('omits imports and normalized declarations for unused parsers', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
 
       const importsMap = new ImportsMap()
@@ -1835,7 +1835,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('omits all parser imports when no route references any parser', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('users/[id]', 'users/[id].vue')
 
       const importsMap = new ImportsMap()
@@ -1862,7 +1862,7 @@ describe('generateRouteResolver', () => {
     })
 
     it('detects parsers referenced from query params', () => {
-      const tree = createRootNode(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('search', 'search.vue')
       node.setCustomRouteBlock('search.vue', {
         params: { query: { id: 'uuid' } },
@@ -1889,7 +1889,7 @@ describe('generateRouteResolver', () => {
 
 describe('generated hash params', () => {
   function generateHash(options: string | CustomRouteBlockHashParamOptions) {
-    const node = createRootNode(DEFAULT_OPTIONS).insert('page', 'page.vue')
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('page', 'page.vue')
     node.value.setEditOverride('params', { hash: { section: options } })
     return generateRouteRecordHash({
       node,
@@ -1928,7 +1928,7 @@ describe('generated hash params', () => {
   })
 
   it('includes the hash param and a custom parser in the resolver', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const node = tree.insert('page', 'page.vue')
     node.value.setEditOverride('params', {
       hash: { section: { parser: 'section', required: true } },
@@ -1977,7 +1977,7 @@ describe('generated hash params', () => {
 
 describe('path params custom regexp', () => {
   it('uses the custom regexp in the generated path matcher', () => {
-    const tree = createRootNode(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree
       .insert('orgs/[org]', 'orgs/[org].vue')
       .setCustomRouteBlock('orgs/[org].vue', {
@@ -2035,7 +2035,7 @@ describe('path params custom regexp', () => {
 describe('trailingSlash', () => {
   function generate(trailingSlash: 'always' | 'ignore') {
     const options = resolveOptions({ trailingSlash, caseSensitive: true })
-    const tree = createRootNode(options)
+    const tree = createRootTreeNode(options)
     tree.insert('index', 'index.vue')
     tree.insert('users', 'users.vue')
     tree.insert('users/[id]', 'users/[id].vue')
@@ -2107,7 +2107,7 @@ describe('trailingSlash', () => {
       trailingSlash: 'ignore',
       caseSensitive: false,
     })
-    const tree = createRootNode(options)
+    const tree = createRootTreeNode(options)
     tree.insert('index', 'index.vue')
     tree.insert('users', 'users.vue')
     const code = generateRouteResolver(

@@ -99,7 +99,7 @@ function duplicateHint(
 /**
  * Reports files that create the same route at build time.
  *
- * @param tree - prefix tree to scan
+ * @param tree - route tree to scan
  *
  * @internal
  */
@@ -127,7 +127,7 @@ export function warnDuplicatedRoutes(tree: RouteTree): void {
 /**
  * Reports files that explicitly use the deprecated `@default` view suffix.
  *
- * @param tree - prefix tree to scan
+ * @param tree - route tree to scan
  *
  * @internal
  */
@@ -143,7 +143,7 @@ export function warnDeprecatedDefaultViews(tree: RouteTree): void {
 /**
  * Generates runtime warnings for files that create the same route.
  *
- * @param tree - prefix tree to scan
+ * @param tree - route tree to scan
  *
  * @internal
  */
