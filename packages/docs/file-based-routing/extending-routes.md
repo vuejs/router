@@ -31,16 +31,25 @@ There are two ways to add routes to a route node:
 - `insertRoute(path, filePath)` adds **one** child route from a URL path, e.g. `users/:id`. It never creates parent routes: `insertRoute('/admin/dashboard', file)` adds a single `/admin/dashboard` route. Pass `null` as `filePath` to add a pass-through route without a component, then add its children to it.
 - `insertFile(routePath, filePath)` adds a file like a page of the [routes folder](./file-based-routing#Routes-folder-structure). `routePath` is relative to the node, without the extension, e.g. `admin/[id]`. It creates the missing parent routes as pass-through routes and parses `[id]`, `(group)`, named views and dot nesting like page files.
 
+Use the method that matches the format of the path you have:
+
 ```ts
 beforeWriteFiles(root) {
-  // one route: /admin/:id
+  // URL path: one route /admin/:id
   root.insertRoute('/admin/:id', '/app/modules/admin/[id].vue')
-  // /admin (pass-through) > /admin/:id
+}
+```
+
+```ts
+beforeWriteFiles(root) {
+  // File path: /admin (pass-through) > /admin/:id
   root.insertFile('admin/[id]', '/app/modules/admin/[id].vue')
 }
 ```
 
-`beforeWriteFiles()` runs each time the routes are written. Both methods reuse an existing route with the same path: the route keeps its children and `filePath` replaces its default component. Inserted routes cannot use `definePage()` and are not watched.
+Do not call both with equivalent paths in different formats, like `/admin/:id` and `admin/[id]`: they create separate route records.
+
+`beforeWriteFiles()` runs each time the routes are written. Inserting the same path again replaces its default component and keeps its children, which makes the callback idempotent. Inserted routes cannot use `definePage()` and are not watched.
 
 `beforeWriteFiles()` also exposes pass-through route nodes created by folders that only contain child routes. This lets you [configure a parent route without adding a component](./file-based-routing#Configuring-parent-routes-without-a-component), including [route groups](./file-based-routing#Adding-options-to-a-route-group).
 
