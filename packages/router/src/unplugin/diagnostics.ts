@@ -193,24 +193,19 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
 
     // --- codegen/warnDuplicatedRoutes.ts ---
     VUE_ROUTER_B0032: {
-      why: (p: {
-        fullPath: string
-        matched: string
-        shadowed: string
-        replaced: string
-      }) =>
+      why: (p: { fullPath: string; files: string; replaced: string }) =>
         [
-          `Conflicting files found for route "${p.fullPath}".`,
-          p.shadowed &&
-            `This URL never resolves to ${p.shadowed}: ${p.matched} matches it first.`,
+          p.files
+            ? `Conflicting files found for route "${p.fullPath}": ${p.files}. They all create this route, so some of them may never be matched.`
+            : `Conflicting files found for route "${p.fullPath}".`,
           p.replaced &&
             `Another file replaces ${p.replaced} in the same route, so it is never used.`,
         ]
           .filter(Boolean)
           .join(' '),
-      fix: (p: { shadowed: string; replaced: string }) =>
+      fix: (p: { files: string; replaced: string }) =>
         [
-          p.shadowed && `Remove ${p.shadowed} or give it a different path.`,
+          p.files && `Remove one of ${p.files} or give it a different path.`,
           p.replaced && `Remove ${p.replaced}.`,
         ]
           .filter(Boolean)

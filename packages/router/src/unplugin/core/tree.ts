@@ -776,14 +776,12 @@ export interface DuplicatedRoute {
    */
   fullPath: string
   /**
-   * Files of the record that the URL resolves to.
+   * Files that create records matching the same URL. Empty if the only issue
+   * is a replaced file (those are in {@link DuplicatedRoute.replaced}).
+   * Only one of those records (and its views) matches the URL, which one
+   * depends on the generated route order.
    */
-  matched: string[]
-  /**
-   * Files of records that the URL never resolves to because another record
-   * matches it first.
-   */
-  shadowed: string[]
+  files: string[]
   /**
    * Files that another file replaced in the same record (e.g. `nested.vue`
    * replaced by `nested/_parent.vue`). They are never used.
@@ -795,9 +793,6 @@ export interface DuplicatedRoute {
  * Returns the URL patterns created by more than one record or file. Param names
  * don't distinguish patterns, but their effective patterns do: routes with
  * different constraints like `:id(\\d+)` and `:id([a-z]+)` are not duplicates.
- * The order of the generated routes decides which record matches a URL: the
- * first one wins, unless a record nested in it has the same URL (e.g.
- * `nested/index.vue`).
  *
  * @param tree - prefix tree to scan
  */
@@ -825,37 +820,27 @@ export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
 
   const duplicates: DuplicatedRoute[] = []
   for (const nodes of nodesByUrlPattern.values()) {
-    let winner = nodes[0]
-    const shadowed: string[] = []
+    // files of a single node are views of the same record, they don't conflict
+    const hasConflict = nodes.length > 1
+    const files: string[] = []
     const replaced: string[] = []
     for (const node of nodes) {
       const used = [...node.value.components.values()]
-      if (node !== winner) {
-        if (isAncestor(winner, node)) winner = node
-        else shadowed.push(...used)
-      }
+      if (hasConflict) files.push(...used)
       replaced.push(
         ...filesByNode.get(node)!.filter(file => !used.includes(file))
       )
     }
-    if (shadowed.length || replaced.length) {
+    if (hasConflict || replaced.length) {
       duplicates.push({
-        fullPath: winner.fullPath,
-        matched: [...winner.value.components.values()],
-        shadowed,
+        fullPath: nodes[0].fullPath,
+        files,
         replaced,
       })
     }
   }
 
   return duplicates
-}
-
-function isAncestor(ancestor: TreeNode, node: TreeNode): boolean {
-  for (let n = node.parent; n; n = n.parent) {
-    if (n === ancestor) return true
-  }
-  return false
 }
 
 /**

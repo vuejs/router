@@ -2239,7 +2239,7 @@ describe('Tree', () => {
     })
 
     // https://github.com/vuejs/router/issues/2791
-    it('reports records shadowed through a path override', () => {
+    it('reports records with the same URL through a path override', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('settings', 'settings.vue')
       tree.insert('settings/general', 'settings/general.vue')
@@ -2251,14 +2251,12 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/settings',
-          matched: ['settings.vue'],
-          shadowed: ['settings.overlay.vue'],
+          files: ['settings.vue', 'settings.overlay.vue'],
           replaced: [],
         },
         {
           fullPath: '/settings/general',
-          matched: ['settings/general.vue'],
-          shadowed: ['settings.overlay/general.vue'],
+          files: ['settings/general.vue', 'settings.overlay/general.vue'],
           replaced: [],
         },
       ])
@@ -2272,14 +2270,13 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/x',
-          matched: ['a.vue'],
-          shadowed: ['b.vue'],
+          files: ['a.vue', 'b.vue'],
           replaced: [],
         },
       ])
     })
 
-    it('reports records shadowed by a route group', () => {
+    it('reports records with the same URL in a route group', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       // markers in the tree must not change the result
       tree.insert('foo', 'foo.vue').setDefinePageImport('foo.vue', true)
@@ -2289,14 +2286,13 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/foo',
-          matched: ['(group)/foo.vue', '(group)/foo@header.vue'],
-          shadowed: ['foo.vue'],
+          files: ['(group)/foo.vue', '(group)/foo@header.vue', 'foo.vue'],
           replaced: [],
         },
       ])
     })
 
-    it('reports records shadowed by an index route in a group', () => {
+    it('reports records with the same URL as an index route in a group', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('foo', 'foo.vue')
       tree.insert('(group)/foo/index', '(group)/foo/index.vue')
@@ -2304,8 +2300,21 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/foo',
-          matched: ['(group)/foo/index.vue'],
-          shadowed: ['foo.vue'],
+          files: ['(group)/foo/index.vue', 'foo.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports a group file conflicting with an index route', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('(a)/foo', '(a)/foo.vue')
+      tree.insert('foo/index', 'foo/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          files: ['(a)/foo.vue', 'foo/index.vue'],
           replaced: [],
         },
       ])
@@ -2319,8 +2328,7 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/users/:id',
-          matched: ['users/[id].vue'],
-          shadowed: ['users/[userId].vue'],
+          files: ['users/[id].vue', 'users/[userId].vue'],
           replaced: [],
         },
       ])
@@ -2342,8 +2350,7 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/users/:id',
-          matched: ['users/[id].vue'],
-          shadowed: ['users/[userId].vue'],
+          files: ['users/[id].vue', 'users/[userId].vue'],
           replaced: [],
         },
       ])
@@ -2373,8 +2380,7 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/foo',
-          matched: ['foo@default.vue'],
-          shadowed: [],
+          files: [],
           replaced: ['foo.vue'],
         },
       ])
@@ -2399,8 +2405,7 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/nested',
-          matched: ['nested/index.vue'],
-          shadowed: [],
+          files: ['nested/_parent.vue', 'nested/index.vue'],
           replaced: ['nested.vue'],
         },
       ])
@@ -2415,8 +2420,7 @@ describe('Tree', () => {
       expect(collectDuplicatedRoutes(tree)).toEqual([
         {
           fullPath: '/nested',
-          matched: ['nested/_parent.vue'],
-          shadowed: [],
+          files: [],
           replaced: ['nested.vue'],
         },
       ])

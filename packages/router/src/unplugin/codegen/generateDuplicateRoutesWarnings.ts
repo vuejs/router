@@ -13,16 +13,10 @@ const quoteList = (filePaths: string[]) =>
  * @internal
  */
 export function warnDuplicatedRoutes(tree: PrefixTree): void {
-  for (const {
-    fullPath,
-    matched,
-    shadowed,
-    replaced,
-  } of collectDuplicatedRoutes(tree)) {
+  for (const { fullPath, files, replaced } of collectDuplicatedRoutes(tree)) {
     diagnostics.VUE_ROUTER_B0032({
       fullPath,
-      matched: quoteList(matched),
-      shadowed: quoteList(shadowed),
+      files: quoteList(files),
       replaced: quoteList(replaced),
     })
   }
@@ -37,11 +31,10 @@ export function warnDuplicatedRoutes(tree: PrefixTree): void {
  */
 export function generateDuplicatedRoutesWarnings(tree: PrefixTree): string {
   return collectDuplicatedRoutes(tree)
-    .map(({ fullPath, matched, shadowed, replaced }) =>
+    .map(({ fullPath, files, replaced }) =>
       [
         `[vue-router] Conflicting files found for route "${fullPath}":`,
-        ...matched.map(file => `- ${file} (matched)`),
-        ...shadowed.map(file => `- ${file} (shadowed, never matched by URL)`),
+        ...files.map(file => `- ${file}`),
         ...replaced.map(file => `- ${file} (replaced, never used)`),
       ]
         .map(toStringLiteral)
