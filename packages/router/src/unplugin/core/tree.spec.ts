@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Options } from '../options'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import type { TreeNodeValueMatcherPart } from './tree'
-import {
-  collectDuplicatedRouteNodes,
-  createRouteTree,
-  PrefixTree,
-} from './tree'
+import { collectDuplicatedRoutes, createRouteTree, PrefixTree } from './tree'
 import { TreeNodeType, type TreePathParam } from './treeNodeValue'
 import { resolve } from 'pathe'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -2242,32 +2238,238 @@ describe('Tree', () => {
       expect(c.children.has('_parent')).toBe(false)
     })
 
-    it('does not flag named views as conflicts', () => {
+    // https://github.com/vuejs/router/issues/2791
+    it('reports records with the same URL through a path override', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('settings', 'settings.vue')
+      tree.insert('settings/general', 'settings/general.vue')
+      tree
+        .insert('settings.overlay', 'settings.overlay.vue')
+        .setCustomRouteBlock('settings.overlay.vue', { path: '/settings' })
+      tree.insert('settings.overlay/general', 'settings.overlay/general.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/settings',
+          files: ['settings.vue', 'settings.overlay.vue'],
+          replaced: [],
+        },
+        {
+          fullPath: '/settings/general',
+          files: ['settings/general.vue', 'settings.overlay/general.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports files with the same path override', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('a', 'a.vue').setCustomRouteBlock('a.vue', { path: '/x' })
+      tree.insert('b', 'b.vue').setCustomRouteBlock('b.vue', { path: '/x' })
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/x',
+          files: ['a.vue', 'b.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports records with the same URL in a route group', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      // markers in the tree must not change the result
+      tree.insert('foo', 'foo.vue').setDefinePageImport('foo.vue', true)
+      tree.insert('(group)/foo', '(group)/foo.vue')
+      tree.insert('(group)/foo@header', '(group)/foo@header.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          files: ['(group)/foo.vue', '(group)/foo@header.vue', 'foo.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports records with the same URL as an index route in a group', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('foo', 'foo.vue')
+      tree.insert('(group)/foo/index', '(group)/foo/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          files: ['(group)/foo/index.vue', 'foo.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports a group file conflicting with an index route', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('(a)/foo', '(a)/foo.vue')
+      tree.insert('foo/index', 'foo/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          files: ['(a)/foo.vue', 'foo/index.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports params that only differ by name', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('users/[id]', 'users/[id].vue')
+      tree.insert('users/[userId]', 'users/[userId].vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/users/:id',
+          files: ['users/[id].vue', 'users/[userId].vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports renamed params with the same regexp', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree
+        .insert('users/[id]', 'users/[id].vue')
+        .setCustomRouteBlock('users/[id].vue', {
+          params: { path: { id: { re: '\\d+' } } },
+        })
+      tree
+        .insert('users/[userId]', 'users/[userId].vue')
+        .setCustomRouteBlock('users/[userId].vue', {
+          params: { path: { userId: { re: '\\d+' } } },
+        })
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/users/:id',
+          files: ['users/[id].vue', 'users/[userId].vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('does not report params with different regexps', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree
+        .insert('users/[id]', 'users/[id].vue')
+        .setCustomRouteBlock('users/[id].vue', {
+          params: { path: { id: { re: '\\d+' } } },
+        })
+      tree
+        .insert('users/[slug]', 'users/[slug].vue')
+        .setCustomRouteBlock('users/[slug].vue', {
+          params: { path: { slug: { re: '[a-z]+' } } },
+        })
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('reports files replaced in the same view', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('foo', 'foo.vue')
+      tree.insert('foo@default', 'foo@default.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          files: [],
+          replaced: ['foo@default.vue'],
+        },
+      ])
+    })
+
+    it('uses the plain file over an explicit @default view', () => {
+      const first = new PrefixTree(RESOLVED_OPTIONS)
+      first.insert('foo@default', 'foo@default.vue')
+      expect(
+        first.insert('foo', 'foo.vue').value.components.get('default')
+      ).toBe('foo.vue')
+
+      const second = new PrefixTree(RESOLVED_OPTIONS)
+      second.insert('foo', 'foo.vue')
+      expect(
+        second
+          .insert('foo@default', 'foo@default.vue')
+          .value.components.get('default')
+      ).toBe('foo.vue')
+    })
+
+    it('does not report named views', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('posts/index', 'posts/index.vue')
       tree.insert('posts/index@header', 'posts/index@header.vue')
 
-      expect(collectDuplicatedRouteNodes(tree)).toEqual([])
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
     })
 
-    it('collects _parent conflicts', () => {
+    it('reports the file replaced by _parent', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
-      const nested = tree.insert('nested', 'nested.vue')
-      const parent = tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested', 'nested.vue')
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      // same URL as the parent but nested in it
       tree.insert('nested/index', 'nested/index.vue')
       tree.insert('nested/other', 'nested/other.vue')
 
-      expect(collectDuplicatedRouteNodes(tree)).toEqual([
-        [
-          {
-            filePath: 'nested.vue',
-            node: nested,
-          },
-          {
-            filePath: 'nested/_parent.vue',
-            node: parent,
-          },
-        ],
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/nested',
+          files: [],
+          replaced: ['nested.vue'],
+        },
+      ])
+    })
+
+    it('does not report a non-matchable layout with its default child', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested/index', 'nested/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('does not report a non-matchable layout with a group default child', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested/(home)', 'nested/(home).vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('reports competing records with a non-matchable layout', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested/index', 'nested/index.vue')
+      tree.insert('(group)/nested/index', '(group)/nested/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/nested',
+          files: ['(group)/nested/index.vue', 'nested/index.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('uses _parent over the same-name file inserted after it', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      const nested = tree.insert('nested', 'nested.vue')
+
+      expect(nested.value.components.get('default')).toBe('nested/_parent.vue')
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/nested',
+          files: [],
+          replaced: ['nested.vue'],
+        },
       ])
     })
 
@@ -2285,6 +2487,20 @@ describe('Tree', () => {
       expect(nested.value.components.get('default')).toBe('nested/_parent.vue')
       expect(nested.children.has('index')).toBe(true)
       expect(nested.children.has('other')).toBe(true)
+    })
+
+    it('does not restore the same-name file when removing _parent', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested', 'nested.vue')
+      tree.insert('nested/child', 'nested/child.vue')
+
+      tree.removeChild('nested/_parent.vue')
+
+      const nested = tree.children.get('nested')!
+      // nested.vue is still on disk but the tree is not rescanned
+      expect(nested.value.components.has('default')).toBe(false)
+      expect(nested.children.has('child')).toBe(true)
     })
 
     it('keeps _parent node when removing its last child', () => {

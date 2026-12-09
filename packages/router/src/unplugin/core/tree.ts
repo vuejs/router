@@ -69,6 +69,14 @@ export class TreeNode {
   protected _needsDefinePageImport: Set<string> = new Set()
 
   /**
+   * View names set by a `_parent` file. They take precedence over a sibling
+   * file like `nested.vue`.
+   *
+   * @internal
+   */
+  _parentViews: Set<string> = new Set()
+
+  /**
    * Whether at least one component file uses `definePage()` with runtime properties (meta, props, etc.) that require a
    * `?definePage` import at build time.
    */
@@ -122,7 +130,7 @@ export class TreeNode {
    * @param filePath - file path, must be a file (not a folder)
    */
   insert(path: string, filePath: string): TreeNode {
-    const { tail, segment, viewName } = splitFilePath(path)
+    const { tail, segment, viewName, explicitView } = splitFilePath(path)
 
     // _parent.vue is set on the current node to handle nesting
     // similar to nested.vue when we have a folder nested/
@@ -131,6 +139,7 @@ export class TreeNode {
       // overridden by the user
       this.value.setOverride(CONVENTION_OVERRIDE_NAME, { name: false })
       this.value.components.set(viewName, filePath)
+      this._parentViews.add(viewName)
       return this
     }
 
@@ -141,7 +150,15 @@ export class TreeNode {
 
     // we reached the end of the filePath, therefore it's a component
     if (!tail) {
-      child.value.components.set(viewName, filePath)
+      // `foo.vue` is preferred over `foo@default.vue`, so an explicit
+      // `@default` view only applies when no other file defines it
+      const isRedundantDefaultView =
+        explicitView &&
+        viewName === 'default' &&
+        child.value.components.has(viewName)
+      if (!child._parentViews.has(viewName) && !isRedundantDefaultView) {
+        child.value.components.set(viewName, filePath)
+      }
     } else {
       return child.insert(tail, filePath)
     }
@@ -274,6 +291,7 @@ export class TreeNode {
     // nested/_parent.vue is stored in the nested/ node
     if (segment === '_parent' && !tail) {
       this.value.components.delete(viewName)
+      this._parentViews.delete(viewName)
       return
     }
 
@@ -664,6 +682,7 @@ export class PrefixTree extends TreeNode {
       this.options.treeNodeOptions || this.options.pathParser
     )
     this._needsDefinePageImport.clear()
+    this._parentViews.clear()
   }
 
   /**
@@ -687,6 +706,7 @@ export class PrefixTree extends TreeNode {
       for (const [viewName, componentPath] of components) {
         if (componentPath === filePath) {
           components.delete(viewName)
+          node._parentViews.delete(viewName)
           break
         }
       }
@@ -752,63 +772,97 @@ export function createRouteTree(
 }
 
 /**
- * Conflict between files that create the same route. This can happen for a
- * variety of reasons depending on user's config. One example is
- * `nested/_parent.vue` + `nested.vue`: only `nested/_parent.vue` is valid.
+ * Files that create records for the same URL pattern.
  *
  * @internal
  */
-export interface DuplicatedRouteConflict {
-  node: TreeNode
-  filePath: string
+export interface DuplicatedRoute {
+  /**
+   * URL shared by the records.
+   */
+  fullPath: string
+  /**
+   * Files that create records matching the same URL. Empty if the only issue
+   * is a replaced file (those are in {@link DuplicatedRoute.replaced}).
+   * Only one of those records (and its views) matches the URL, which one
+   * depends on the generated route order.
+   */
+  files: string[]
+  /**
+   * Files that another file replaced in the same record (e.g. `nested.vue`
+   * replaced by `nested/_parent.vue`). They are never used.
+   */
+  replaced: string[]
 }
 
 /**
- * Returns a list of tree nodes that create the same route, the last one in the
- * list is the one that takes precedence. This is used to warn about duplicated
- * routes.
+ * Returns the URL patterns created by more than one record or file. Param names
+ * don't distinguish patterns, but their effective patterns do: routes with
+ * different constraints like `:id(\\d+)` and `:id([a-z]+)` are not duplicates.
  *
  * @param tree - prefix tree to scan
  */
-export function collectDuplicatedRouteNodes(
-  tree: PrefixTree
-): DuplicatedRouteConflict[][] {
-  const seen = new Map<string, DuplicatedRouteConflict[]>()
-  // find which nodes take precedence to reorder the list
-  const treeNodes = new Set<TreeNode>(...tree)
-
-  // by reading through the map, we get every node that was added to the tree
+export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
+  const filesByNode = new Map<TreeNode, string[]>()
   for (const [filePath, node] of tree.map) {
-    const key = `${node.fullPath}::${node.toString()}`
-    let nodes = seen.get(key)
-    if (!nodes) {
-      nodes = []
-      seen.set(key, nodes)
-    }
-    nodes.push({ filePath, node })
+    filesByNode.set(node, [...(filesByNode.get(node) || []), filePath])
   }
 
-  const dups = Array.from(seen.values())
-    // All entries in a group reference the same TreeNode instance, so
-    // comparing the number of files to components.size tells us if any
-    // file was overwritten (e.g. index.vue vs index@default.vue both
-    // targeting the "default" view). Different named views on the same
-    // node (e.g. index.vue + index@header.vue) are not conflicts.
-    .filter(nodes => nodes.length > nodes[0].node.value.components.size)
-    .map(nodes =>
-      nodes.toSorted(({ node: a }, { node: b }) => {
-        // put the one that takes precedence at the end of the list
-        if (treeNodes.has(a) && !treeNodes.has(b)) {
-          return -1
-        } else if (!treeNodes.has(a) && treeNodes.has(b)) {
-          return 1
-        } else {
-          return 0
-        }
-      })
-    )
+  // same order as the generated routes
+  const nodesByUrlPattern = new Map<string, TreeNode[]>()
+  const visit = (node: TreeNode) => {
+    if (filesByNode.has(node)) {
+      // param names do not change which URLs a record matches, but their
+      // patterns do
+      const urlPattern = node.regexp
+      nodesByUrlPattern.set(urlPattern, [
+        ...(nodesByUrlPattern.get(urlPattern) || []),
+        node,
+      ])
+    }
+    node.getChildrenSorted().forEach(visit)
+  }
+  visit(tree)
 
-  return dups
+  const duplicates: DuplicatedRoute[] = []
+  for (const nodes of nodesByUrlPattern.values()) {
+    // a non-matchable node (e.g. `_parent.vue`) is only a layout for its
+    // matching default child (e.g. `index.vue`); it doesn't create a record
+    // matching the URL itself so it doesn't conflict with that child
+    const layoutNodes = new Set(
+      nodes.filter(
+        node =>
+          !node.isMatchable() && nodes.some(other => isAncestor(node, other))
+      )
+    )
+    // files of a single node are views of the same record, they don't conflict
+    const hasConflict = nodes.length - layoutNodes.size > 1
+    const files: string[] = []
+    const replaced: string[] = []
+    for (const node of nodes) {
+      const used = [...node.value.components.values()]
+      if (hasConflict && !layoutNodes.has(node)) files.push(...used)
+      replaced.push(
+        ...filesByNode.get(node)!.filter(file => !used.includes(file))
+      )
+    }
+    if (hasConflict || replaced.length) {
+      duplicates.push({
+        fullPath: nodes[0].fullPath,
+        files,
+        replaced,
+      })
+    }
+  }
+
+  return duplicates
+}
+
+function isAncestor(ancestor: TreeNode, node: TreeNode): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent === ancestor) return true
+  }
+  return false
 }
 
 /**
@@ -826,8 +880,9 @@ function splitFilePath(filePath: string) {
   let viewName = 'default'
 
   const namedSeparatorPos = segment.indexOf('@')
+  const explicitView = namedSeparatorPos > 0
 
-  if (namedSeparatorPos > 0) {
+  if (explicitView) {
     viewName = segment.slice(namedSeparatorPos + 1)
     segment = segment.slice(0, namedSeparatorPos)
   }
@@ -836,5 +891,6 @@ function splitFilePath(filePath: string) {
     segment,
     tail,
     viewName,
+    explicitView,
   }
 }
