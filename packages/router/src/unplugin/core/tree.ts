@@ -18,10 +18,6 @@ import type { CustomRouteBlock } from './customBlock'
 import { ESCAPED_TRAILING_SLASH_RE } from './utils'
 import type { RouteMeta } from '../../types'
 
-export interface TreeNodeOptions extends ResolvedOptions {
-  treeNodeOptions?: TreeNodeValueOptions
-}
-
 /**
  * Parts used by MatcherPatternPathDynamic to match a route.
  *
@@ -59,7 +55,7 @@ export class TreeNode {
   /**
    * Plugin options taken into account by the tree.
    */
-  options: TreeNodeOptions
+  options: ResolvedOptions
 
   /**
    * Set of file paths that use `definePage()` with runtime properties (meta, props, etc.) that require a `?definePage`
@@ -105,22 +101,20 @@ export class TreeNode {
   /**
    * Creates a new tree node.
    *
-   * @param options - TreeNodeOptions shared by all nodes
+   * @param options - options shared by all nodes
    * @param pathSegment - path segment of this node e.g. `users` or `:id`
    * @param parent
+   * @param valueOptions - how to parse `pathSegment`, only for this node
    */
   constructor(
-    options: TreeNodeOptions,
+    options: ResolvedOptions,
     pathSegment: string,
-    parent?: TreeNode
+    parent?: TreeNode,
+    valueOptions: TreeNodeValueOptions = options.pathParser
   ) {
     this.options = options
     this.parent = parent
-    this.value = createTreeNodeValue(
-      pathSegment,
-      parent?.value,
-      options.treeNodeOptions || options.pathParser
-    )
+    this.value = createTreeNodeValue(pathSegment, parent?.value, valueOptions)
   }
 
   /**
@@ -145,7 +139,7 @@ export class TreeNode {
 
     if (!this.children.has(segment)) {
       this.children.set(segment, new TreeNode(this.options, segment, this))
-    } // TODO: else error or still override?
+    }
     const child = this.children.get(segment)!
 
     // we reached the end of the filePath, therefore it's a component
@@ -168,29 +162,22 @@ export class TreeNode {
   /**
    * Adds a path that has already been parsed to the tree. `path` cannot start with a `/`. This method is similar to
    * `insert` but the path argument should be already parsed. e.g. `users/:id` for a file named `users/[id].vue`.
+   * An existing child with the same `path` is reused and keeps its children.
    *
    * @param path - path segment to insert, already parsed (e.g. users/:id)
-   * @param filePath - file path, defaults to path for convenience and testing
+   * @param filePath - file path, defaults to path for convenience and testing. `null` adds no component
    */
-  insertParsedPath(path: string, filePath: string = path): TreeNode {
-    // TODO: allow null filePath?
-    const isComponent = true
+  insertParsedPath(path: string, filePath: string | null = path): TreeNode {
+    let node = this.children.get(path)
+    if (!node) {
+      node = new TreeNode(this.options, path, this, {
+        ...this.options.pathParser,
+        format: 'path',
+      })
+      this.children.set(path, node)
+    }
 
-    const node = new TreeNode(
-      {
-        ...this.options,
-        // force the format to raw
-        treeNodeOptions: {
-          ...this.options.pathParser,
-          format: 'path',
-        },
-      },
-      path,
-      this
-    )
-    this.children.set(path, node)
-
-    if (isComponent) {
+    if (filePath != null) {
       // TODO: allow a way to set the view name
       node.value.components.set('default', filePath)
     }
@@ -676,11 +663,7 @@ export class PrefixTree extends TreeNode {
     this.children.clear()
     this.map.clear()
     // a root `_parent` file writes to the root node
-    this.value = createTreeNodeValue(
-      '',
-      undefined,
-      this.options.treeNodeOptions || this.options.pathParser
-    )
+    this.value = createTreeNodeValue('', undefined, this.options.pathParser)
     this._needsDefinePageImport.clear()
     this._parentViews.clear()
   }
