@@ -2326,6 +2326,45 @@ describe('Tree', () => {
       ])
     })
 
+    it('reports renamed params with the same regexp', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree
+        .insert('users/[id]', 'users/[id].vue')
+        .setCustomRouteBlock('users/[id].vue', {
+          params: { path: { id: { re: '\\d+' } } },
+        })
+      tree
+        .insert('users/[userId]', 'users/[userId].vue')
+        .setCustomRouteBlock('users/[userId].vue', {
+          params: { path: { userId: { re: '\\d+' } } },
+        })
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/users/:id',
+          matched: ['users/[id].vue'],
+          shadowed: ['users/[userId].vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('does not report params with different regexps', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree
+        .insert('users/[id]', 'users/[id].vue')
+        .setCustomRouteBlock('users/[id].vue', {
+          params: { path: { id: { re: '\\d+' } } },
+        })
+      tree
+        .insert('users/[slug]', 'users/[slug].vue')
+        .setCustomRouteBlock('users/[slug].vue', {
+          params: { path: { slug: { re: '[a-z]+' } } },
+        })
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
     it('reports files replaced in the same view', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('foo', 'foo.vue')

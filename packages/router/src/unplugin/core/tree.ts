@@ -766,7 +766,7 @@ export function createRouteTree(
 }
 
 /**
- * Files that create records for the same URL.
+ * Files that create records for the same URL pattern.
  *
  * @internal
  */
@@ -792,9 +792,12 @@ export interface DuplicatedRoute {
 }
 
 /**
- * Returns the URLs created by more than one record or file. The order of the
- * generated routes decides which record matches a URL: the first one wins,
- * unless a record nested in it has the same URL (e.g. `nested/index.vue`).
+ * Returns the URL patterns created by more than one record or file. Param names
+ * don't distinguish patterns, but their effective patterns do: routes with
+ * different constraints like `:id(\\d+)` and `:id([a-z]+)` are not duplicates.
+ * The order of the generated routes decides which record matches a URL: the
+ * first one wins, unless a record nested in it has the same URL (e.g.
+ * `nested/index.vue`).
  *
  * @param tree - prefix tree to scan
  */
@@ -805,19 +808,23 @@ export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
   }
 
   // same order as the generated routes
-  const nodesByUrl = new Map<string, TreeNode[]>()
+  const nodesByUrlPattern = new Map<string, TreeNode[]>()
   const visit = (node: TreeNode) => {
     if (filesByNode.has(node)) {
-      // param names do not change which URLs a record matches
-      const url = node.fullPath.replace(/:\w+/g, ':')
-      nodesByUrl.set(url, [...(nodesByUrl.get(url) || []), node])
+      // param names do not change which URLs a record matches, but their
+      // patterns do
+      const urlPattern = node.regexp
+      nodesByUrlPattern.set(urlPattern, [
+        ...(nodesByUrlPattern.get(urlPattern) || []),
+        node,
+      ])
     }
     node.getChildrenSorted().forEach(visit)
   }
   visit(tree)
 
   const duplicates: DuplicatedRoute[] = []
-  for (const nodes of nodesByUrl.values()) {
+  for (const nodes of nodesByUrlPattern.values()) {
     let winner = nodes[0]
     const shadowed: string[] = []
     const replaced: string[] = []
