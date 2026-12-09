@@ -42,7 +42,7 @@ const config = env => {
       // publicPath: '/',
       rollupOptions: {
         output: {
-          file: '[name].js',
+          entryFileNames: '[name].js',
           chunkFileNames: '[id].chunk.js',
         },
         plugins: [],
