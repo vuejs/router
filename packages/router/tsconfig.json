@@ -3,6 +3,7 @@
   "include": [
     // multiline
     "src/**/*.ts",
+    "src/**/*.vue",
     "__tests__/**/*.ts",
     "tsdown.config.ts",
     "package.json",

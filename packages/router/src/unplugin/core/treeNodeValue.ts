@@ -6,6 +6,7 @@ import { joinPath, mergeRouteRecordOverride } from './utils'
 import { diagnostics } from '../diagnostics'
 import { encodePath } from '../../encoding'
 import { isAbsolutePath } from '../utils'
+import { Score } from '../../experimental/route-resolver/matchers/path-score'
 
 export const enum TreeNodeType {
   static,
@@ -741,15 +742,14 @@ function splitSubSegments(subSegments: PathSubSegment[]): PathSubSegment[][] {
 export function subSegmentsToScore(subSegments: PathSubSegment[]): number[] {
   return subSegments.map(segment => {
     if (typeof segment === 'string') {
-      // Static subsegment gets highest score
-      return 300
+      return Score.Static
     } else {
-      // Parameter subsegment - calculate malus based on param properties
       const malus = segment.isSplat
-        ? 500
-        : (segment.optional ? 10 : 0) + (segment.repeatable ? 20 : 0)
+        ? Score.Splat
+        : (segment.optional ? Score.Optional : 0) +
+          (segment.repeatable ? Score.Repeatable : 0)
 
-      return 80 - malus
+      return Score.Param + (segment.re ? Score.CustomRegExp : 0) - malus
     }
   })
 }

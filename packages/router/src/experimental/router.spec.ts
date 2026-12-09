@@ -1136,14 +1136,14 @@ describe('Experimental Router', () => {
 
   it('ignores the path when a name is given', async () => {
     const { router } = await newRouter()
-    expect(
-      router.resolve({
-        ...router.resolve('/foo'),
-        // @ts-expect-error: name and path together are not typed
-        name: 'Param',
-        params: { p: 'a/b' },
-      })
-    ).toMatchObject({ name: 'Param', fullPath: '/p/a%2Fb' })
+    // `name` and `path` together are not typed but are accepted at runtime
+    const location = {
+      ...router.resolve('/foo'),
+      name: 'Param',
+      params: { p: 'a/b' },
+    }
+    const resolved = router.resolve(location)
+    expect(resolved).toMatchObject({ name: 'Param', fullPath: '/p/a%2Fb' })
   })
 
   it('should be able to resolve a partially updated location', async () => {

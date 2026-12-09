@@ -54,6 +54,12 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Cannot resolve a relative location without a "name": there is no current location, or the current location has no route. This crashes in production.\nLocation: ${stringifyRoute(p.location)}`,
       fix: 'Pass the location it is relative to as the second argument of resolve(), or use a location with a "name" or an absolute "path".',
     },
+    VUE_ROUTER_R0132: {
+      why: (p: { name: string }) =>
+        `The current route "${p.name}" was replaced. The relative location is resolved against the removed record.`,
+      fix: 'Navigate again after you add or remove routes, e.g. router.replace(router.currentRoute.value.fullPath).',
+      docs: 'https://router.vuejs.org/guide/advanced/dynamic-routing.html#Adding-routes',
+    },
     VUE_ROUTER_R0125: {
       why: (p: { name: string }) =>
         `The params, query, or hash do not match the route "${p.name}".`,
@@ -312,6 +318,17 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Give each param a unique name within the path.',
       docs: 'https://router.vuejs.org/guide/essentials/route-matching-syntax.html',
     },
+    VUE_ROUTER_R0091: {
+      why: (p: { name: string; path: string }) =>
+        `The param "${p.name}" in path "${p.path}" has a numeric name. Numeric names are not supported and can assign values to the wrong params.`,
+      fix: 'Start the param name with a letter or an underscore, e.g. ":p1".',
+    },
+    VUE_ROUTER_R0092: {
+      why: (p: { name: string; path: string }) =>
+        `The param "${p.name}" in path "${p.path}" is a repeatable splat. "(.*)" already matches any number of segments.`,
+      fix: (p: { name: string }) =>
+        `Remove the trailing "*": use ":${p.name}(.*)". The param becomes a string instead of an array.`,
+    },
 
     // --- matcher/index.ts ---
     VUE_ROUTER_R0100: {
@@ -368,6 +385,12 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `The repeatable param "${p.param}" in "${p.path}" is not alone in its segment. This throws a generic SyntaxError in production.`,
       fix: 'Put the repeatable param in its own segment, e.g. "/users/:ids+".',
       docs: 'https://router.vuejs.org/guide/essentials/route-matching-syntax.html#Repeatable-params',
+    },
+
+    // --- experimental/route-resolver/resolver-dynamic.ts ---
+    VUE_ROUTER_R0133: {
+      why: 'A route has a custom path matcher. createDynamicResolver() cannot rank it, so its position in the matched routes is not reliable.',
+      fix: 'Use a string path, a MatcherPatternPathStatic, or a MatcherPatternPathDynamic. To control the order yourself, use createFixedResolver().',
     },
 
     // --- history/hash.ts ---

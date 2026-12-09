@@ -193,7 +193,7 @@ export class MatcherPatternPathDynamic<
    *
    * @param re - regex to match the path against
    * @param params - object of param parsers as {@link MatcherPatternPathDynamic_ParamOptions}
-   * @param pathParts - array of path parts, where strings are static parts, 1 are regular params, and 0 are splat params (not encode slash)
+   * @param pathParts - array of path parts, where strings are static parts, 1 are regular params, 2 are params with a custom regexp (only used for ranking), and 0 are splat params (not encode slash)
    * @param trailingSlash - whether the path should end with a trailing slash, null means "do not care" (e.g. trailing splat params)
    */
   constructor(
@@ -305,7 +305,7 @@ export class MatcherPatternPathDynamic<
 
               return Array.isArray(value)
                 ? value.map(encodeParam).join('/')
-                : // 1 means a regular param, 0 means a splat
+                : // 0 means a splat, other numbers are regular params
                   (subPart ? encodeParam : encodePath)(value)
             })
             .join('')
