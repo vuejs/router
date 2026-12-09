@@ -179,7 +179,11 @@ export function EXPERIMENTAL_generateRouteParams(
               ? `${type} /* raw param parser */`
               : isRepeatable
                 ? `Extract<${type}, unknown[]>`
-                : `Exclude<${type}, unknown[] | null>`
+                : !isTreePathParam(param) &&
+                    !param.required &&
+                    !hasTreeParamDefault(param)
+                  ? `Exclude<${type}, unknown[]>`
+                  : `Exclude<${type}, unknown[] | null>`
           } else {
             extractedType = `${type ?? 'string'}${isRepeatable ? '[]' : ''}`
           }
@@ -192,8 +196,7 @@ export function EXPERIMENTAL_generateRouteParams(
             return `${paramName}: ${extractedType}`
           }
 
-          // a nullish result from a raw parser uses the default or misses if
-          // required. Other parsers only get strings, they never give null
+          // A nullish result uses the default or misses if required.
           if (isRawParser && (param.required || hasTreeParamDefault(param))) {
             const excluded =
               hasTreeParamDefault(param) &&

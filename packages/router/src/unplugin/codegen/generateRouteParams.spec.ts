@@ -417,18 +417,18 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
     )
   })
 
-  // `?key` gives null: it falls back to the default, misses if required, or
-  // stays null
+  // A null parser result uses the default, misses if required, or stays null.
   it.each([
     // parser, type, isRaw, neither, with default or required
     ['int', 'number', false, 'number | undefined', 'number'],
     ['bool', 'boolean', false, 'boolean | undefined', 'boolean'],
     [null, null, false, 'string | undefined', 'string'],
+    ['string', 'string', false, 'string | undefined', 'string'],
     [
       'plain',
       'Param_plain',
       false,
-      'Exclude<Param_plain, unknown[] | null> | undefined',
+      'Exclude<Param_plain, unknown[]> | undefined',
       'Exclude<Param_plain, unknown[] | null>',
     ],
     [
@@ -454,7 +454,9 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
           ],
           [type],
           false,
-          parser ? makeParsersMap(parser, isRaw) : undefined
+          parser && type?.startsWith('Param_')
+            ? makeParsersMap(parser, isRaw)
+            : undefined
         )
 
       expect(generate()).toBe(`{ 'q': ${neither} }`)
@@ -560,7 +562,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         makeParsersMap('plain', false)
       )
       expect(result).toBe(
-        "{ 'test': Exclude<Param_plain, unknown[] | null> | undefined }"
+        "{ 'test': Exclude<Param_plain, unknown[]> | undefined }"
       )
     })
 
@@ -573,7 +575,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         makeParsersMap('plain', false)
       )
       expect(result).toBe(
-        "{ 'test'?: Exclude<Param_plain, unknown[] | null> | undefined }"
+        "{ 'test'?: Exclude<Param_plain, unknown[]> | undefined }"
       )
     })
   })
