@@ -1,7 +1,8 @@
 import { type RouteMeta } from '../../types'
 import { isAbsolutePath } from '../utils'
 import { type CustomRouteBlock } from './customBlock'
-import { type TreeNode } from './tree'
+import type { TreeNode } from './tree'
+import { diagnostics } from '../diagnostics'
 
 /**
  * A route node that can be modified by the user. The tree can be iterated to be traversed.
@@ -31,16 +32,19 @@ export class EditableTreeNode {
   }
 
   /**
-   * Inserts a new route as a child of this route. This route cannot use `definePage()`. If it was meant to be included,
-   * add it to the `routesFolder` option.
+   * Adds one route as a child of this route. Use it for routes that do not come from a page file, e.g. a route added
+   * by a module. The route cannot use `definePage()`. If it was meant to be included, add it to the `routesFolder`
+   * option. If this route already has a child with the same `path`, it is reused: it keeps its children and
+   * `filePath` replaces its default component. This lets `beforeWriteFiles()` insert the same route each time it runs.
    *
-   * @param path - URL path relative to the current route, e.g. `users/:id`. It is not a file name: use `''` for
-   * the index route (`'index'` gives `/index`). A leading `/` makes the URL path absolute, but the new route is
-   * still a child of this route in the tree.
-   * @param filePath - path of the component file
-   * @returns the new editable route node
+   * @param path - URL path relative to the current route, e.g. `users/:id`. It is not a file name: it never creates
+   * parent routes and `[id]` or `(group)` are not parsed (use {@link insertFile} for that). Use `''` for the index
+   * route (`'index'` gives `/index`). A leading `/` makes the URL path absolute, but the new route is still a child of
+   * this route in the tree.
+   * @param filePath - path of the component file, `null` for a pass-through route without a component
+   * @returns the editable route node
    */
-  insert(path: string, filePath: string) {
+  insertRoute(path: string, filePath: string | null): EditableTreeNode {
     // adapt paths as they should match a file system
     let addBackLeadingSlash = false
     if (isAbsolutePath(path)) {
@@ -57,8 +61,39 @@ export class EditableTreeNode {
     if (addBackLeadingSlash) {
       editable.path = '/' + node.path
     }
-    // TODO: read definePage from file or is this fine?
     return editable
+  }
+
+  /**
+   * Alias of {@link insertRoute}.
+   *
+   * @deprecated Use {@link insertRoute} to add one route from a URL path, or {@link insertFile} to add a file with
+   * the conventions of the pages folder.
+   */
+  insert(path: string, filePath: string | null): EditableTreeNode {
+    return this.insertRoute(path, filePath)
+  }
+
+  /**
+   * Adds a file like a page file of the `routesFolder`, relative to this route. Each segment of `routePath` creates
+   * or reuses a route: missing parents are pass-through routes, existing ones keep their children. `[id]`,
+   * `(group)`, named views (`@name`), `_parent` and dot nesting are handled like in page files. A `_parent` file must
+   * be inside a route: it is rejected at the root. The route cannot use `definePage()` and is not watched: `filePath`
+   * can be the file of a scanned page without side effects.
+   *
+   * @param routePath - path of the file relative to this route, without the extension, e.g. `users/[id]`. It cannot
+   * start with a `/`.
+   * @param filePath - path of the component file
+   * @returns the editable route node of the file
+   */
+  insertFile(routePath: string, filePath: string): EditableTreeNode {
+    if (isAbsolutePath(routePath)) {
+      throw diagnostics.VUE_ROUTER_B0034({
+        routePath,
+        fullPath: this.node.fullPath,
+      })
+    }
+    return new EditableTreeNode(this.node.insert(routePath, filePath))
   }
 
   /**

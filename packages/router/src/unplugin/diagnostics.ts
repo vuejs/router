@@ -68,6 +68,19 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Prefix the extension with a dot, e.g. ".vue".',
     },
 
+    // --- core/extendRoutes.ts ---
+    VUE_ROUTER_B0034: {
+      why: (p: { routePath: string; fullPath: string }) =>
+        `insertFile("${p.routePath}") received an absolute path, but it must be relative to "${p.fullPath}".`,
+      fix: (p: { routePath: string }) =>
+        `Remove the leading "/" from "${p.routePath}".`,
+    },
+    VUE_ROUTER_B0035: {
+      why: (p: { routePath: string }) =>
+        `Cannot use "${p.routePath}" at the root of the routes folder: the root is not a route and cannot have a parent component.`,
+      fix: 'Move the file into a route folder (e.g. "admin/_parent.vue") or a group folder (e.g. "(group)/_parent.vue").',
+    },
+
     // --- core/treeNodeValue.ts ---
     VUE_ROUTER_B0010: {
       why: (p: { segment: string }) =>

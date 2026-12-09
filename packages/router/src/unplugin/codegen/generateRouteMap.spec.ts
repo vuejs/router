@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateRouteNamedMap } from './generateRouteMap'
-import { PrefixTree } from '../core/tree'
+import { createRootTreeNode } from '../core/tree'
 import { resolveOptions } from '../options'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 
@@ -15,7 +15,7 @@ function formatExports(exports: string) {
 
 describe('generateRouteNamedMap', () => {
   it('works with some paths at root', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('index', 'index.vue')
     tree.insert('a', 'a.vue')
     tree.insert('b', 'b.vue')
@@ -57,7 +57,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('adds params', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('[a]', '[a].vue')
     tree.insert('partial-[a]', 'partial-[a].vue')
     tree.insert('[[a]]', '[[a]].vue') // optional
@@ -139,7 +139,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('handles params from raw routes', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const a = tree.insertParsedPath(':a', 'a.vue')
     const b = tree.insertParsedPath(':b()', 'a.vue')
     expect(a.name).toBe('/:a')
@@ -167,7 +167,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('handles nested params in folders', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('n/[a]/index', 'n/[a]/index.vue') // normal
     tree.insert('n/[a]/other', 'n/[a]/other.vue')
     tree.insert('n/[a]/[b]', 'n/[a]/[b].vue')
@@ -209,7 +209,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('adds nested params', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('n/[a]', 'n/[a].vue') // normal
     // tree.insert('n/partial-[a]', 'n/partial-[a].vue') // partial
     tree.insert('n/[[a]]', 'n/[[a]].vue') // optional
@@ -260,7 +260,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('generates params from path option', () => {
-    const tree = new PrefixTree(
+    const tree = createRootTreeNode(
       resolveOptions({
         routesFolder: [{ src: 'src/pages', path: ':lang/' }],
       })
@@ -300,7 +300,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('nested children', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('a/a', 'a/a.vue')
     tree.insert('a/b', 'a/b.vue')
     tree.insert('a/c', 'a/c.vue')
@@ -374,7 +374,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('nested index routes', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('a', 'a.vue')
     tree.insert('a/index', 'a/index.vue')
     tree.insert('a/[id]', 'a/[id].vue')
@@ -418,7 +418,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('keeps parent path overrides', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const parent = tree.insert('parent', 'parent.vue')
     const child = tree.insert('parent/child', 'parent/child.vue')
     parent.value.setOverride('parent', { path: '/' })
@@ -446,7 +446,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('sorts params by name', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('[z]/[b]/[m]', '[z]/[b]/[m].vue')
     expect(
       formatExports(generateRouteNamedMap(tree, DEFAULT_OPTIONS, new Map()))
@@ -464,7 +464,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('types params added by a path override', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const node = tree.insert('users/profile', 'users/profile.vue')
     node.value.setOverride('users/profile', { path: '/users/:id' })
     expect(
@@ -483,7 +483,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('does not inherit parent params on an absolute path override', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('org/[orgId]', 'org/[orgId].vue')
     const child = tree.insert(
       'org/[orgId]/dashboard',
@@ -513,7 +513,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('adds children route names', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'parent.vue')
     tree.insert('parent/child', 'parent/child.vue')
     tree.insert('parent/child/subchild', 'parent/child/subchild.vue')
@@ -570,7 +570,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('skips children without components', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'parent.vue')
     tree.insert('parent/child/a/b/c', 'parent/child/a/b/c.vue')
     expect(
@@ -596,7 +596,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('skips the children in the index route', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('parent/index', 'parent/index.vue')
     tree.insert('parent/child', 'parent/child.vue')
     expect(
@@ -622,7 +622,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('does not mix children of an adjacent route', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('parent/index', 'parent/index.vue')
     tree.insert('parent/a/index', 'parent/a/index.vue')
     tree.insert('parent/a/b', 'parent/a/b.vue')
@@ -673,7 +673,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('adds params from the path option', () => {
-    const tree = new PrefixTree(
+    const tree = createRootTreeNode(
       resolveOptions({
         routesFolder: [{ src: 'src/pages', path: '[lang]/' }],
       })
@@ -713,7 +713,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('ignores folder names in parentheses', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
 
     tree.insert('(group)/a', 'a.vue')
 
@@ -733,7 +733,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('ignores nested folder names in parentheses', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
 
     tree.insert('(group)/(subgroup)/c', 'c.vue')
 
@@ -754,7 +754,7 @@ describe('generateRouteNamedMap', () => {
 
   it('produces stable output for sibling group folders with same path', () => {
     const createTree = (insertionOrder: string[]) => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       insertionOrder.forEach(route => {
         tree.insert(route, `${route}.vue`)
       })
@@ -781,7 +781,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('treats files named with parentheses as index inside static folder', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
 
     tree.insert('folder/(group)', 'folder/(group).vue')
 
@@ -803,7 +803,7 @@ describe('generateRouteNamedMap', () => {
   it('generates stable union types regardless of insertion order', () => {
     // Test that same routes inserted in different orders produce identical union types
     const createTree = (insertionOrder: string[]) => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('parent', 'parent.vue')
 
       // Insert children in the specified order
@@ -836,7 +836,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('excludes _parent routes from route map', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested/index', 'nested/index.vue')
     tree.insert('nested/other', 'nested/other.vue')
@@ -866,7 +866,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('excludes _parent routes without index from children union', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested/child', 'nested/child.vue')
     tree.insert('nested/other', 'nested/other.vue')
@@ -896,7 +896,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('excludes _parent routes from route map after setCustomRouteBlock', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested/index', 'nested/index.vue')
     tree.insert('nested/other', 'nested/other.vue')
@@ -929,7 +929,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('excludes routes with empty names from route map', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'parent.vue')
     tree.insert('child', 'child.vue')
     tree.insert('parent/child', 'parent/child.vue')
@@ -961,7 +961,7 @@ describe('generateRouteNamedMap', () => {
   })
 
   it('excludes child routes with empty names from parent children union', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'parent.vue')
     tree.insert('parent/child1', 'parent/child1.vue')
     tree.insert('parent/child2', 'parent/child2.vue')
@@ -1007,7 +1007,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('includes undefined for optional query params without default', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const node = tree.insert('search', 'search.vue')
       node.value.setEditOverride('params', {
         query: { q: {} },
@@ -1030,7 +1030,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('only accepts undefined on push for query params with default', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const node = tree.insert('search', 'search.vue')
       node.value.setEditOverride('params', {
         query: { limit: { parser: 'int', default: '10' } },
@@ -1053,7 +1053,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('does not include undefined for required query params', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const node = tree.insert('search', 'search.vue')
       node.value.setEditOverride('params', {
         query: { q: { required: true } },
@@ -1076,7 +1076,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('includes undefined for default: undefined', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const node = tree.insert('search', 'search.vue')
       node.value.setEditOverride('params', {
         query: { q: { default: 'undefined' } },
@@ -1099,7 +1099,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('handles mixed optional and required query params', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const node = tree.insert('search', 'search.vue')
       node.value.setEditOverride('params', {
         query: {
@@ -1127,7 +1127,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('handles array format query params', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const node = tree.insert('search', 'search.vue')
       node.value.setEditOverride('params', {
         query: {
@@ -1153,7 +1153,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('dedupes a query param declared by a parent and a child', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       const parent = tree.insert('org', 'org.vue')
       parent.value.setEditOverride('params', { query: { q: {} } })
       const child = tree.insert('org/list', 'org/list.vue')
@@ -1193,7 +1193,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('skips unnamed params with param parsers enabled', () => {
-      const tree = new PrefixTree(OPTIONS_WITH_PARSERS)
+      const tree = createRootTreeNode(OPTIONS_WITH_PARSERS)
       // `[[]]+` produces a param without a name
       tree.insert('[[]]+', '[[]]+.vue')
       const routeMap = formatExports(
@@ -1216,7 +1216,7 @@ describe('generateRouteNamedMap', () => {
     })
 
     it('skips unnamed params without param parsers', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
       tree.insert('[[]]+', '[[]]+.vue')
       const routeMap = formatExports(
         generateRouteNamedMap(tree, DEFAULT_OPTIONS, new Map())

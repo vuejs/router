@@ -1,6 +1,6 @@
 import type { ResolvedOptions } from '../options'
 import type { TreeNode } from './tree'
-import { PrefixTree } from './tree'
+import { RouteTree } from './tree'
 import { promises as fs } from 'node:fs'
 import { asRoutePath, ImportsMap, logTree, throttle } from './utils'
 import { generateRouteNamedMap } from '../codegen/generateRouteMap'
@@ -56,8 +56,8 @@ export function createRoutesContext(options: ResolvedOptions) {
         : resolve(root, preferDTS)
   const dtsDir = dts ? dirname(dts) : root
 
-  const routeTree = new PrefixTree(options)
-  const editableRoutes = new EditableTreeNode(routeTree)
+  const routeTree = new RouteTree(options)
+  const editableRoutes = new EditableTreeNode(routeTree.root)
 
   const logger = new Proxy(console, {
     get(target, prop) {
@@ -323,7 +323,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     const importsMap = new ImportsMap()
 
     const resolverCode = generateRouteResolver(
-      routeTree,
+      routeTree.root,
       options,
       importsMap,
       paramParsersMap
@@ -338,7 +338,7 @@ export function createRoutesContext(options: ResolvedOptions) {
 
     // collect missing param parsers and generate runtime errors
     const missingParsers = collectMissingParamParsers(
-      routeTree,
+      routeTree.root,
       paramParsersMap
     )
     let missingParserErrors = ''
@@ -357,7 +357,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     warnDuplicatedRoutes(routeTree)
     warnDeprecatedDefaultViews(routeTree)
     const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
-    const aliasWarns = generateAliasWarnings(routeTree)
+    const aliasWarns = generateAliasWarnings(routeTree.root)
 
     const hmr = ts`
 export function handleHotUpdate(_router, _hotUpdateCallback) {
@@ -397,7 +397,7 @@ if (import.meta.hot) {
     const importsMap = new ImportsMap()
 
     const routeList = `export const routes = ${generateRouteRecords(
-      routeTree,
+      routeTree.root,
       options,
       importsMap
     )}\n`
@@ -456,13 +456,17 @@ if (import.meta.hot) {
 
   function generateDTS() {
     if (options.experimental.paramParsers?.dir.length) {
-      warnMissingParamParsers(routeTree, paramParsersMap)
+      warnMissingParamParsers(routeTree.root, paramParsersMap)
     }
 
     const autoRoutes = _generateDTS({
       routesModule: MODULE_ROUTES_PATH,
-      routeNamedMap: generateRouteNamedMap(routeTree, options, paramParsersMap),
-      routeFileInfoMap: generateRouteFileInfoMap(routeTree, {
+      routeNamedMap: generateRouteNamedMap(
+        routeTree.root,
+        options,
+        paramParsersMap
+      ),
+      routeFileInfoMap: generateRouteFileInfoMap(routeTree.root, {
         root,
       }),
       paramsTypesDeclaration:
@@ -485,7 +489,7 @@ if (import.meta.hot) {
       logger.timeLog('writeConfigFiles', 'beforeWriteFiles()')
     }
 
-    logTree(routeTree, logger.log)
+    logTree(routeTree.root, logger.log)
     invalidateStaleRouteProps()
     if (dts) {
       const content = generateDTS()

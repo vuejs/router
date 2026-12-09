@@ -16,7 +16,10 @@ VueRouter({
   },
 
   beforeWriteFiles(root) {
-    root.insert('/from-root', path.join(__dirname, './src/pages/index.vue'))
+    root.insertRoute(
+      '/from-root',
+      path.join(__dirname, './src/pages/index.vue')
+    )
   },
 })
 ```

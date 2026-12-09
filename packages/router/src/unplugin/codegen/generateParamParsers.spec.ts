@@ -13,7 +13,7 @@ import {
   scanParamParserFiles,
   type ParamParsersMap,
 } from './generateParamParsers'
-import { PrefixTree } from '../core/tree'
+import { createRootTreeNode } from '../core/tree'
 import { DEFAULT_PARAM_PARSERS_OPTIONS, resolveOptions } from '../options'
 import { ImportsMap } from '../core/utils'
 import type { TreePathParam } from '../core/treeNodeValue'
@@ -27,7 +27,7 @@ const DEFAULT_OPTIONS = resolveOptions({})
 describe('warnMissingParamParsers', () => {
   mockWarn()
   it('shows no warnings for routes without param parsers', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users', 'users.vue')
     tree.insert('posts/[id]', 'posts/[id].vue')
 
@@ -37,7 +37,7 @@ describe('warnMissingParamParsers', () => {
   })
 
   it('shows no warnings for native parsers', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=int]', 'users/[id=int].vue')
     tree.insert('posts/[active=bool]', 'posts/[active=bool].vue')
     tree.insert('blog/[slug=string]', 'blog/[slug=string].vue')
@@ -48,7 +48,7 @@ describe('warnMissingParamParsers', () => {
   })
 
   it('warns for missing custom parsers', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
 
     const paramParsers: ParamParsersMap = new Map()
@@ -61,7 +61,7 @@ describe('warnMissingParamParsers', () => {
   })
 
   it('shows no warnings when custom parsers exist in map', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
 
     const paramParsers: ParamParsersMap = new Map([
@@ -82,7 +82,7 @@ describe('warnMissingParamParsers', () => {
 
 describe('collectMissingParamParsers', () => {
   it('returns empty array for routes without param parsers', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users', 'users.vue')
     tree.insert('posts/[id]', 'posts/[id].vue')
 
@@ -93,7 +93,7 @@ describe('collectMissingParamParsers', () => {
   })
 
   it('returns empty array for native parsers', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=int]', 'users/[id=int].vue')
     tree.insert('posts/[active=bool]', 'posts/[active=bool].vue')
     tree.insert('blog/[slug=string]', 'blog/[slug=string].vue')
@@ -105,7 +105,7 @@ describe('collectMissingParamParsers', () => {
   })
 
   it('collects missing custom parsers with route and file info', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
 
     const paramParsers: ParamParsersMap = new Map()
@@ -121,7 +121,7 @@ describe('collectMissingParamParsers', () => {
   })
 
   it('returns empty array when custom parsers exist in map', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
 
     const paramParsers: ParamParsersMap = new Map([
@@ -141,7 +141,7 @@ describe('collectMissingParamParsers', () => {
   })
 
   it('collects multiple missing parsers from different routes', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
     tree.insert('posts/[slug=slug]', 'posts/[slug=slug].vue')
 
@@ -164,7 +164,7 @@ describe('collectMissingParamParsers', () => {
 
 describe('collectUsedParamParserNames', () => {
   it('returns an empty set when no route references a parser', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users', 'users.vue')
     tree.insert('posts/[id]', 'posts/[id].vue')
 
@@ -172,7 +172,7 @@ describe('collectUsedParamParserNames', () => {
   })
 
   it('collects parser names from path params', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
     tree.insert('posts/[slug=slug]', 'posts/[slug=slug].vue')
 
@@ -180,14 +180,14 @@ describe('collectUsedParamParserNames', () => {
   })
 
   it('includes native parser names', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=int]', 'users/[id=int].vue')
 
     expect(collectUsedParamParserNames(tree)).toEqual(new Set(['int']))
   })
 
   it('collects parser names from query params', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const node = tree.insert('search', 'search.vue')
     node.setCustomRouteBlock('search.vue', {
       params: { query: { id: 'uuid' } },
@@ -197,7 +197,7 @@ describe('collectUsedParamParserNames', () => {
   })
 
   it('deduplicates parsers referenced multiple times', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
     tree.insert('teams/[id=uuid]', 'teams/[id=uuid].vue')
 
@@ -1139,7 +1139,7 @@ describe('isRawParamParserSource', () => {
 
 describe('hash param parsers', () => {
   it('discovers hash-only parsers and generates their result types', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const node = tree.insert('page', 'page.vue')
     node.setCustomRouteBlock('page.vue', {
       params: { hash: { section: 'section' } },

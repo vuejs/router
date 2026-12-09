@@ -1,14 +1,14 @@
-import type { PrefixTree } from '../core/tree'
+import type { TreeNode } from '../core/tree'
 import { isAbsolutePath, toStringLiteral } from '../utils'
 
 /**
  * Generates runtime warnings for aliases that are not absolute paths.
  *
- * @param tree - prefix tree to scan
+ * @param tree - root node of the route tree to scan
  *
  * @internal
  */
-export function generateAliasWarnings(tree: PrefixTree): string {
+export function generateAliasWarnings(tree: TreeNode): string {
   const warnings: string[] = []
 
   for (const node of tree.getChildrenDeepSorted()) {

@@ -1,5 +1,5 @@
 import { getDefinePageImportId } from '../core/moduleConstants'
-import { PrefixTree, type TreeNode } from '../core/tree'
+import { createRootTreeNode, type TreeNode } from '../core/tree'
 import { joinPath, type ImportsMap } from '../core/utils'
 import { type ResolvedOptions } from '../options'
 import { encodeImportIdentifierPart, toStringLiteral, ts } from '../utils'
@@ -26,7 +26,7 @@ interface GenerateRouteResolverState {
 const ROUTE_RECORD_VAR_PREFIX = '__route_'
 
 export function generateRouteResolver(
-  tree: PrefixTree,
+  tree: TreeNode,
   options: ResolvedOptions,
   importsMap: ImportsMap,
   paramParsersMap: ParamParsersMap
@@ -192,7 +192,7 @@ const ${varName} = normalizeRouteRecord(${routeRecordObject})
     for (const aliasPath of aliases) {
       const aliasVarName = `${ROUTE_RECORD_VAR_PREFIX}${state.id++}`
 
-      const tempTree = new PrefixTree(options)
+      const tempTree = createRootTreeNode(options)
       // FIXME: should always remove the first character since they all must start with a slash
       const strippedAlias = aliasPath.replace(/^\//, '')
       // TODO: allow the new file based syntax
