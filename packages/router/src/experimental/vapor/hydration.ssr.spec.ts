@@ -81,7 +81,12 @@ async function hydrate(
 
   // the server elements are adopted, none is created again
   expect(warn).not.toHaveBeenCalled()
-  expect([...host.querySelectorAll('*')]).toEqual(elements)
+  // compare by identity, not structurally (`toEqual`): a freshly created
+  // element with the same markup must fail hydration preservation. The length
+  // check catches extra or missing elements too.
+  const hydrated = [...host.querySelectorAll('*')]
+  expect(hydrated).toHaveLength(elements.length)
+  hydrated.forEach((element, i) => expect(element).toBe(elements[i]))
 
   const go = async (to: string) => {
     await client.router.push(to)
