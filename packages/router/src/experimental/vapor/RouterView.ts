@@ -10,6 +10,7 @@ import {
   onActivated,
   onMounted,
   onUnmounted,
+  queuePostFlushCb,
   watch,
   type Block,
   type VaporComponent,
@@ -102,7 +103,10 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
           (view.isMounted && !isFresh)
         ) {
           isFresh = true
-          nextTick(() => (isFresh = false))
+          // freshness ends with the render that created the view: a later
+          // render (e.g. a keyed branch change) creates a new instance
+          // instead of reusing this mounted one.
+          queuePostFlushCb(() => (isFresh = false))
           // only read ViewComponent: a new route record with the same
           // component must reuse the view
           view = createComponent(
