@@ -17,6 +17,7 @@ import type { TreeNodeValue } from './treeNodeValue'
 import type { CustomRouteBlock } from './customBlock'
 import { ESCAPED_TRAILING_SLASH_RE } from './utils'
 import type { RouteMeta } from '../../types'
+import { diagnostics } from '../diagnostics'
 
 /**
  * Parts used by MatcherPatternPathDynamic to match a route.
@@ -129,6 +130,10 @@ export class TreeNode {
     // _parent.vue is set on the current node to handle nesting
     // similar to nested.vue when we have a folder nested/
     if (segment === '_parent' && !tail) {
+      // the root is not a route: it cannot have a parent component
+      if (this.isRoot()) {
+        throw diagnostics.VUE_ROUTER_B0035({ routePath: path })
+      }
       // a parent can't be matched, equivalent to name: false unless
       // overridden by the user
       this.value.setOverride(CONVENTION_OVERRIDE_NAME, { name: false })

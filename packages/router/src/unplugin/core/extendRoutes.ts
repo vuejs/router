@@ -77,8 +77,9 @@ export class EditableTreeNode {
   /**
    * Adds a file like a page file of the `routesFolder`, relative to this route. Each segment of `routePath` creates
    * or reuses a route: missing parents are pass-through routes, existing ones keep their children. `[id]`,
-   * `(group)`, named views (`@name`), `_parent` and dot nesting are handled like in page files. The route cannot use
-   * `definePage()` and is not watched: `filePath` can be the file of a scanned page without side effects.
+   * `(group)`, named views (`@name`), `_parent` and dot nesting are handled like in page files. A `_parent` file must
+   * be inside a route: it is rejected at the root. The route cannot use `definePage()` and is not watched: `filePath`
+   * can be the file of a scanned page without side effects.
    *
    * @param routePath - path of the file relative to this route, without the extension, e.g. `users/[id]`. It cannot
    * start with a `/`.

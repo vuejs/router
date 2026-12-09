@@ -161,6 +161,16 @@ describe('EditableTreeNode', () => {
       expect(admin.component).toBe('admin.vue')
     })
 
+    it('rejects a root _parent', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const root = new EditableTreeNode(tree)
+
+      expect(() => root.insertFile('_parent', 'layout.vue')).toThrow(/root/)
+      expect('VUE_ROUTER_B0035').toHaveBeenWarned()
+      expect(tree.isRoot()).toBe(true)
+      expect(root.children).toEqual([])
+    })
+
     it('reuses existing nodes and keeps their children', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)
       tree.insert('admin/users', 'admin/users.vue')

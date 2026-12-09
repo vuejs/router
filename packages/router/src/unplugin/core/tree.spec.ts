@@ -2171,6 +2171,15 @@ describe('Tree', () => {
   })
 
   describe('_parent convention', () => {
+    it('rejects a _parent file at the root', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+
+      expect(() => tree.insert('_parent', '_parent.vue')).toThrow(/root/)
+      expect('VUE_ROUTER_B0035').toHaveBeenWarned()
+      expect(tree.isRoot()).toBe(true)
+      expect(tree.children.size).toBe(0)
+    })
+
     it('handles _parent.vue as parent component', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)
       tree.insert('admin/_parent', 'admin/_parent.vue')
@@ -2681,20 +2690,5 @@ describe('createRouteTree', () => {
     expect(tree.insert('users/[id]', 'users/[id].vue').fullPath).toBe(
       '/users/:id'
     )
-  })
-
-  it('clears a root _parent file', () => {
-    const tree = createRouteTree()
-    const root = tree.insert('_parent', '_parent.vue')
-    root.setCustomRouteBlock('_parent.vue', { meta: { auth: true } })
-    root.setDefinePageImport('_parent.vue', true)
-    tree.clear()
-    const node = tree.insert('index', 'index.vue')
-    expect(node.parent).toBe(root)
-    expect(root.isRoot()).toBe(true)
-    expect(root.metaAsObject).toEqual({})
-    expect(root.needsDefinePageImport).toBe(false)
-    expect(node.fullPath).toBe('/')
-    expect(node.name).toBe('/')
   })
 })
