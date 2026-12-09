@@ -57,7 +57,7 @@ The plugin scans only the top level of each folder (no nested folders). Use `inc
 | `string` |  ✅  |  ✅   |  ✅  | `string`  |
 
 - `int` accepts only safe integers (`42`, `-1`). Floats, empty values, and other text do not match.
-- `bool` accepts `true` and `false` (case-insensitive). In the query, a key without a value (`?flag`) is `true`.
+- `bool` accepts `true` and `false` (case-insensitive). In the query, a key without a value (`?flag` or `?flag=`) is `true`.
 - `string` is the default param parser and does nothing. It's equivalent to not setting the parser.
 
 A custom parser with the same file name as a built-in one (e.g. `src/params/int.ts`) replaces it.
@@ -127,7 +127,7 @@ Below, the result is always a `Set<string>`, regardless of whether the URL provi
 What `get` receives depends on where you use the parser:
 
 - Path param: a `string`, `null` for an absent optional param, or a `string[]` for a repeatable param (`[]` when it is absent).
-- Query param: always an array (`[]` when the key is absent). If the key is absent and the param has a `default`, `get` is not called. The plugin always uses `format: 'array'` for raw parsers. If you set `format: 'value'`, it ignores it and logs a warning when the app starts.
+- Query param: always an array of strings (`[]` when the key is absent). A key without a value (`?k`) gives `['']`. If the key is absent and the param has a `default`, `get` is not called. The plugin always uses `format: 'array'` for raw parsers. If you set `format: 'value'`, it ignores it and logs a warning when the app starts.
 
 ```ts
 // src/params/test-set.ts
@@ -137,9 +137,7 @@ import { defineParamParserRaw } from 'vue-router/experimental'
 export const parser = defineParamParserRaw<Set<string>>({
   get: value => {
     if (value == null) return new Set()
-    return new Set(
-      Array.isArray(value) ? value.filter(v => v != null) : [value]
-    )
+    return new Set(Array.isArray(value) ? value : [value])
   },
   set: value => [...value],
 })
@@ -152,9 +150,7 @@ While you can also return `null`, `undefined`, or a simple _string_ from `set`, 
 export const parser = defineParamParserRaw<Set<string>>({
   get: value => {
     if (value == null) return new Set()
-    return new Set(
-      Array.isArray(value) ? value.filter(v => v != null) : [value]
-    )
+    return new Set(Array.isArray(value) ? value : [value])
   },
   // empty Set → [] → param omitted, single → ['one'], many → ['a', 'b']
   set: value => [...value],
@@ -163,11 +159,11 @@ export const parser = defineParamParserRaw<Set<string>>({
 
 Here is a table of the different meaningful combinations of return values from `set` and how the router treats them for path and query params:
 
-| `set` returns        | Path param                | Query param                                                               |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------- |
-| `null` / `undefined` | param is omitted          | param is omitted (`undefined`) or rendered without a value (`null`, `?k`) |
-| `string`             | single segment (`/value`) | single entry (`?k=value`)                                                 |
-| `string[]`           | repeatable (`/a/b/c`)     | repeated entries (`?k=a&k=b`)                                             |
+| `set` returns        | Path param                | Query param                   |
+| -------------------- | ------------------------- | ----------------------------- |
+| `null` / `undefined` | param is omitted          | param is omitted              |
+| `string`             | single segment (`/value`) | single entry (`?k=value`)     |
+| `string[]`           | repeatable (`/a/b/c`)     | repeated entries (`?k=a&k=b`) |
 
 :::
 
@@ -286,10 +282,10 @@ Options per query field:
 
 - `parser`: parser name (from `src/params/*`). Omit for raw string.
 - `format`: `'value'` (single, takes the **last** value if the URL has several) or `'array'`.
-- `default`: value or `() => value` used when the param is missing, when `get` throws, or when `get` returns `undefined` or `null` (e.g. `int` with `?page`, a key without a value).
+- `default`: value or `() => value` used when the param is missing, when `get` throws (e.g. `int` with `?page`, a key without a value), or when `get` returns `undefined` or `null`.
 - `required`: rejects the match in these same cases instead. You cannot use it with `default`.
 
-Without `default` or `required`, a missing `format: 'value'` param is `undefined` and a `null` result stays `null` (e.g. `route.params.page` is `number | null | undefined`). The parser can give `?key` a meaning: `bool` turns `?active` into `true`.
+Without `default` or `required`, a missing or invalid `format: 'value'` param is `undefined` (e.g. `route.params.page` is `number | undefined`). `get` receives `''` for a key without a value, so the parser can give it a meaning: `bool` turns `?active` into `true`.
 
 A `format: 'array'` param is never `undefined`. When `get` throws:
 

@@ -192,25 +192,15 @@ export function EXPERIMENTAL_generateRouteParams(
             return `${paramName}: ${extractedType}`
           }
 
-          // a null result (e.g. `?key`) uses the default or misses if required,
-          // otherwise it stays null
-          const hasFallback = param.required || hasTreeParamDefault(param)
-          if (isRawParser) {
-            if (hasFallback) {
-              const excluded =
-                hasTreeParamDefault(param) &&
-                mayDefaultBeNull(param.defaultValue!)
-                  ? 'undefined'
-                  : 'null | undefined'
-              extractedType = `Exclude<${type}, ${excluded}> /* raw param parser */`
-            }
-          } else if (!isRepeatable && !hasFallback) {
-            if (type?.startsWith('Param_')) {
-              extractedType = `Exclude<${type}, unknown[]>`
-            } else if (type !== 'boolean') {
-              // bool turns `?key` into true
-              extractedType += ' | null'
-            }
+          // a nullish result from a raw parser uses the default or misses if
+          // required. Other parsers only get strings, they never give null
+          if (isRawParser && (param.required || hasTreeParamDefault(param))) {
+            const excluded =
+              hasTreeParamDefault(param) &&
+              mayDefaultBeNull(param.defaultValue!)
+                ? 'undefined'
+                : 'null | undefined'
+            extractedType = `Exclude<${type}, ${excluded}> /* raw param parser */`
           }
 
           // Array params (raw parsers are always arrays at runtime) fall back

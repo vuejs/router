@@ -424,14 +424,14 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
   // stays null
   it.each([
     // parser, type, isRaw, neither, with default or required
-    ['int', 'number', false, 'number | null | undefined', 'number'],
+    ['int', 'number', false, 'number | undefined', 'number'],
     ['bool', 'boolean', false, 'boolean | undefined', 'boolean'],
-    [null, null, false, 'string | null | undefined', 'string'],
+    [null, null, false, 'string | undefined', 'string'],
     [
       'plain',
       'Param_plain',
       false,
-      'Exclude<Param_plain, unknown[]> | undefined',
+      'Exclude<Param_plain, unknown[] | null> | undefined',
       'Exclude<Param_plain, unknown[] | null>',
     ],
     [
@@ -563,7 +563,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         makeParsersMap('plain', false)
       )
       expect(result).toBe(
-        "{ 'test': Exclude<Param_plain, unknown[]> | undefined }"
+        "{ 'test': Exclude<Param_plain, unknown[] | null> | undefined }"
       )
     })
 
@@ -576,7 +576,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         makeParsersMap('plain', false)
       )
       expect(result).toBe(
-        "{ 'test'?: Exclude<Param_plain, unknown[]> | undefined }"
+        "{ 'test'?: Exclude<Param_plain, unknown[] | null> | undefined }"
       )
     })
   })

@@ -13,7 +13,7 @@ describe('defineParamParserRaw', () => {
     expectTypeOf(parser.get(undefined)).toEqualTypeOf<number>()
     expectTypeOf(parser.get(null)).toEqualTypeOf<number>()
     expectTypeOf(parser.get('a')).toEqualTypeOf<number>()
-    expectTypeOf(parser.get(['a', null])).toEqualTypeOf<number>()
+    expectTypeOf(parser.get(['a'])).toEqualTypeOf<number>()
     expectTypeOf(parser.set(3)).toEqualTypeOf<MatcherQueryParamsValue>()
 
     // @ts-expect-error: number not in MatcherQueryParamsValue
@@ -44,7 +44,7 @@ describe('defineParamParserRaw', () => {
 
     expectTypeOf(parser.get('a')).toEqualTypeOf<Set<string>>()
     expectTypeOf(parser.get(null)).toEqualTypeOf<Set<string>>()
-    expectTypeOf(parser.get(['a', null])).toEqualTypeOf<Set<string>>()
+    expectTypeOf(parser.get(['a'])).toEqualTypeOf<Set<string>>()
 
     expectTypeOf(
       parser.set(new Set<string>())
@@ -106,7 +106,10 @@ describe('defineParamParser', () => {
     expectTypeOf(parserInferred.get).toBeCallableWith([])
     expectTypeOf(parserInferred.get).toBeCallableWith([''])
     expectTypeOf(parserInferred.get).toBeCallableWith(['a', 'b'])
-    expectTypeOf(parserInferred.get).toBeCallableWith([null])
+    expectTypeOf(parserInferred.get).toBeCallableWith(
+      // @ts-expect-error: query arrays have no null
+      [null]
+    )
     expectTypeOf(parserInferred.get).toBeCallableWith(
       // @ts-expect-error: no numbers
       [2]
@@ -148,7 +151,7 @@ describe('defineParamParser', () => {
     expectTypeOf(parser.get('2023-10-01')).toEqualTypeOf<Date | Date[] | null>()
     expectTypeOf(parser.get([])).toEqualTypeOf<Date | Date[] | null>()
     expectTypeOf(parser.get([''])).toEqualTypeOf<Date | Date[] | null>()
-    expectTypeOf(parser.get(['2023-10-01', null])).toEqualTypeOf<
+    expectTypeOf(parser.get(['2023-10-01'])).toEqualTypeOf<
       Date | Date[] | null
     >()
   })

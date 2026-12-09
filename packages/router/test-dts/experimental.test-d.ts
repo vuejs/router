@@ -189,9 +189,7 @@ describe('query params', () => {
 
 describe('route.query', () => {
   it('can be undefined for a missing key', () => {
-    expectTypeOf(useRoute().query.q).toEqualTypeOf<
-      (string | null)[] | undefined
-    >()
+    expectTypeOf(useRoute().query.q).toEqualTypeOf<string[] | undefined>()
   })
 })
 
