@@ -23,6 +23,7 @@ import { toStringLiteral, ts } from '../utils'
 import { generateRouteResolver } from '../codegen/generateRouteResolver'
 import {
   generateDuplicatedRoutesWarnings,
+  warnDeprecatedDefaultViews,
   warnDuplicatedRoutes,
 } from '../codegen/generateDuplicateRoutesWarnings'
 import { generateAliasWarnings } from '../codegen/generateAliasWarnings'
@@ -354,6 +355,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     }
 
     warnDuplicatedRoutes(routeTree)
+    warnDeprecatedDefaultViews(routeTree)
     const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
     const aliasWarns = generateAliasWarnings(routeTree)
 
@@ -443,6 +445,7 @@ if (import.meta.hot) {
     }
 
     warnDuplicatedRoutes(routeTree)
+    warnDeprecatedDefaultViews(routeTree)
     const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
 
     const newAutoRoutes = `${imports}${routeDupsWarns}\n${routeList}${hmr}\n`

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   generateDuplicatedRoutesWarnings,
+  warnDeprecatedDefaultViews,
   warnDuplicatedRoutes,
 } from './generateDuplicateRoutesWarnings'
 import { PrefixTree } from '../core/tree'
@@ -22,7 +23,31 @@ describe('warnDuplicatedRoutes', () => {
     expect(
       'Another file replaces "nested.vue" in the same route, so it is never used.'
     ).toHaveBeenWarned()
-    expect('fix: Remove "nested.vue".').toHaveBeenWarned()
+    expect(
+      'fix: Remove "nested.vue". Defining both a "_parent" file and a sibling file for the same route is deprecated; keep only the "_parent" file. Removing a file leaves the route tree inconsistent until the dev server restarts.'
+    ).toHaveBeenWarned()
+    expect(
+      'see: https://router.vuejs.org/errors/vue_router_b0032'
+    ).toHaveBeenWarned()
+  })
+
+  it('deprecates the explicit @default view suffix', () => {
+    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    tree.insert('foo', 'foo.vue')
+    tree.insert('foo@default', 'foo@default.vue')
+
+    warnDuplicatedRoutes(tree)
+    warnDeprecatedDefaultViews(tree)
+
+    expect(
+      'The "@default" view suffix in "foo@default.vue" is deprecated; use the plain file name instead.'
+    ).toHaveBeenWarned()
+    expect(
+      'The explicit "@default" view suffix in "foo@default.vue" is deprecated because the default view is already implied by the file name.'
+    ).toHaveBeenWarned()
+    expect(
+      'see: https://router.vuejs.org/errors/vue_router_b0033'
+    ).toHaveBeenWarned()
   })
 
   it('lists every file that creates the same route', () => {

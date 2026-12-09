@@ -130,7 +130,7 @@ export class TreeNode {
    * @param filePath - file path, must be a file (not a folder)
    */
   insert(path: string, filePath: string): TreeNode {
-    const { tail, segment, viewName } = splitFilePath(path)
+    const { tail, segment, viewName, explicitView } = splitFilePath(path)
 
     // _parent.vue is set on the current node to handle nesting
     // similar to nested.vue when we have a folder nested/
@@ -150,7 +150,13 @@ export class TreeNode {
 
     // we reached the end of the filePath, therefore it's a component
     if (!tail) {
-      if (!child._parentViews.has(viewName)) {
+      // `foo.vue` is preferred over `foo@default.vue`, so an explicit
+      // `@default` view only applies when no other file defines it
+      const isRedundantDefaultView =
+        explicitView &&
+        viewName === 'default' &&
+        child.value.components.has(viewName)
+      if (!child._parentViews.has(viewName) && !isRedundantDefaultView) {
         child.value.components.set(viewName, filePath)
       }
     } else {
@@ -858,8 +864,9 @@ function splitFilePath(filePath: string) {
   let viewName = 'default'
 
   const namedSeparatorPos = segment.indexOf('@')
+  const explicitView = namedSeparatorPos > 0
 
-  if (namedSeparatorPos > 0) {
+  if (explicitView) {
     viewName = segment.slice(namedSeparatorPos + 1)
     segment = segment.slice(0, namedSeparatorPos)
   }
@@ -868,5 +875,6 @@ function splitFilePath(filePath: string) {
     segment,
     tail,
     viewName,
+    explicitView,
   }
 }

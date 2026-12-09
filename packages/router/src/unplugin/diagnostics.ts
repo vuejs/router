@@ -203,13 +203,21 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         ]
           .filter(Boolean)
           .join(' '),
-      fix: (p: { files: string; replaced: string }) =>
+      fix: (p: { files: string; replaced: string; hint?: string }) =>
         [
           p.files && `Remove one of ${p.files} or give it a different path.`,
           p.replaced && `Remove ${p.replaced}.`,
+          p.hint,
         ]
           .filter(Boolean)
           .join(' '),
+      docs: 'https://router.vuejs.org/errors/vue_router_b0032',
+    },
+    VUE_ROUTER_B0033: {
+      why: (p: { file: string }) =>
+        `The explicit "@default" view suffix in "${p.file}" is deprecated because the default view is already implied by the file name.`,
+      fix: 'Remove the "@default" suffix from the file name.',
+      docs: 'https://router.vuejs.org/errors/vue_router_b0033',
     },
 
     // --- index.ts ---

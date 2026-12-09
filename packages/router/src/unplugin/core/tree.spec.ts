@@ -2381,9 +2381,25 @@ describe('Tree', () => {
         {
           fullPath: '/foo',
           files: [],
-          replaced: ['foo.vue'],
+          replaced: ['foo@default.vue'],
         },
       ])
+    })
+
+    it('uses the plain file over an explicit @default view', () => {
+      const first = new PrefixTree(RESOLVED_OPTIONS)
+      first.insert('foo@default', 'foo@default.vue')
+      expect(
+        first.insert('foo', 'foo.vue').value.components.get('default')
+      ).toBe('foo.vue')
+
+      const second = new PrefixTree(RESOLVED_OPTIONS)
+      second.insert('foo', 'foo.vue')
+      expect(
+        second
+          .insert('foo@default', 'foo@default.vue')
+          .value.components.get('default')
+      ).toBe('foo.vue')
     })
 
     it('does not report named views', () => {
@@ -2440,6 +2456,20 @@ describe('Tree', () => {
       expect(nested.value.components.get('default')).toBe('nested/_parent.vue')
       expect(nested.children.has('index')).toBe(true)
       expect(nested.children.has('other')).toBe(true)
+    })
+
+    it('does not restore the same-name file when removing _parent', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested', 'nested.vue')
+      tree.insert('nested/child', 'nested/child.vue')
+
+      tree.removeChild('nested/_parent.vue')
+
+      const nested = tree.children.get('nested')!
+      // nested.vue is still on disk but the tree is not rescanned
+      expect(nested.value.components.has('default')).toBe(false)
+      expect(nested.children.has('child')).toBe(true)
     })
 
     it('keeps _parent node when removing its last child', () => {

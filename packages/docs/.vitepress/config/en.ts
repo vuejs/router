@@ -187,6 +187,7 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
         },
         sidebarFileBasedRouting(),
         sidebarDataLoaders(),
+        sidebarErrors(),
         {
           text: 'Migration',
           items: [
@@ -239,6 +240,23 @@ function sidebarFileBasedRouting(): SidebarGroup {
       {
         text: 'URL Encoding 🧪',
         link: '/experimental/encoding',
+      },
+    ],
+  }
+}
+
+function sidebarErrors(): SidebarGroup {
+  return {
+    text: 'Errors',
+    items: [
+      { text: 'Overview', link: '/errors/' },
+      {
+        text: 'VUE_ROUTER_B0032',
+        link: '/errors/vue_router_b0032',
+      },
+      {
+        text: 'VUE_ROUTER_B0033',
+        link: '/errors/vue_router_b0033',
       },
     ],
   }
