@@ -1,7 +1,7 @@
 import { parse } from 'pathe'
 import { collectDuplicatedRoutes, type PrefixTree } from '../core/tree'
 import { trimExtension } from '../core/utils'
-import { mergeAllExtensions, type ResolvedOptions } from '../options'
+import { resolveOverridableOption, type ResolvedOptions } from '../options'
 import { diagnostics } from '../diagnostics'
 import { toStringLiteral } from '../utils'
 
@@ -10,29 +10,62 @@ const quoteList = (filePaths: string[]) =>
 
 const DEFAULT_VIEW_SUFFIX = '@default'
 
+type RouteExtensionsResolver = (filePath: string) => string[]
+
 /**
- * Extensions that can be removed from a file name, longest first so
- * multi-part extensions like `.page.vue` take precedence over `.vue`.
+ * Creates a resolver returning the extensions to remove from a file name.
+ * Route folders can override `extensions`, so each file must be normalized
+ * with the extensions of the folder that contains it, like `asRoutePath()`
+ * does.
  */
-function getRouteExtensions(options: ResolvedOptions): string[] {
-  return mergeAllExtensions(options).sort((a, b) => b.length - a.length)
+function createRouteExtensionsResolver(
+  options: ResolvedOptions
+): RouteExtensionsResolver {
+  const folders = options.routesFolder
+    .map(folder => ({
+      prefix: folder.src.endsWith('/') ? folder.src : folder.src + '/',
+      extensions: resolveOverridableOption(
+        options.extensions,
+        folder.extensions
+      ),
+    }))
+    // nested folders must be matched before their parents
+    .sort((a, b) => b.prefix.length - a.prefix.length)
+
+  return filePath => {
+    for (const folder of folders) {
+      if (filePath.startsWith(folder.prefix)) return folder.extensions
+    }
+
+    // files can be inserted without a routes folder, e.g. with createRouteTree()
+    return options.extensions
+  }
 }
 
 /**
  * Returns the file name without the configured route extensions, matching the
  * route name computed by `asRoutePath()`.
  */
-function getRouteFileName(filePath: string, extensions: string[]): string {
-  return trimExtension(parse(filePath).base, extensions)
+function getRouteFileName(
+  filePath: string,
+  getExtensions: RouteExtensionsResolver
+): string {
+  return trimExtension(parse(filePath).base, getExtensions(filePath))
 }
 
-const isParentFile = (filePath: string, extensions: string[]) => {
-  const name = getRouteFileName(filePath, extensions)
+const isParentFile = (
+  filePath: string,
+  getExtensions: RouteExtensionsResolver
+) => {
+  const name = getRouteFileName(filePath, getExtensions)
   return name === '_parent' || name.startsWith('_parent@')
 }
 
-const isExplicitDefaultFile = (filePath: string, extensions: string[]) => {
-  const name = getRouteFileName(filePath, extensions)
+const isExplicitDefaultFile = (
+  filePath: string,
+  getExtensions: RouteExtensionsResolver
+) => {
+  const name = getRouteFileName(filePath, getExtensions)
   return (
     name.length > DEFAULT_VIEW_SUFFIX.length &&
     name.endsWith(DEFAULT_VIEW_SUFFIX)
@@ -46,15 +79,15 @@ const isExplicitDefaultFile = (filePath: string, extensions: string[]) => {
 function duplicateHint(
   selected: string[],
   replaced: string[],
-  extensions: string[]
+  getExtensions: RouteExtensionsResolver
 ): string {
   const explicitDefaults = selected
     .concat(replaced)
-    .filter(filePath => isExplicitDefaultFile(filePath, extensions))
+    .filter(filePath => isExplicitDefaultFile(filePath, getExtensions))
 
   return [
-    selected.some(file => isParentFile(file, extensions)) &&
-      replaced.some(file => !isParentFile(file, extensions)) &&
+    selected.some(file => isParentFile(file, getExtensions)) &&
+      replaced.some(file => !isParentFile(file, getExtensions)) &&
       'Defining both a "_parent" file and a sibling file for the same route is deprecated; keep only the "_parent" file. Removing a file leaves the route tree inconsistent until the dev server restarts.',
     explicitDefaults.length > 0 &&
       `The "@default" view suffix in ${quoteList(explicitDefaults)} is deprecated; use the plain file name instead.`,
@@ -71,7 +104,7 @@ function duplicateHint(
  * @internal
  */
 export function warnDuplicatedRoutes(tree: PrefixTree): void {
-  const extensions = getRouteExtensions(tree.options)
+  const getExtensions = createRouteExtensionsResolver(tree.options)
   for (const { fullPath, files, replaced } of collectDuplicatedRoutes(tree)) {
     // files that are actually used by the route, including the ones that
     // replaced a sibling file in the same node
@@ -86,7 +119,7 @@ export function warnDuplicatedRoutes(tree: PrefixTree): void {
       fullPath,
       files: quoteList(files),
       replaced: quoteList(replaced),
-      hint: duplicateHint([...selected], replaced, extensions),
+      hint: duplicateHint([...selected], replaced, getExtensions),
     })
   }
 }
@@ -99,9 +132,9 @@ export function warnDuplicatedRoutes(tree: PrefixTree): void {
  * @internal
  */
 export function warnDeprecatedDefaultViews(tree: PrefixTree): void {
-  const extensions = getRouteExtensions(tree.options)
+  const getExtensions = createRouteExtensionsResolver(tree.options)
   for (const filePath of tree.map.keys()) {
-    if (isExplicitDefaultFile(filePath, extensions)) {
+    if (isExplicitDefaultFile(filePath, getExtensions)) {
       diagnostics.VUE_ROUTER_B0033({ file: filePath })
     }
   }
