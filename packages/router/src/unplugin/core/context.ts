@@ -21,7 +21,10 @@ import { definePageTransform, extractDefinePageInfo } from './definePage'
 import { EditableTreeNode } from './extendRoutes'
 import { toStringLiteral, ts } from '../utils'
 import { generateRouteResolver } from '../codegen/generateRouteResolver'
-import { generateDuplicatedRoutesWarnings } from '../codegen/generateDuplicateRoutesWarnings'
+import {
+  generateDuplicatedRoutesWarnings,
+  warnDuplicatedRoutes,
+} from '../codegen/generateDuplicateRoutesWarnings'
 import { generateAliasWarnings } from '../codegen/generateAliasWarnings'
 import { type FSWatcher, watch as fsWatch } from 'chokidar'
 import type { ParamParsersMap } from '../codegen/generateParamParsers'
@@ -350,6 +353,7 @@ export function createRoutesContext(options: ResolvedOptions) {
         '\n'
     }
 
+    warnDuplicatedRoutes(routeTree)
     const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
     const aliasWarns = generateAliasWarnings(routeTree)
 
@@ -438,6 +442,7 @@ if (import.meta.hot) {
       imports += '\n'
     }
 
+    warnDuplicatedRoutes(routeTree)
     const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
 
     const newAutoRoutes = `${imports}${routeDupsWarns}\n${routeList}${hmr}\n`

@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Options } from '../options'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import type { TreeNodeValueMatcherPart } from './tree'
-import {
-  collectDuplicatedRouteNodes,
-  createRouteTree,
-  PrefixTree,
-} from './tree'
+import { collectDuplicatedRoutes, createRouteTree, PrefixTree } from './tree'
 import { TreeNodeType, type TreePathParam } from './treeNodeValue'
 import { resolve } from 'pathe'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -2243,75 +2239,147 @@ describe('Tree', () => {
     })
 
     // https://github.com/vuejs/router/issues/2791
-    it('does not flag intentional same-URL routes as conflicts', () => {
+    it('reports records shadowed through a path override', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('settings', 'settings.vue')
-      const general = tree.insert('settings/general', 'settings/general.vue')
-      general.setCustomRouteBlock('settings/general.vue', {
-        name: 'settings-general',
-        meta: { full: true },
-      })
-      general.setDefinePageImport('settings/general.vue', true)
+      tree.insert('settings/general', 'settings/general.vue')
+      tree
+        .insert('settings.overlay', 'settings.overlay.vue')
+        .setCustomRouteBlock('settings.overlay.vue', { path: '/settings' })
+      tree.insert('settings.overlay/general', 'settings.overlay/general.vue')
 
-      // an overlay version of the same URL, `path` is overridden to /settings
-      const overlay = tree.insert('settings.overlay', 'settings.overlay.vue')
-      overlay.setCustomRouteBlock('settings.overlay.vue', { path: '/settings' })
-      overlay.setDefinePageImport('settings.overlay.vue', true)
-      const overlayGeneral = tree.insert(
-        'settings.overlay/general',
-        'settings.overlay/general.vue'
-      )
-      overlayGeneral.setCustomRouteBlock('settings.overlay/general.vue', {
-        name: 'settings-general-overlay',
-        meta: { overlay: true },
-      })
-      overlayGeneral.setDefinePageImport('settings.overlay/general.vue', true)
-
-      expect(general).not.toBe(overlayGeneral)
-      expect(collectDuplicatedRouteNodes(tree)).toEqual([])
-    })
-
-    it('collects conflicts across route groups', () => {
-      const tree = new PrefixTree(RESOLVED_OPTIONS)
-      const foo = tree.insert('foo', 'foo.vue')
-      const groupedFoo = tree.insert('(group)/foo', '(group)/foo.vue')
-      const overriddenFoo = tree.insert('other/foo', 'other/foo.vue')
-      overriddenFoo.setCustomRouteBlock('other/foo.vue', { path: '/foo' })
-
-      expect(collectDuplicatedRouteNodes(tree)).toEqual([
-        [
-          { filePath: 'foo.vue', node: foo },
-          { filePath: '(group)/foo.vue', node: groupedFoo },
-        ],
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/settings',
+          matched: ['settings.vue'],
+          shadowed: ['settings.overlay.vue'],
+          replaced: [],
+        },
+        {
+          fullPath: '/settings/general',
+          matched: ['settings/general.vue'],
+          shadowed: ['settings.overlay/general.vue'],
+          replaced: [],
+        },
       ])
     })
 
-    it('does not flag named views as conflicts', () => {
+    it('reports files with the same path override', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('a', 'a.vue').setCustomRouteBlock('a.vue', { path: '/x' })
+      tree.insert('b', 'b.vue').setCustomRouteBlock('b.vue', { path: '/x' })
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/x',
+          matched: ['a.vue'],
+          shadowed: ['b.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports records shadowed by a route group', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      // markers in the tree must not change the result
+      tree.insert('foo', 'foo.vue').setDefinePageImport('foo.vue', true)
+      tree.insert('(group)/foo', '(group)/foo.vue')
+      tree.insert('(group)/foo@header', '(group)/foo@header.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          matched: ['(group)/foo.vue', '(group)/foo@header.vue'],
+          shadowed: ['foo.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports records shadowed by an index route in a group', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('foo', 'foo.vue')
+      tree.insert('(group)/foo/index', '(group)/foo/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          matched: ['(group)/foo/index.vue'],
+          shadowed: ['foo.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports params that only differ by name', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('users/[id]', 'users/[id].vue')
+      tree.insert('users/[userId]', 'users/[userId].vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/users/:id',
+          matched: ['users/[id].vue'],
+          shadowed: ['users/[userId].vue'],
+          replaced: [],
+        },
+      ])
+    })
+
+    it('reports files replaced in the same view', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('foo', 'foo.vue')
+      tree.insert('foo@default', 'foo@default.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/foo',
+          matched: ['foo@default.vue'],
+          shadowed: [],
+          replaced: ['foo.vue'],
+        },
+      ])
+    })
+
+    it('does not report named views', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
       tree.insert('posts/index', 'posts/index.vue')
       tree.insert('posts/index@header', 'posts/index@header.vue')
 
-      expect(collectDuplicatedRouteNodes(tree)).toEqual([])
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
     })
 
-    it('collects _parent conflicts', () => {
+    it('reports the file replaced by _parent', () => {
       const tree = new PrefixTree(RESOLVED_OPTIONS)
-      const nested = tree.insert('nested', 'nested.vue')
-      const parent = tree.insert('nested/_parent', 'nested/_parent.vue')
+      tree.insert('nested', 'nested.vue')
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      // same URL as the parent but nested in it
       tree.insert('nested/index', 'nested/index.vue')
       tree.insert('nested/other', 'nested/other.vue')
 
-      expect(collectDuplicatedRouteNodes(tree)).toEqual([
-        [
-          {
-            filePath: 'nested.vue',
-            node: nested,
-          },
-          {
-            filePath: 'nested/_parent.vue',
-            node: parent,
-          },
-        ],
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/nested',
+          matched: ['nested/index.vue'],
+          shadowed: [],
+          replaced: ['nested.vue'],
+        },
+      ])
+    })
+
+    it('uses _parent over the same-name file inserted after it', () => {
+      const tree = new PrefixTree(RESOLVED_OPTIONS)
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      const nested = tree.insert('nested', 'nested.vue')
+
+      expect(nested.value.components.get('default')).toBe('nested/_parent.vue')
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/nested',
+          matched: ['nested/_parent.vue'],
+          shadowed: [],
+          replaced: ['nested.vue'],
+        },
       ])
     })
 

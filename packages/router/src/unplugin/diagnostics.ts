@@ -191,6 +191,32 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Rename the group file to "${p.group}/_parent.vue" so only its children are matched.`,
     },
 
+    // --- codegen/warnDuplicatedRoutes.ts ---
+    VUE_ROUTER_B0032: {
+      why: (p: {
+        fullPath: string
+        matched: string
+        shadowed: string
+        replaced: string
+      }) =>
+        [
+          `Conflicting files found for route "${p.fullPath}".`,
+          p.shadowed &&
+            `This URL never resolves to ${p.shadowed}: ${p.matched} matches it first.`,
+          p.replaced &&
+            `Another file replaces ${p.replaced} in the same route, so it is never used.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      fix: (p: { shadowed: string; replaced: string }) =>
+        [
+          p.shadowed && `Remove ${p.shadowed} or give it a different path.`,
+          p.replaced && `Remove ${p.replaced}.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+    },
+
     // --- index.ts ---
     VUE_ROUTER_B0030: {
       why: '`caseSensitive` will default to `true` in the next major.',

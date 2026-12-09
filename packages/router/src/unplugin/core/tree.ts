@@ -69,6 +69,14 @@ export class TreeNode {
   protected _needsDefinePageImport: Set<string> = new Set()
 
   /**
+   * View names set by a `_parent` file. They take precedence over a sibling
+   * file like `nested.vue`.
+   *
+   * @internal
+   */
+  _parentViews: Set<string> = new Set()
+
+  /**
    * Whether at least one component file uses `definePage()` with runtime properties (meta, props, etc.) that require a
    * `?definePage` import at build time.
    */
@@ -131,6 +139,7 @@ export class TreeNode {
       // overridden by the user
       this.value.setOverride(CONVENTION_OVERRIDE_NAME, { name: false })
       this.value.components.set(viewName, filePath)
+      this._parentViews.add(viewName)
       return this
     }
 
@@ -141,7 +150,9 @@ export class TreeNode {
 
     // we reached the end of the filePath, therefore it's a component
     if (!tail) {
-      child.value.components.set(viewName, filePath)
+      if (!child._parentViews.has(viewName)) {
+        child.value.components.set(viewName, filePath)
+      }
     } else {
       return child.insert(tail, filePath)
     }
@@ -274,6 +285,7 @@ export class TreeNode {
     // nested/_parent.vue is stored in the nested/ node
     if (segment === '_parent' && !tail) {
       this.value.components.delete(viewName)
+      this._parentViews.delete(viewName)
       return
     }
 
@@ -664,6 +676,7 @@ export class PrefixTree extends TreeNode {
       this.options.treeNodeOptions || this.options.pathParser
     )
     this._needsDefinePageImport.clear()
+    this._parentViews.clear()
   }
 
   /**
@@ -687,6 +700,7 @@ export class PrefixTree extends TreeNode {
       for (const [viewName, componentPath] of components) {
         if (componentPath === filePath) {
           components.delete(viewName)
+          node._parentViews.delete(viewName)
           break
         }
       }
@@ -752,70 +766,89 @@ export function createRouteTree(
 }
 
 /**
- * Conflict between files that create the same route. This can happen for a
- * variety of reasons depending on user's config. One example is
- * `nested/_parent.vue` + `nested.vue`: only `nested/_parent.vue` is valid.
+ * Files that create records for the same URL.
  *
  * @internal
  */
-export interface DuplicatedRouteConflict {
-  node: TreeNode
-  filePath: string
+export interface DuplicatedRoute {
+  /**
+   * URL shared by the records.
+   */
+  fullPath: string
+  /**
+   * Files of the record that the URL resolves to.
+   */
+  matched: string[]
+  /**
+   * Files of records that the URL never resolves to because another record
+   * matches it first.
+   */
+  shadowed: string[]
+  /**
+   * Files that another file replaced in the same record (e.g. `nested.vue`
+   * replaced by `nested/_parent.vue`). They are never used.
+   */
+  replaced: string[]
 }
 
 /**
- * Returns a list of tree nodes that create the same route, the last one in the
- * list is the one that takes precedence. This is used to warn about duplicated
- * routes.
+ * Returns the URLs created by more than one record or file. The order of the
+ * generated routes decides which record matches a URL: the first one wins,
+ * unless a record nested in it has the same URL (e.g. `nested/index.vue`).
  *
  * @param tree - prefix tree to scan
  */
-export function collectDuplicatedRouteNodes(
-  tree: PrefixTree
-): DuplicatedRouteConflict[][] {
-  const seen = new Map<string, DuplicatedRouteConflict[]>()
-
-  // by reading through the map, we get every node that was added to the tree
+export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
+  const filesByNode = new Map<TreeNode, string[]>()
   for (const [filePath, node] of tree.map) {
-    const key = `${node.fullPath}::${node.toString()}`
-    let nodes = seen.get(key)
-    if (!nodes) {
-      nodes = []
-      seen.set(key, nodes)
-    }
-    nodes.push({ filePath, node })
+    filesByNode.set(node, [...(filesByNode.get(node) || []), filePath])
   }
 
-  const hasPathOverride = (node: TreeNode) => {
-    while (!node.isRoot()) {
-      if (node.value.overrides.path != null) return true
-      node = node.parent!
+  // same order as the generated routes
+  const nodesByUrl = new Map<string, TreeNode[]>()
+  const visit = (node: TreeNode) => {
+    if (filesByNode.has(node)) {
+      // param names do not change which URLs a record matches
+      const url = node.fullPath.replace(/:\w+/g, ':')
+      nodesByUrl.set(url, [...(nodesByUrl.get(url) || []), node])
     }
-    return false
+    node.getChildrenSorted().forEach(visit)
+  }
+  visit(tree)
+
+  const duplicates: DuplicatedRoute[] = []
+  for (const nodes of nodesByUrl.values()) {
+    let winner = nodes[0]
+    const shadowed: string[] = []
+    const replaced: string[] = []
+    for (const node of nodes) {
+      const used = [...node.value.components.values()]
+      if (node !== winner) {
+        if (isAncestor(winner, node)) winner = node
+        else shadowed.push(...used)
+      }
+      replaced.push(
+        ...filesByNode.get(node)!.filter(file => !used.includes(file))
+      )
+    }
+    if (shadowed.length || replaced.length) {
+      duplicates.push({
+        fullPath: winner.fullPath,
+        matched: [...winner.value.components.values()],
+        shadowed,
+        replaced,
+      })
+    }
   }
 
-  // a file still referenced by the node won over the ones it overwrote
-  const takesPrecedence = ({ node, filePath }: DuplicatedRouteConflict) =>
-    Array.from(node.value.components.values()).includes(filePath) ? 1 : 0
+  return duplicates
+}
 
-  return (
-    Array.from(seen.values())
-      // An explicit path can intentionally create multiple records for the
-      // same URL. Keep detecting convention-based collisions such as groups.
-      .map(nodes =>
-        new Set(nodes.map(({ node }) => node)).size === 1
-          ? nodes
-          : nodes.filter(({ node }) => !hasPathOverride(node))
-      )
-      .filter(
-        nodes =>
-          nodes.length > 0 && nodes.length > nodes[0].node.value.components.size
-      )
-      // put the one that takes precedence at the end of the list
-      .map(nodes =>
-        nodes.toSorted((a, b) => takesPrecedence(a) - takesPrecedence(b))
-      )
-  )
+function isAncestor(ancestor: TreeNode, node: TreeNode): boolean {
+  for (let n = node.parent; n; n = n.parent) {
+    if (n === ancestor) return true
+  }
+  return false
 }
 
 /**
