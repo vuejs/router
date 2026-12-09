@@ -44,18 +44,13 @@ describe('parseQuery', () => {
     })
   })
 
-  it('parses empty values as null', () => {
-    expect(parseQuery('e&b&c=a')).toEqual({
-      e: [null],
-      b: [null],
+  it('parses keys without a value as empty strings', () => {
+    expect(parseQuery('e&b=&c=a')).toEqual({
+      e: [''],
+      b: [''],
       c: ['a'],
     })
-  })
-
-  it('parses empty values as null in arrays', () => {
-    expect(parseQuery('e&e&e=a')).toEqual({
-      e: [null, null, 'a'],
-    })
+    expect(parseQuery('e&e=&e=a')).toEqual({ e: ['', '', 'a'] })
   })
 
   it('decodes array values in query', () => {
@@ -113,10 +108,6 @@ describe('normalizeQuery', () => {
     expect(normalizeQuery({ a: undefined, b: 'x' })).toEqual({ b: ['x'] })
   })
 
-  it('wraps null values in an array', () => {
-    expect(normalizeQuery({ a: null })).toEqual({ a: [null] })
-  })
-
   it('coerces numbers to strings', () => {
     expect(normalizeQuery({ a: 1 })).toEqual({ a: ['1'] })
   })
@@ -126,22 +117,19 @@ describe('normalizeQuery', () => {
   })
 
   it('coerces values inside arrays', () => {
-    expect(normalizeQuery({ a: [1, 'x', null] })).toEqual({
-      a: ['1', 'x', null],
+    expect(normalizeQuery({ a: [1, 'x', ''] })).toEqual({
+      a: ['1', 'x', ''],
     })
   })
 
-  it('replaces undefined with null inside arrays', () => {
-    expect(normalizeQuery({ a: [undefined, 'x'] })).toEqual({
-      a: [null, 'x'],
-    })
+  it('removes nullish values', () => {
+    // param parsers can return null
+    const query = { a: null, b: [null, 'x', undefined], c: [null] } as any
+    expect(normalizeQuery(query)).toEqual({ b: ['x'] })
   })
 
   it('removes empty arrays and keeps nonempty arrays', () => {
-    expect(normalizeQuery({ a: ['x'], b: [], c: [null] })).toEqual({
-      a: ['x'],
-      c: [null],
-    })
+    expect(normalizeQuery({ a: ['x'], b: [] })).toEqual({ a: ['x'] })
   })
 
   it('handles empty / undefined input', () => {

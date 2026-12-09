@@ -362,12 +362,9 @@ export type MatcherParamsFormatted = Record<string, unknown>
 export type EmptyParams = Record<PropertyKey, never>
 
 /**
- * Possible values for query params in a matcher.
+ * Possible values for query params in a matcher. A nullish value is a missing
+ * key.
  */
-export type MatcherQueryParamsValue =
-  | string
-  | null
-  | undefined
-  | Array<string | null>
+export type MatcherQueryParamsValue = string | string[] | null | undefined
 
 export type MatcherQueryParams = Record<string, MatcherQueryParamsValue>

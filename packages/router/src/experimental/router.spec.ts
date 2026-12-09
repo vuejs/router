@@ -657,27 +657,21 @@ describe('Experimental Router', () => {
 
   it('warns when a raw query value is not an array', async () => {
     const { router } = await newRouter()
-    await router.push({ path: '/', query: { a: '1', b: 2, c: null } })
-    expect(router.currentRoute.value.query).toEqual({
-      a: ['1'],
-      b: ['2'],
-      c: [null],
-    })
-    expect('VUE_ROUTER_D0002').toHaveBeenWarnedTimes(3)
+    await router.push({ path: '/', query: { a: '1', b: 2 } })
+    expect(router.currentRoute.value.query).toEqual({ a: ['1'], b: ['2'] })
+    expect('VUE_ROUTER_D0002').toHaveBeenWarnedTimes(2)
   })
 
   it('does not warn with array or undefined raw query values', async () => {
     const { router } = await newRouter()
-    await router.push({ path: '/', query: { a: ['1', 2, null], b: undefined } })
-    expect(router.currentRoute.value.query).toEqual({ a: ['1', '2', null] })
-    await router.push('/?q=1&q')
-    expect(router.currentRoute.value.query).toEqual({ q: ['1', null] })
+    await router.push({ path: '/', query: { a: ['1', 2], b: undefined } })
+    expect(router.currentRoute.value.query).toEqual({ a: ['1', '2'] })
   })
 
   it.each([
     { value: [], query: {}, fullPath: '/' },
     { value: undefined, query: {}, fullPath: '/' },
-    { value: [null], query: { a: [null] }, fullPath: '/?a' },
+    { value: [''], query: { a: [''] }, fullPath: '/?a=' },
   ])(
     'resolves query $value consistently with its fullPath',
     async ({ value, query, fullPath }) => {
@@ -698,6 +692,16 @@ describe('Experimental Router', () => {
     const { router } = await newRouter()
     await router.push('/')
     const failure = await router.push({ path: '/', query: { a: [] } })
+    expect(isNavigationFailure(failure, NavigationFailureType.duplicated)).toBe(
+      true
+    )
+  })
+
+  it('treats a query key without a value as an empty string', async () => {
+    const { router } = await newRouter()
+    await router.push('/?q')
+    expect(router.currentRoute.value.query).toEqual({ q: [''] })
+    const failure = await router.push('/?q=')
     expect(isNavigationFailure(failure, NavigationFailureType.duplicated)).toBe(
       true
     )
