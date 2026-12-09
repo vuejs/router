@@ -364,6 +364,33 @@ describe('Vapor RouterView', () => {
       expect(setups).toBe(2)
     })
 
+    it('creates a new view when its key changes during the creation flush', async () => {
+      let setups = 0
+      const viewKey = ref(0)
+      let keyChanged = false
+      const A = page('A', undefined, () => {
+        setups++
+        onMounted(() => {
+          // change the key before the creation flush is over
+          if (!keyChanged) {
+            keyChanged = true
+            viewKey.value++
+          }
+        })
+      })
+      const { go } = await setup(
+        [{ path: '/a', component: A }],
+        `<RouterView v-slot="{ Component }">
+          <component v-if="Component" :is="Component" :key="viewKey" />
+        </RouterView>`,
+        () => ({ viewKey })
+      )
+      await go('/a')
+      expect(dom()).toBe('A /a')
+      // the keyed branch change must not reuse the mounted view
+      expect(setups).toBe(2)
+    })
+
     it('Component is undefined without a match', async () => {
       await setup(
         [],
