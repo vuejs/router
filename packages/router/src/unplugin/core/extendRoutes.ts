@@ -1,7 +1,7 @@
 import { type RouteMeta } from '../../types'
 import { isAbsolutePath } from '../utils'
 import { type CustomRouteBlock } from './customBlock'
-import { TreeNode } from './tree'
+import type { TreeNode } from './tree'
 import { diagnostics } from '../diagnostics'
 
 /**
@@ -87,15 +87,12 @@ export class EditableTreeNode {
    */
   insertFile(routePath: string, filePath: string): EditableTreeNode {
     if (isAbsolutePath(routePath)) {
-      throw diagnostics.VUE_ROUTER_B0032({
+      throw diagnostics.VUE_ROUTER_B0034({
         routePath,
         fullPath: this.node.fullPath,
       })
     }
-    // skip PrefixTree.insert(): its file map is only for the watched page files
-    return new EditableTreeNode(
-      TreeNode.prototype.insert.call(this.node, routePath, filePath)
-    )
+    return new EditableTreeNode(this.node.insert(routePath, filePath))
   }
 
   /**

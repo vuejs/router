@@ -1,9 +1,9 @@
 import { relative } from 'pathe'
-import type { PrefixTree, TreeNode } from '../core/tree'
+import type { TreeNode } from '../core/tree'
 import { formatMultilineUnion, toStringLiteral } from '../utils'
 
 export function generateRouteFileInfoMap(
-  node: PrefixTree,
+  node: TreeNode,
   {
     root,
   }: {

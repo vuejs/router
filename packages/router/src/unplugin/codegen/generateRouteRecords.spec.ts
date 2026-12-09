@@ -1,7 +1,7 @@
 import { basename } from 'pathe'
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '../core/tree'
-import { PrefixTree } from '../core/tree'
+import { createRootNode } from '../core/tree'
 import { resolveOptions } from '../options'
 import { generateRouteRecords } from './generateRouteRecords'
 import { ImportsMap } from '../core/utils'
@@ -21,7 +21,7 @@ describe('generateRouteRecord', () => {
   }
 
   it('works with an empty tree', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
 
     expect(generateRouteRecordSimple(tree)).toMatchInlineSnapshot(`
       "[
@@ -31,7 +31,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('skips routes for lone _parent files', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
 
     expect(generateRouteRecordSimple(tree)).toMatchInlineSnapshot(`
@@ -42,7 +42,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('keeps routes with _parent when children exist', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested/index', 'nested/index.vue')
 
@@ -50,7 +50,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('skips nested lone _parent files', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('users/index', 'users/index.vue')
     tree.insert('users/settings/_parent', 'users/settings/_parent.vue')
 
@@ -64,7 +64,7 @@ describe('generateRouteRecord', () => {
   // when beforeWriteFiles removes the only child of a wrapper node, the
   // wrapper must disappear too instead of emitting an empty route record
   it('drops the wrapper when its last child is deleted', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('home/user', 'home/user.vue')
     const leaf = tree.insert('home/component/foo', 'home/component/foo.vue')
     leaf.delete()
@@ -73,7 +73,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('works with some paths at root', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('a', 'a.vue')
     tree.insert('b', 'b.vue')
     tree.insert('c', 'c.vue')
@@ -81,7 +81,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('handles multiple named views', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
     tree.insert('foo@a', 'foo@a.vue')
     tree.insert('foo@b', 'foo@b.vue')
@@ -89,13 +89,13 @@ describe('generateRouteRecord', () => {
   })
 
   it('handles single named views', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('foo@a', 'foo@a.vue')
     expect(generateRouteRecordSimple(tree)).toMatchSnapshot()
   })
 
   it('generates valid definePage imports for any named view name', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
     tree.insert('foo@side-bar', 'foo@side-bar.vue')
     const node = tree.insert('foo@nav.top', 'foo@nav.top.vue')
@@ -118,7 +118,7 @@ describe('generateRouteRecord', () => {
   it.each(['webpack', 'rspack'] as const)(
     'keeps definePage imports away from vue-loader with %s',
     framework => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insert('foo', 'foo.vue').setDefinePageImport('foo.vue', true)
       tree.insert('bar', 'bar.tsx').setDefinePageImport('bar.tsx', true)
 
@@ -139,7 +139,7 @@ describe('generateRouteRecord', () => {
   )
 
   it('nested children', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('a/a', 'a/a.vue')
     tree.insert('a/b', 'a/b.vue')
     tree.insert('a/c', 'a/c.vue')
@@ -153,7 +153,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('adds children and name when folder and component exist', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('a/c', 'a/c.vue')
     tree.insert('b/c', 'b/c.vue')
     tree.insert('a', 'a.vue')
@@ -162,14 +162,14 @@ describe('generateRouteRecord', () => {
   })
 
   it('correctly names index files', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('index', 'index.vue')
     tree.insert('b/index', 'b/index.vue')
     expect(generateRouteRecordSimple(tree)).toMatchSnapshot()
   })
 
   it('handles non nested routes', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('users', 'users.vue')
     tree.insert('users/index', 'users/index.vue')
     tree.insert('users/other', 'users/other.vue')
@@ -183,7 +183,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('removes trailing slashes', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('users/index', 'users/index.vue')
     tree.insert('users/other', 'users/other.vue')
     tree.insert('nested', 'nested.vue')
@@ -193,7 +193,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('encodes special characters in path segments', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('my page', 'my page.vue')
     tree.insert('users/hello world', 'users/hello world.vue')
     tree.insert('café', 'café.vue')
@@ -201,7 +201,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('does not encode RFC 3986 valid path characters', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
 
     // @ character (common in profile/user routes)
     tree.insert('@profile', '@profile.vue')
@@ -221,7 +221,7 @@ describe('generateRouteRecord', () => {
       ...DEFAULT_OPTIONS,
       importMode: 'sync',
     })
-    const tree = new PrefixTree(options)
+    const tree = createRootNode(options)
     tree.insert('a', 'a.vue')
     tree.insert('b', 'b.vue')
     tree.insert('nested/file/c', 'nested/file/c.vue')
@@ -237,7 +237,7 @@ describe('generateRouteRecord', () => {
         basename(filepath) === 'a.vue' ? 'sync' : 'async',
     })
 
-    const tree = new PrefixTree(options)
+    const tree = createRootNode(options)
     tree.insert('a', 'a.vue')
     tree.insert('b', 'b.vue')
     tree.insert('nested/file/c', 'nested/file/c.vue')
@@ -249,7 +249,7 @@ describe('generateRouteRecord', () => {
 
   describe('names', () => {
     it('creates single word names', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insert('index', 'index.vue')
       tree.insert('about', 'about.vue')
       tree.insert('users/index', 'users/index.vue')
@@ -261,7 +261,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('creates multi word names', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insert('index', 'index.vue')
       tree.insert('my-users', 'my-users.vue')
       tree.insert('MyPascalCaseUsers', 'MyPascalCaseUsers.vue')
@@ -274,7 +274,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('works with nested views', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insert('index', 'index.vue')
       tree.insert('users', 'users.vue')
       tree.insert('users/index', 'users/index.vue')
@@ -285,7 +285,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('handles empty names', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('about', 'about.vue')
       node.setCustomRouteBlock('about', {
         name: '',
@@ -297,7 +297,7 @@ describe('generateRouteRecord', () => {
 
   describe('route block', () => {
     it('adds meta data', async () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('index', 'index.vue')
       node.setCustomRouteBlock('index', {
         meta: {
@@ -310,7 +310,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('merges multiple meta properties', async () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('index', 'index.vue')
       node.setCustomRouteBlock('index', {
         path: '/custom',
@@ -329,7 +329,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('merges regardless of order', async () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('index', 'index.vue')
       node.setCustomRouteBlock('index', {
         name: 'a',
@@ -353,7 +353,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('handles named views with empty route blocks', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('index', 'index.vue')
       const n2 = tree.insert('index@named', 'index@named.vue')
       expect(node).toBe(n2)
@@ -371,7 +371,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('merges alias properties', async () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('index', 'index.vue')
       node.setCustomRouteBlock('index', {
         alias: ['/one'],
@@ -384,7 +384,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('handles a single static alias', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users', {
         alias: ['/people'],
@@ -394,7 +394,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('handles multiple aliases', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('users', 'users.vue')
       node.setCustomRouteBlock('users', {
         alias: ['/people', '/members'],
@@ -404,7 +404,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('handles dynamic alias path', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('users/[id]', 'users/[id].vue')
       node.setCustomRouteBlock('users/[id]', {
         alias: ['/people/:id'],
@@ -414,7 +414,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('merges deep meta properties', async () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       const node = tree.insert('index', 'index.vue')
       node.setCustomRouteBlock('index', {
         meta: {
@@ -434,7 +434,7 @@ describe('generateRouteRecord', () => {
   })
 
   it('preserves backslashes in path overrides', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('test/[id]', 'test/[id].vue')
     const node = tree.insert('test/[id]/index', 'test/[id]/index.vue')
     node.setCustomRouteBlock('test/[id]/index', {
@@ -447,7 +447,7 @@ describe('generateRouteRecord', () => {
 
   describe('raw paths insertions', () => {
     it('works with raw paths', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insertParsedPath('a', 'a.vue')
       tree.insertParsedPath('b', 'b.vue')
       tree.insertParsedPath('c', 'c.vue')
@@ -455,7 +455,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('works with mixed nodes', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insertParsedPath('a', 'a.vue')
       tree.insert('b', 'b.vue')
       tree.insertParsedPath('c', 'c.vue')
@@ -463,7 +463,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('works with nested nodes', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insertParsedPath('a/b/c', 'a.vue')
       tree.insertParsedPath('a/b/d', 'a.vue')
       tree.insertParsedPath('a/d/c', 'a.vue')
@@ -471,7 +471,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('do not nest raw segments with file based', () => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       tree.insert('a/b', 'a/b.vue')
       // should be separated
       tree.insertParsedPath('a/b/c', 'a.vue')
@@ -479,7 +479,7 @@ describe('generateRouteRecord', () => {
     })
 
     it('dedupes sync imports for the same component', () => {
-      const tree = new PrefixTree(
+      const tree = createRootNode(
         resolveOptions({
           importMode: 'sync',
         })

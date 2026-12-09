@@ -69,7 +69,7 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     },
 
     // --- core/extendRoutes.ts ---
-    VUE_ROUTER_B0032: {
+    VUE_ROUTER_B0034: {
       why: (p: { routePath: string; fullPath: string }) =>
         `insertFile("${p.routePath}") received an absolute path, but it must be relative to "${p.fullPath}".`,
       fix: (p: { routePath: string }) =>

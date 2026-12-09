@@ -1,4 +1,4 @@
-import type { PrefixTree } from '../core/tree'
+import type { TreeNode } from '../core/tree'
 import { isAbsolutePath, toStringLiteral } from '../utils'
 
 /**
@@ -8,7 +8,7 @@ import { isAbsolutePath, toStringLiteral } from '../utils'
  *
  * @internal
  */
-export function generateAliasWarnings(tree: PrefixTree): string {
+export function generateAliasWarnings(tree: TreeNode): string {
   const warnings: string[] = []
 
   for (const node of tree.getChildrenDeepSorted()) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateRouteFileInfoMap } from './generateRouteFileInfoMap'
-import { PrefixTree } from '../core/tree'
+import { createRootNode } from '../core/tree'
 import { resolveOptions } from '../options'
 
 const DEFAULT_OPTIONS = resolveOptions({})
@@ -14,7 +14,7 @@ function formatExports(exports: string) {
 
 describe('generateRouteFileInfoMap', () => {
   it('works with some paths at root', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('index', 'src/pages/index.vue')
     tree.insert('a', 'src/pages/a.vue')
     tree.insert('b', 'src/pages/b.vue')
@@ -86,7 +86,7 @@ describe('generateRouteFileInfoMap', () => {
 │       └── verify-phone-number.vue
 └── (auth).vue
     */
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('(auth)', '(auth).vue')
     tree.insert('(auth)/another', '(auth)/another/index.vue')
     tree.insert('(auth)/deposit', '(auth)/deposit/index.vue')
@@ -266,7 +266,7 @@ describe('generateRouteFileInfoMap', () => {
 
   it('produces stable output for sibling group folders with same path', () => {
     const createTree = (insertionOrder: string[]) => {
-      const tree = new PrefixTree(DEFAULT_OPTIONS)
+      const tree = createRootNode(DEFAULT_OPTIONS)
       insertionOrder.forEach(route => {
         tree.insert(route, `${route}.vue`)
       })
@@ -289,7 +289,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('works with children', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'src/pages/parent.vue')
     tree.insert('parent/child', 'src/pages/parent/child.vue')
     expect(formatExports(generateRouteFileInfoMap(tree, { root: '' })))
@@ -317,7 +317,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('works with named views', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'src/pages/parent.vue')
     tree.insert('parent/child', 'src/pages/parent/child.vue')
     tree.insert('parent/child@test', 'src/pages/parent/child@test.vue')
@@ -355,7 +355,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('can reuse a component in different routes', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     // same component, two different routes (different from an alias)
     tree.insert('', 'index.vue')
     tree.insert('home', 'index.vue')
@@ -389,7 +389,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('does not contain routes without components', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('optional/[[id]]', 'optional/[[id]].vue')
     tree.insert(
       'optional-repeatable/[[id]]+',
@@ -429,7 +429,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('does not contain nested routes without components', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('parent', 'parent.vue')
     tree.insert('parent/optional/[[id]]', 'parent/optional/[[id]].vue')
     tree.insert(
@@ -481,7 +481,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('lists path param names owned by the file segment only', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('a.[b].c.[d]', 'src/pages/a.[b].c.[d].vue')
     tree.insert('users/[userId]', 'src/pages/users/[userId].vue')
     tree.insert(
@@ -523,7 +523,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('excludes both ancestor and descendant path params from each file', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('[a]', 'src/pages/[a].vue')
     tree.insert('[a]/[b]', 'src/pages/[a]/[b].vue')
     tree.insert('[a]/[b]/[c]', 'src/pages/[a]/[b]/[c].vue')
@@ -563,7 +563,7 @@ describe('generateRouteFileInfoMap', () => {
   })
 
   it('escapes quoites in file paths', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = createRootNode(DEFAULT_OPTIONS)
     tree.insert('path', "src/pages/it's fine.vue")
 
     expect(formatExports(generateRouteFileInfoMap(tree, { root: '' })))

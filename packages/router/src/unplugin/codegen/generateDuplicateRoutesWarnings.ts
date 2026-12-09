@@ -1,5 +1,5 @@
 import { parse } from 'pathe'
-import { collectDuplicatedRoutes, type PrefixTree } from '../core/tree'
+import { collectDuplicatedRoutes, type RouteTree } from '../core/tree'
 import { trimExtension } from '../core/utils'
 import { resolveOverridableOption, type ResolvedOptions } from '../options'
 import { diagnostics } from '../diagnostics'
@@ -103,7 +103,7 @@ function duplicateHint(
  *
  * @internal
  */
-export function warnDuplicatedRoutes(tree: PrefixTree): void {
+export function warnDuplicatedRoutes(tree: RouteTree): void {
   const getExtensions = createRouteExtensionsResolver(tree.options)
   for (const { fullPath, files, replaced } of collectDuplicatedRoutes(tree)) {
     // files that are actually used by the route, including the ones that
@@ -131,9 +131,9 @@ export function warnDuplicatedRoutes(tree: PrefixTree): void {
  *
  * @internal
  */
-export function warnDeprecatedDefaultViews(tree: PrefixTree): void {
+export function warnDeprecatedDefaultViews(tree: RouteTree): void {
   const getExtensions = createRouteExtensionsResolver(tree.options)
-  for (const filePath of tree.map.keys()) {
+  for (const filePath of tree.files.keys()) {
     if (isExplicitDefaultFile(filePath, getExtensions)) {
       diagnostics.VUE_ROUTER_B0033({ file: filePath })
     }
@@ -147,7 +147,7 @@ export function warnDeprecatedDefaultViews(tree: PrefixTree): void {
  *
  * @internal
  */
-export function generateDuplicatedRoutesWarnings(tree: PrefixTree): string {
+export function generateDuplicatedRoutesWarnings(tree: RouteTree): string {
   return collectDuplicatedRoutes(tree)
     .map(({ fullPath, files, replaced }) =>
       [

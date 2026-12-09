@@ -1,6 +1,6 @@
 import type { TreeParam, TreePathParam } from '../core/treeNodeValue'
 import type { ImportsMap } from '../core/utils'
-import type { PrefixTree } from '../core/tree'
+import type { TreeNode } from '../core/tree'
 import { toStringLiteral } from '../utils'
 import { diagnostics } from '../diagnostics'
 import { glob } from 'tinyglobby'
@@ -234,7 +234,7 @@ export function scanParamParserFiles(
 }
 
 export function warnMissingParamParsers(
-  tree: PrefixTree,
+  tree: TreeNode,
   paramParsers: ParamParsersMap
 ) {
   for (const node of tree.getChildrenDeepSorted()) {
@@ -263,7 +263,7 @@ export interface MissingParamParser {
  * parsers not present on disk are included as-is, leaving the decision of
  * how to handle them to the caller.
  */
-export function collectUsedParamParserNames(tree: PrefixTree): Set<string> {
+export function collectUsedParamParserNames(tree: TreeNode): Set<string> {
   const used = new Set<string>()
   for (const node of tree.getChildrenDeepSorted()) {
     for (const param of node.params) {
@@ -276,7 +276,7 @@ export function collectUsedParamParserNames(tree: PrefixTree): Set<string> {
 }
 
 export function collectMissingParamParsers(
-  tree: PrefixTree,
+  tree: TreeNode,
   paramParsers: ParamParsersMap
 ): MissingParamParser[] {
   const missing: MissingParamParser[] = []

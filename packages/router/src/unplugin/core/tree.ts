@@ -266,6 +266,21 @@ export class TreeNode {
   }
 
   /**
+   * Removes all the children and resets this node to its initial state. Use it on the root node, e.g. before a full
+   * rescan.
+   */
+  clear(): void {
+    this.children.clear()
+    this.value = createTreeNodeValue(
+      this.value.rawSegment,
+      this.parent?.value,
+      this.options.pathParser
+    )
+    this._needsDefinePageImport.clear()
+    this._parentViews.clear()
+  }
+
+  /**
    * Remove a route from the tree. The path shouldn't start with a `/` but it can be a nested one. e.g. `foo/bar`.
    * The `path` should be relative to the page folder.
    *
@@ -596,7 +611,7 @@ export class TreeNode {
    *
    * @returns true if the node is the root node
    */
-  isRoot(): this is PrefixTree {
+  isRoot(): boolean {
     return (
       !this.parent && this.value.fullPath === '/' && !this.value.components.size
     )
@@ -639,74 +654,13 @@ export class TreeNode {
 }
 
 /**
- * Creates a new prefix tree. This is meant to only be the root node. It has access to extra methods that only make
- * sense on the root node.
+ * Creates the root node of a route tree. The root node doesn't represent a route.
+ *
+ * @internal
+ * @param options - options shared by all nodes
  */
-export class PrefixTree extends TreeNode {
-  map = new Map<string, TreeNode>()
-
-  constructor(options: ResolvedOptions) {
-    super(options, '')
-  }
-
-  override insert(path: string, filePath: string) {
-    const node = super.insert(path, filePath)
-    this.map.set(filePath, node)
-
-    return node
-  }
-
-  /**
-   * Removes all the nodes, e.g. before a full rescan.
-   */
-  clear() {
-    this.children.clear()
-    this.map.clear()
-    // a root `_parent` file writes to the root node
-    this.value = createTreeNodeValue('', undefined, this.options.pathParser)
-    this._needsDefinePageImport.clear()
-    this._parentViews.clear()
-  }
-
-  /**
-   * Returns the tree node of the given file path.
-   *
-   * @param filePath - file path of the tree node to get
-   */
-  getChild(filePath: string) {
-    return this.map.get(filePath)
-  }
-
-  /**
-   * Removes the tree node of the given file path.
-   *
-   * @param filePath - file path of the tree node to remove
-   */
-  removeChild(filePath: string) {
-    if (this.map.has(filePath)) {
-      const node = this.map.get(filePath)!
-      const components = node.value.components
-      for (const [viewName, componentPath] of components) {
-        if (componentPath === filePath) {
-          components.delete(viewName)
-          node._parentViews.delete(viewName)
-          break
-        }
-      }
-
-      node.setDefinePageImport(filePath, false)
-      this.map.delete(filePath)
-
-      if (node.children.size === 0 && node.value.components.size === 0) {
-        node.delete()
-        for (const [key, mappedNode] of this.map) {
-          if (mappedNode === node) {
-            this.map.delete(key)
-          }
-        }
-      }
-    }
-  }
+export function createRootNode(options: ResolvedOptions): TreeNode {
+  return new TreeNode(options, '')
 }
 
 /**
@@ -718,19 +672,113 @@ export interface CreateRouteTreeOptions extends Pick<
 > {}
 
 /**
- * Route tree built from files that are already known, see
- * {@link createRouteTree}.
+ * Route tree built from files that are already known, see {@link createRouteTree}. It owns the mapping between the
+ * inserted file paths and their nodes, which the structural {@link TreeNode} knows nothing about.
  */
-export interface RouteTree extends Pick<
-  PrefixTree,
-  | 'insert'
-  | 'removeChild'
-  | 'clear'
-  | 'children'
-  | 'getChildrenSorted'
-  | 'getChildrenDeepSorted'
-  | typeof Symbol.iterator
-> {}
+export class RouteTree {
+  /**
+   * Root node of the tree. It doesn't represent a route.
+   */
+  readonly root: TreeNode
+
+  /**
+   * File paths inserted in the tree, mapped to the node that renders them.
+   *
+   * @internal
+   */
+  readonly files = new Map<string, TreeNode>()
+
+  constructor(options: ResolvedOptions) {
+    this.root = createRootNode(options)
+  }
+
+  /**
+   * Options shared by all the nodes of the tree.
+   */
+  get options() {
+    return this.root.options
+  }
+
+  /**
+   * Adds a path to the tree and tracks its file path.
+   *
+   * @param path - path segment to insert. **It shouldn't contain the file extension**
+   * @param filePath - file path, must be a file (not a folder)
+   */
+  insert(path: string, filePath: string): TreeNode {
+    const node = this.root.insert(path, filePath)
+    this.files.set(filePath, node)
+    return node
+  }
+
+  /**
+   * Returns the tree node of the given file path.
+   *
+   * @param filePath - file path of the tree node to get
+   */
+  getChild(filePath: string) {
+    return this.files.get(filePath)
+  }
+
+  /**
+   * Removes the tree node of the given file path.
+   *
+   * @param filePath - file path of the tree node to remove
+   */
+  removeChild(filePath: string) {
+    if (this.files.has(filePath)) {
+      const node = this.files.get(filePath)!
+      const components = node.value.components
+      for (const [viewName, componentPath] of components) {
+        if (componentPath === filePath) {
+          components.delete(viewName)
+          node._parentViews.delete(viewName)
+          break
+        }
+      }
+
+      node.setDefinePageImport(filePath, false)
+      this.files.delete(filePath)
+
+      if (node.children.size === 0 && node.value.components.size === 0) {
+        node.delete()
+        for (const [key, mappedNode] of this.files) {
+          if (mappedNode === node) {
+            this.files.delete(key)
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Removes all the nodes, e.g. before a full rescan.
+   */
+  clear() {
+    this.root.clear()
+    this.files.clear()
+  }
+
+  get children() {
+    return this.root.children
+  }
+
+  getChildrenSorted() {
+    return this.root.getChildrenSorted()
+  }
+
+  getChildrenDeep() {
+    return this.root.getChildrenDeep()
+  }
+
+  getChildrenDeepSorted() {
+    return this.root.getChildrenDeepSorted()
+  }
+
+  *[Symbol.iterator](): Generator<TreeNode, void, unknown> {
+    yield* this.root
+  }
+}
 
 /**
  * Creates an empty route tree, for a framework that scans and watches the page
@@ -751,7 +799,7 @@ export interface RouteTree extends Pick<
 export function createRouteTree(
   options: CreateRouteTreeOptions = {}
 ): RouteTree {
-  return new PrefixTree(resolveOptions(options))
+  return new RouteTree(resolveOptions(options))
 }
 
 /**
@@ -785,9 +833,9 @@ export interface DuplicatedRoute {
  *
  * @param tree - prefix tree to scan
  */
-export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
+export function collectDuplicatedRoutes(tree: RouteTree): DuplicatedRoute[] {
   const filesByNode = new Map<TreeNode, string[]>()
-  for (const [filePath, node] of tree.map) {
+  for (const [filePath, node] of tree.files) {
     filesByNode.set(node, [...(filesByNode.get(node) || []), filePath])
   }
 
@@ -805,7 +853,7 @@ export function collectDuplicatedRoutes(tree: PrefixTree): DuplicatedRoute[] {
     }
     node.getChildrenSorted().forEach(visit)
   }
-  visit(tree)
+  visit(tree.root)
 
   const duplicates: DuplicatedRoute[] = []
   for (const nodes of nodesByUrlPattern.values()) {

@@ -4,7 +4,7 @@ import {
   warnDeprecatedDefaultViews,
   warnDuplicatedRoutes,
 } from './generateDuplicateRoutesWarnings'
-import { PrefixTree } from '../core/tree'
+import { RouteTree } from '../core/tree'
 import { resolveOptions } from '../options'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import { join } from 'pathe'
@@ -22,7 +22,7 @@ const FOLDER_EXTENSIONS_OPTIONS = resolveOptions({
 
 describe('warnDuplicatedRoutes', () => {
   it('tells which file to remove when _parent replaces it', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested', 'nested.vue')
 
@@ -40,7 +40,7 @@ describe('warnDuplicatedRoutes', () => {
   })
 
   it('deprecates the explicit @default view suffix', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
     tree.insert('foo@default', 'foo@default.vue')
 
@@ -59,7 +59,7 @@ describe('warnDuplicatedRoutes', () => {
   })
 
   it('detects the "_parent" suffix with a multi-part extension', () => {
-    const tree = new PrefixTree(
+    const tree = new RouteTree(
       resolveOptions({ extensions: ['.vue', '.page.vue'] })
     )
     tree.insert('nested/_parent', 'nested/_parent.page.vue')
@@ -73,7 +73,7 @@ describe('warnDuplicatedRoutes', () => {
   })
 
   it('detects the "@default" suffix with a multi-part extension', () => {
-    const tree = new PrefixTree(
+    const tree = new RouteTree(
       resolveOptions({ extensions: ['.vue', '.page.vue'] })
     )
     tree.insert('foo', 'foo.page.vue')
@@ -91,7 +91,7 @@ describe('warnDuplicatedRoutes', () => {
   })
 
   it('uses the extensions of each folder to detect deprecated suffixes', () => {
-    const tree = new PrefixTree(FOLDER_EXTENSIONS_OPTIONS)
+    const tree = new RouteTree(FOLDER_EXTENSIONS_OPTIONS)
     // `.page.vue` is not an extension in the pages folder, so this file is not
     // an explicit @default view
     tree.insert(
@@ -110,7 +110,7 @@ describe('warnDuplicatedRoutes', () => {
   })
 
   it('lists every file that creates the same route', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
     tree.insert('(group)/foo', '(group)/foo.vue')
 
@@ -127,7 +127,7 @@ describe('warnDuplicatedRoutes', () => {
 
 describe('warnDeprecatedDefaultViews', () => {
   it('detects @default files using the extensions of their folder', () => {
-    const tree = new PrefixTree(FOLDER_EXTENSIONS_OPTIONS)
+    const tree = new RouteTree(FOLDER_EXTENSIONS_OPTIONS)
     tree.insert(
       'guide@default.page',
       join(ROOT, 'pages/guide@default.page.vue')
@@ -145,7 +145,7 @@ describe('warnDeprecatedDefaultViews', () => {
 
 describe('generateDuplicatedRoutesWarnings', () => {
   it('generates a runtime warning for each duplicated route', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested', 'nested.vue')
     tree.insert('foo', 'foo.vue')
@@ -158,7 +158,7 @@ describe('generateDuplicatedRoutesWarnings', () => {
   })
 
   it('generates nothing without conflicts', () => {
-    const tree = new PrefixTree(DEFAULT_OPTIONS)
+    const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
 
     expect(generateDuplicatedRoutesWarnings(tree)).toBe('')
