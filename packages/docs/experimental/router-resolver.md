@@ -26,12 +26,13 @@ if (import.meta.hot) {
 }
 ```
 
-Since the experimental router doesn't add the `<RouterLink>` and `<RouterView>` components, you need to register them globally:
+Since the experimental router doesn't add the `<RouterLink>` and `<RouterView>` components, you need to register them globally. Use the [experimental `<RouterLink>`](#RouterLink):
 
-```ts{3,8,9}
+```ts{3,4,9,10}
 // src/main.ts
 import { createApp } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterView } from 'vue-router'
+import { RouterLink } from 'vue-router/experimental'
 import App from './App.vue'
 import { router } from './router'
 
@@ -41,6 +42,14 @@ app.component('RouterView', RouterView)
 app.use(router)
 app.mount('#app')
 ```
+
+## `<RouterLink>` and `useLink()` %{#RouterLink}%
+
+`vue-router/experimental` exports a `<RouterLink>` component and a `useLink()` composable made for the experimental router. They have the same props and slots as the regular ones, with these differences:
+
+- The active classes compare the link with the route of the closest `<RouterView>`.
+- An alias is active like the record it is an alias of.
+- The `custom` prop is deprecated. To render your own link, use [`useLink()`](../guide/advanced/extending-router-link.md) in your component.
 
 ## Opt-in to typed `useRouter()` / `useRoute()`
 

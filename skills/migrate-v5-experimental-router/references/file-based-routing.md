@@ -1,103 +1,58 @@
 # Phase 1: File-based routing
 
-Goal: replace the `routes` array with files in `src/pages/`. Keep the **stable** `createRouter()` in this phase. The plugin generates `vue-router/auto-routes` (for the stable router) and `vue-router/auto-resolver` (for the experimental router) from the same files.
+Goal: replace the `routes` array with files in `src/pages/`. Keep the **stable** `createRouter()` in this phase. The plugin generates `vue-router/auto-routes` (stable router) and `vue-router/auto-resolver` (experimental router) from the same files.
 
-Docs: [File-based routing](https://router.vuejs.org/file-based-routing/).
+Docs: [Getting started](https://router.vuejs.org/file-based-routing.md), [File conventions](https://router.vuejs.org/file-based-routing/file-based-routing.md), [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md), [HMR](https://router.vuejs.org/file-based-routing/hmr.md), [ESLint](https://router.vuejs.org/file-based-routing/eslint.md).
 
-## 1. Install the plugin
+## 1. Set up the plugin
 
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite'
-import Vue from '@vitejs/plugin-vue'
-import VueRouter from 'vue-router/vite'
+Follow [Getting started](https://router.vuejs.org/file-based-routing.md). Check these points:
 
-export default defineConfig({
-  plugins: [
-    VueRouter({
-      // put the route map inside src/ so tsconfig includes it
-      dts: 'src/route-map.d.ts',
-    }),
-    // VueRouter() must come before Vue()
-    Vue(),
-  ],
-})
-```
-
-Other bundlers: `vue-router/unplugin/rollup`, `vue-router/unplugin/webpack`, `vue-router/unplugin/esbuild`, or `import VueRouter from 'vue-router/unplugin'` then `VueRouter.webpack({})`.
-
-SSR in dev: add `ssr: { noExternal: mode === 'development' ? ['vue-router'] : [] }` if the dev server fails to resolve virtual modules.
-
-## 2. TypeScript
-
-- Start the dev server once. It writes the route map (`typed-router.d.ts` by default, or the `dts` path).
-- Include that file in `tsconfig.json` (or `tsconfig.app.json`). Use `"moduleResolution": "Bundler"`.
-- Add the Volar plugins:
-
-```jsonc
-{
-  "vueCompilerOptions": {
-    "plugins": [
-      "vue-router/volar/sfc-route-blocks",
-      "vue-router/volar/sfc-typed-router",
-    ],
-  },
-}
-```
-
-`sfc-typed-router` types `useRoute()` from the current page file, so `useRoute()` without a name gives typed params inside a page.
-
-ESLint: add `definePage` as a readonly global. If you do not use auto imports, add `vue-router/auto-routes` to `import/core-modules`.
-
-## 3. Use the generated routes
+- `VueRouter()` comes before `Vue()` in the bundler plugins.
+- Set `caseSensitive: false` to keep the matching of the stable router. Without this option the build warns `B0030`.
+- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`).
+- Use the generated routes:
 
 ```ts
 // src/router.ts
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes, handleHotUpdate } from 'vue-router/auto-routes'
 
-export const router = createRouter({
-  history: createWebHistory(),
-  routes,
-})
+export const router = createRouter({ history: createWebHistory(), routes })
 
 if (import.meta.hot) handleHotUpdate(router)
 ```
 
-## 4. Move and rename the components
+## 2. Move and rename the components
 
-Use the route map from the audit. Move each component to `src/pages/` and name it with these rules.
+Use the route map from the audit. Move each component to `src/pages/`:
 
-| Route record                                             | File                                                     |
-| -------------------------------------------------------- | -------------------------------------------------------- |
-| `/`                                                      | `index.vue`                                              |
-| `/about`                                                 | `about.vue`                                              |
-| `/users` (no layout)                                     | `users/index.vue`                                        |
-| `/users` layout with `children`                          | `users.vue` (or `users/_parent.vue`) + `users/index.vue` |
-| `/users/:id`                                             | `users/[id].vue`                                         |
-| `/users/:id?`                                            | `users/[[id]].vue`                                       |
-| `/files/:path+`                                          | `files/[path]+.vue`                                      |
-| `/files/:path*`                                          | `files/[[path]]+.vue`                                    |
-| `/:pathMatch(.*)*` (404)                                 | `[...path].vue`                                          |
-| `/users_:id` (param inside a segment)                    | `users_[id].vue`                                         |
-| `/users/create` **not** nested in the `users.vue` layout | `users.create.vue`                                       |
-| shared layout without a URL segment                      | `(admin)/_parent.vue` + `(admin)/dashboard.vue`          |
-| named view `aux`                                         | `index@aux.vue`                                          |
+| Route record                                  | File                                            |
+| --------------------------------------------- | ----------------------------------------------- |
+| `/`                                           | `index.vue`                                     |
+| `/about`                                      | `about.vue`                                     |
+| `/users` layout with `children`               | `users.vue` + `users/index.vue`                 |
+| `/users/:id`                                  | `users/[id].vue`                                |
+| `/users/:id?`                                 | `users/[[id]].vue`                              |
+| `/files/:path+`                               | `files/[path]+.vue`                             |
+| `/files/:path*`                               | `files/[[path]]+.vue`                           |
+| `/:pathMatch(.*)*` (404)                      | `[[...path]]+.vue` (array param)                |
+| `/:pathMatch(.*)` (404)                       | `[...path].vue` (string param)                  |
+| `/users_:id` (param inside a segment)         | `users_[id].vue`                                |
+| `/users/create` not inside the `users` layout | `users.create.vue`                              |
+| layout without a URL segment                  | `(admin)/_parent.vue` + `(admin)/dashboard.vue` |
+| named view `aux`                              | `index@aux.vue`                                 |
 
 Notes:
 
-- `index.vue` must be lowercase.
-- A file next to a folder with the same name is the parent layout. It must contain `<RouterView>`.
-- `_parent.vue` inside a folder is the same as the sibling file. Do not define both.
-- A folder with no parent component creates a pass-through node with no component.
-- `(group)` folders do not add a URL segment.
-- Every route with a component gets a name. The default name is the file path, for example `/users/[id]`. To keep old names, use `definePage({ name: 'user' })`. Or keep the generated names and update the `push({ name })` calls. TypeScript shows the call sites to change.
-- The old `:pathMatch(.*)*` param is now named after the file: `[...path].vue` gives `route.params.path`.
-- Custom regexps like `:id(\\d+)` have no file syntax. With the stable router, keep them out of the file name and validate in the page or a guard. In phase 3, replace them with a param parser (`[id=int].vue`) or a `re` option.
+- The catch-all param gets the file name: `route.params.path`, not `pathMatch`.
+- A route from `_parent.vue` has no name. A sibling `users.vue` gets a name. Do not create both (`B0032`).
+- The default name is the file path, for example `/users/[id]`. To keep the old names, use `definePage({ name: 'user' })`. Or keep the generated names and fix the `push({ name })` calls: TypeScript shows them.
+- To keep a custom regexp such as `:id(\\d+)`, use `definePage({ path: '/users/:id(\\d+)' })`. In phase 3 you can replace it with a param parser.
 
-## 5. Move route options into the pages
+## 3. Move route options into the pages
 
-Use `definePage()` in `<script setup>`:
+Use `definePage()` in `<script setup>` for `name`, `path`, `alias`, `meta`, `redirect`, and `props`:
 
 ```vue
 <script setup lang="ts">
@@ -109,27 +64,18 @@ definePage({
 </script>
 ```
 
-Rules:
+- Use only literals and imported values (`B0002`). One call per file (`B0020`).
+- Do not use `beforeEnter`. Use `meta` and a global guard.
+- `<route>` custom blocks also work, but the experimental router ignores their `props` and `redirect`. Prefer `definePage()`.
+- For `meta` on a folder without a component, or for routes from a package, use `extendRoute()` and `beforeWriteFiles()` in the plugin options. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).
 
-- Use only literals and imported values. Do not reference `<script setup>` bindings (`B0002`).
-- One call per file (`B0020`).
-- Do not use `beforeEnter` in `definePage()`. Use `meta` + a global guard.
-- `<route lang="json">` / `yaml` / `json5` custom blocks also work, for apps that come from vite-plugin-pages.
+## 4. Runtime changes to `routes`
 
-Options you cannot express per page:
+The stable router still accepts changes to the `routes` array and `router.addRoute()`. These routes have no types and HMR removes them: add them again in the `handleHotUpdate(router, newRoutes => {})` callback. Before phase 2, move them to build time. See [Dynamic routing](experimental-router.md#dynamic-routing).
 
-- `meta` for a folder or group with no component: use `beforeWriteFiles(root)` in the plugin options and `route.addToMeta({...})` on the pass-through node.
-- Extra routes: use `extendRoute(route)` (for example `route.addAlias()`) or `beforeWriteFiles(root)` with `root.insert(path, file)`. These changes appear in the types.
+## 5. Check phase 1
 
-## 6. Runtime changes to `routes`
-
-With the stable router you can still change the `routes` array before `createRouter()`, or call `router.addRoute()`. These changes are not typed. HMR removes them, so re-add them in the `handleHotUpdate(router, newRoutes => {...})` callback.
-
-> [!IMPORTANT]
-> The experimental router (phase 2) has **no** `addRoute()`. Move every runtime change to build time now. See [limitations.md](limitations.md#dynamic-routing).
-
-## 7. Check phase 1
-
-- Every old URL still opens the same component.
+- Every old URL shows the same component.
 - Every `push({ name })` compiles.
-- The 404 page shows for an unknown URL.
+- An unknown URL shows the 404 page.
+- No `B0030` or `B0032` in the build output.

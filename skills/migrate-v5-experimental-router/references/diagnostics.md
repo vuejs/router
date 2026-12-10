@@ -1,49 +1,47 @@
 # Diagnostics during the migration
 
-Vue Router reports problems with stable codes. Runtime codes appear in the browser console (dev only). Build codes (`B`) appear in the dev server or build output. Read the diagnostic message in the app output for its `why` and `fix` text. For upstream definitions, see [runtime diagnostics](https://github.com/vuejs/router/blob/main/packages/router/src/diagnostics.ts) and [build diagnostics](https://github.com/vuejs/router/blob/main/packages/router/src/unplugin/diagnostics.ts). These links open the development branch; select the app's installed release tag or commit before you use them to check behavior.
+Vue Router reports problems with stable codes. Runtime codes (`D`, `R`) show in the browser console, in dev only. Build codes (`B`) show in the dev server and build output. Each message has its own `why` and `fix` text: read it first. All definitions are in [runtime diagnostics](https://github.com/vuejs/router/blob/main/packages/router/src/diagnostics.ts) and [build diagnostics](https://github.com/vuejs/router/blob/main/packages/router/src/unplugin/diagnostics.ts) (development branch: select the installed release tag).
+
+This list has the codes that the migration usually causes.
 
 ## Runtime
 
-| Code    | Cause                                                                          | Fix                                                          |
-| ------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `D0001` | A record uses `beforeEnter` (experimental router)                              | Move the check to `meta` + `router.beforeEach()`             |
-| `D0002` | A query value is not an array (experimental router)                            | `{ key: [value] }`. Use `undefined` to remove the key.       |
-| `R0008` | Invalid redirect. In the experimental router: a relative record redirect       | Return a name or an absolute path                            |
-| `R0122` | An optional path param is removed with `undefined` or `''`                     | Use `null`                                                   |
-| `R0040` | `el: '#x'` has no element with id `x`, but `querySelector` matches             | Use an id, or a selector without `#`                         |
-| `R0041` | Invalid selector in `el`                                                       | `` `#${CSS.escape(id)}` ``                                   |
-| `R0042` | No element for the `el` selector                                               | Check the selector, or guard against missing elements        |
-| `R0043` | Two active `useScrollRestoration()` calls share a key with different functions | Give each call its own `key`                                 |
-| `R0044` | `useScrollRestoration()` without the plugin                                    | `app.use(ScrollRestoration, {...})` before `app.use(router)` |
-| `R1007` | `DataLoaderPlugin` installed twice                                             | Install it once                                              |
-| `R1008` | Data loaders are experimental                                                  | Information only                                             |
-| `R1009` | A loader returns `new NavigationResult()`                                      | Call `reroute(to)`                                           |
+| Code               | Cause                                                           | Phase |
+| ------------------ | --------------------------------------------------------------- | ----- |
+| `D0001`            | a record uses `beforeEnter`                                     | 2     |
+| `D0002`            | a query value is not an array                                   | 2     |
+| `D0003`            | `<RouterLink custom>` is deprecated                             | 2     |
+| `R0004`            | no route matches the location of a navigation                   | 1, 2  |
+| `R0008`            | a record redirect is relative                                   | 2     |
+| `R0122`            | an optional param is removed with `undefined` or `''`           | 2     |
+| `R0129`, `R0130`   | a relative location has no current route to resolve against     | 2     |
+| `R0132`            | `addRoute()` or `removeRoute()` replaced the current route      | 2     |
+| `R0133`            | a custom path matcher in `createDynamicResolver()`              | 2     |
+| `R0123`            | a `query` value is ignored: a param sets the key                | 3     |
+| `R0125`, `R0126`   | params do not match a named location, or a parser threw         | 3     |
+| `R0040` to `R0042` | the `el` of a scroll position is invalid or missing             | 4     |
+| `R0043`            | two `useScrollRestoration()` calls share a key                  | 4     |
+| `R0044`            | `useScrollRestoration()` without the plugin                     | 4     |
+| `R1002`            | a data loader returns `new NavigationResult()`. Use `reroute()` | any   |
 
-Plain warnings (no code) from the experimental router:
-
-- `Cannot resolve relative location "..." without a "name" or a current location. This will crash in production.`: pass `router.currentRoute.value` to `router.resolve()`.
-- `No match found for location with path "..."`: add a catch-all page or fix the link.
-- `Record "x" not found` (thrown): the route name does not exist. Use the generated name.
-- `A "hash" should always start with the character "#"`: add `#`.
-- `Query param "x" ... uses raw param parser ... format: 'value'`: set `format: 'array'`.
-- A console error for a missing custom parser: create `src/params/<name>.ts`.
+`Record "x" not found` (thrown, no code): the route name does not exist. Use the generated name.
 
 ## Build (file-based routing)
 
-| Code               | Cause                                                 |
-| ------------------ | ----------------------------------------------------- |
-| `B0001` / `B0003`  | Syntax error in `definePage()`                        |
-| `B0002`            | `definePage()` uses a `<script setup>` binding        |
-| `B0004`            | `name` is not a string literal or `false`             |
-| `B0005`            | `path` is not a string literal                        |
-| `B0006`            | Unsupported `default` value for a query param         |
-| `B0007` / `B0008`  | `alias` is not a string literal or an array of them   |
-| `B0012` to `B0015` | Invalid `<route>` block content or language           |
-| `B0017`            | A param without a name in a file name (`[]`)          |
-| `B0018`            | A parser is re-exported, raw detection fails          |
-| `B0019`            | Unknown parser name in a route                        |
-| `B0020`            | Duplicate `definePage()` calls                        |
-| `B0021`            | A parser is set in the file name and in `params.path` |
-| `B0022`            | More than one hash param in a route                   |
-| `B0023`            | Invalid custom `re` for a path param                  |
-| `B0024`            | A custom `re` for a repeatable param can match `/`    |
+| Code               | Cause                                                               |
+| ------------------ | ------------------------------------------------------------------- |
+| `B0030`            | `caseSensitive` is not set in the plugin options                    |
+| `B0032`            | two files give the same route (`users.vue` and `users/_parent.vue`) |
+| `B0033`            | the `@default` view suffix is deprecated                            |
+| `B0002`            | `definePage()` uses a `<script setup>` variable                     |
+| `B0020`            | more than one `definePage()` call                                   |
+| `B0004`, `B0005`   | `name` or `path` in `definePage()` is not a literal                 |
+| `B0025`            | a regexp is in both `path` and `params.path`                        |
+| `B0018`            | a param parser is re-exported                                       |
+| `B0019`            | unknown parser name                                                 |
+| `B0021`            | a parser is set in the file name and in `params.path`               |
+| `B0022`            | more than one hash param                                            |
+| `B0023`, `B0024`   | invalid custom `re` for a path param                                |
+| `B0027` to `B0029` | invalid param name or position in a file name                       |
+
+A missing parser also logs `Parameter parser "x" not found` in the browser: create `src/params/x.ts`.

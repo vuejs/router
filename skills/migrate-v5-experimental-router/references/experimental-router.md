@@ -1,153 +1,62 @@
 # Phase 2: Switch to the experimental router
 
-Goal: replace `createRouter({ routes })` with `experimental_createRouter({ resolver })`. With file-based routing, the plugin generates the resolver in `vue-router/auto-resolver`. You do not need a plugin option for it.
+Goal: replace `createRouter({ routes })` with `experimental_createRouter({ resolver })`. With file-based routing, the resolver comes from `vue-router/auto-resolver`.
 
-Docs: [Router resolver](https://router.vuejs.org/experimental/router-resolver.html).
+Docs: [Experimental router](https://router.vuejs.org/experimental/router-resolver.md), [URL encoding](https://router.vuejs.org/experimental/encoding.md). They show the router setup and describe each behavior change below. Read them first.
 
-Before you start, remove every blocker from [limitations.md](limitations.md). The app must not call `addRoute()` or change `routes` at runtime.
+Before you start, check [limitations.md](limitations.md).
 
-## 1. Router file
+## 1. Setup
 
-```ts
-// src/router.ts
-import { createWebHistory } from 'vue-router'
-import { experimental_createRouter } from 'vue-router/experimental'
-import { resolver, handleHotUpdate } from 'vue-router/auto-resolver'
+Follow the Installation section of the docs. Then check these points:
 
-export const router = experimental_createRouter({
-  history: createWebHistory(),
-  resolver,
-  // still supported: linkActiveClass, linkExactActiveClass
-  // deprecated: scrollBehavior (see phase 4)
-  // ignored: parseQuery, strict, sensitive, end
-})
+- Register `RouterLink` (from `vue-router/experimental`) and `RouterView` (from `vue-router`) with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
+- Replace `useLink` imports from `vue-router` with `vue-router/experimental`. Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
+- Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
+- Install `DataLoaderPlugin` and `ScrollRestoration` before `app.use(router)`. If `DataLoaderPlugin` gives a type error with the experimental router, cast at the call and tell the user.
 
-if (import.meta.hot) handleHotUpdate(router)
-```
+Router options:
 
-Options:
+| Option                                    | Status                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `routes`                                  | not accepted. Use `resolver`.                                          |
+| `parseQuery`                              | ignored. Use query params ([param-parsers.md](param-parsers.md))       |
+| `stringifyQuery`                          | only detects duplicate navigations                                     |
+| `strict`, `sensitive`, `end`              | ignored. See [Case and trailing slash](#case-and-trailing-slash)       |
+| `scrollBehavior`                          | works, but deprecated ([scroll-restoration.md](scroll-restoration.md)) |
+| `linkActiveClass`, `linkExactActiveClass` | works                                                                  |
 
-| Option                                    | Status in the experimental router                                            |
-| ----------------------------------------- | ---------------------------------------------------------------------------- |
-| `history`                                 | required. No dev error if missing, so check it.                              |
-| `resolver`                                | required. Replaces `routes`.                                                 |
-| `routes`                                  | not accepted                                                                 |
-| `scrollBehavior`                          | works, but deprecated. Use `ScrollRestoration`.                              |
-| `parseQuery`                              | **ignored**                                                                  |
-| `stringifyQuery`                          | only used to detect duplicate navigations. `fullPath` uses the built-in one. |
-| `linkActiveClass`, `linkExactActiveClass` | works                                                                        |
-| `strict`, `sensitive`, `end`              | in the type, but ignored. Matchers decide. Paths match case-insensitively.   |
-
-`handleHotUpdate` from `vue-router/auto-resolver` replaces the resolver and calls `router.replace()` on the current location. An optional second argument is a callback that receives the new resolver after each hot update.
-
-## 2. `main.ts`
-
-```ts
-import { createApp } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
-import { DataLoaderPlugin } from 'vue-router/experimental'
-import App from './App.vue'
-import { router } from './router'
-
-const app = createApp(App)
-
-// the experimental router does NOT register these
-app.component('RouterLink', RouterLink)
-app.component('RouterView', RouterView)
-
-// plugins that take the router go BEFORE app.use(router)
-app.use(DataLoaderPlugin, { router })
-app.use(router)
-app.mount('#app')
-
-// typed useRouter()
-declare module 'vue-router' {
-  interface TypesConfig {
-    Router: typeof router
-  }
-}
-```
-
-`DataLoaderPlugin` is typed for the stable `Router`. If this causes a type error with the experimental router in the installed version, use a cast at the plugin registration and explain the type conflict to the user.
-
-Tests: if unit tests mount components with the router as a plugin, also register `RouterLink` and `RouterView` in the test setup (`global.components`).
-
-## 3. Behavior changes to fix in app code
+## 2. Fix the app code
 
 ### Query values are arrays
 
-Every key in `route.query` is an array. A key without a value gives `[null]`. A missing key is `undefined`.
+Every value in `route.query` is an array: `?q=vue` gives `['vue']`, `?debug` gives `[null]`, a missing key is `undefined`.
 
-```ts
-// /search?q=vue&tag=a&tag=b&debug
-route.query.q // ['vue']
-route.query.tag // ['a', 'b']
-route.query.debug // [null]
-route.query.page // undefined
-```
-
-Fix reads: `route.query.q` to `route.query.q?.[0]`. Fix writes:
-
-```ts
-router.push({ query: { q: ['vue'] } }) // OK
-router.push({ query: { q: 'vue' } }) // works, warns D0002
-```
-
-- `undefined` removes a key. An empty array is the same as a missing key.
-- `parseQuery` is ignored. Move custom parsing to query params with parsers in `definePage()` (phase 3). Those values go to `route.params`, not `route.query`.
-- In a hand-written `MatcherPatternQuery`, `query[key]` can be a string, `null`, an array, or `undefined`. Handle all shapes.
+- Reads: `route.query.q` becomes `route.query.q?.[0]`, or `String(route.query.q ?? '')`, which also works with the stable router.
+- Writes: `{ q: ['vue'] }`. A string still works but warns `D0002`.
+- Typed or parsed values: move them to query params in phase 3. They go to `route.params`.
 
 ### Relative and named navigation
 
-| Call                                    | Stable router                        | Experimental router                                     |
-| --------------------------------------- | ------------------------------------ | ------------------------------------------------------- |
-| `push('add')` on `/users/posva`         | `/users/add`                         | same                                                    |
-| `push({ query: {...} })` (no name/path) | uses the current route               | **no current route**. Dev warning, crash in production. |
-| `push({ params: {...} })` (no name)     | uses the current route               | same problem                                            |
-| `push({ name: 'user' })` on `/users/1`  | keeps `id: 1` from the current route | **does not keep** params, query, or hash. Pass them.    |
-| `push({ path: 'rel' })`                 | relative to current                  | relative to `/`                                         |
+| Location                                           | Stable router            | Experimental router                               |
+| -------------------------------------------------- | ------------------------ | ------------------------------------------------- |
+| `{ query }` or `{ hash }` without `name` or `path` | replaces the query       | **merges** with the current query, keeps the hash |
+| `{ name }`                                         | keeps the current params | does **not** keep params, query, or hash          |
 
-Fix relative object locations: resolve with the current route, then navigate.
+- To replace the whole query, use a named location: `{ name: route.name, params: route.params, query: {...} }`.
+- Pass every required param in named locations: `{ name: '/users/[id]', params: { id: route.params.id } }`.
+- A relative location before the first navigation warns `R0130`. Use a name or an absolute path, or wait for `router.isReady()`.
 
-```ts
-const target = router.resolve(
-  { query: { page: ['2'] } },
-  router.currentRoute.value
-)
-router.push(target)
-```
-
-Fix named locations: pass every required param.
-
-```ts
-router.push({ name: '/users/[id]', params: { id: route.params.id } })
-```
-
-Check `<RouterLink :to="{ params: ... }">` and `useLink()` too. They call `router.resolve()` without the current route.
+Check `<RouterLink :to>` and `useLink()` too.
 
 ### Redirects
 
-**Record redirects** (`definePage({ redirect })`) must return a name or an absolute path (`/...`). Relative redirects throw `R0008` in dev. They do not keep params, query, or hash. Copy them from `to`:
-
-```ts
-definePage({
-  redirect: to => ({ path: '/search', query: to.query, hash: to.hash }),
-})
-```
-
-**Guard redirects** (return value of `beforeEach`) can be relative. They resolve against the target route `to`. An object without `name` or `path` keeps the target params, query, and hash.
-
-```ts
-router.beforeEach(to => {
-  if (to.path === '/search' && !to.query.page) {
-    return { query: { page: ['2'] } } // /search?q=vue&page=2
-  }
-})
-```
+- **Record redirects** (`definePage({ redirect })`) must give a name or an absolute path (`R0008`). They do not keep params, query, or hash. Copy them from `to`: `redirect: to => ({ path: '/search', query: to.query, hash: to.hash })`.
+- **Guard redirects** can be relative. They use the target route `to` as the base.
 
 ### `beforeEnter`
 
-`beforeEnter` is not in the record type. It still runs, but it warns `D0001` once per record. Move the condition to `meta` and check it in a global guard:
+`beforeEnter` is not in the record type. It still runs, but warns `D0001`. Move the check to `meta` and a global guard:
 
 ```ts
 // pages/admin.vue
@@ -159,35 +68,51 @@ router.beforeEach(to => {
 })
 ```
 
-Type the meta field with `declare module 'vue-router' { interface RouteMeta { requiresAuth?: boolean } }`.
-
 ### `props`
 
-Route-record `props` is not supported in the experimental router. Remove `props: true` and read params in the component:
+`definePage({ props })` works: `true`, an object, or a function. It applies to the view of the page file. With `props: true`, the query and hash params are props too. See Passing params as props in the docs.
 
-```vue
-<script setup lang="ts">
-const route = useRoute('/users/[id]')
-const id = computed(() => route.params.id)
-</script>
-```
+### Case and trailing slash
 
-If the component is also used outside the router, keep its props and add a small page wrapper that passes `route.params` to it.
+The generated resolver uses the `caseSensitive` and `trailingSlash` plugin options, not the router options.
+
+| Stable router option         | Plugin option                      |
+| ---------------------------- | ---------------------------------- |
+| `sensitive: false` (default) | `caseSensitive: false`             |
+| `sensitive: true`            | `caseSensitive: true`              |
+| `strict: false` (default)    | `trailingSlash: 'ignore'`          |
+| `strict: true`               | `trailingSlash: 'never'` (default) |
+
+The stable router matches `/users/` by default, but the default `trailingSlash: 'never'` does not. Ask the user which behavior to keep.
+
+### Dynamic routing
+
+The router has no `addRoute()`. **Avoid runtime routes**: they have no types and they lose the build-time resolver. First move each `addRoute()` call to build time:
+
+| Use of `addRoute()`             | Build-time replacement                                                    |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| permission-based routes         | declare all routes, add `meta`, reject in `router.beforeEach()`           |
+| routes from a package or module | `beforeWriteFiles(root)` with `root.insertRoute()` or `root.insertFile()` |
+| redirects added at runtime      | a page with `definePage({ redirect })`, or a `beforeEach` guard           |
+| content pages (CMS)             | one catch-all page that loads the content from the path                   |
+
+Use a dynamic resolver only when no replacement fits, for example when route paths come from a server and need their own components. Tell the user why. Then use `createDynamicResolver()` from `vue-router/experimental` and call `addRoute()`, `removeRoute()`, and `clearRoutes()` on the resolver. See Dynamic routing in the docs.
+
+- Records use `components: { default: X }`, an absolute `path` string, and `parent` (the record that `addRoute()` returns) instead of `children`.
+- With file-based routing, start from the generated records: `createDynamicResolver(resolver.getRoutes(), { caseSensitive, trailingSlash })` with the same option values as the plugin.
+- Do not call `handleHotUpdate()` from `vue-router/auto-resolver` with a dynamic resolver. It replaces the resolver with the generated one, and the added routes are lost. Without it, a change to the pages reloads the page.
 
 ### Other changes
 
-- **Optional params:** remove them with `null`, not `undefined` or `''` (`R0122`). Missing optional params read as `null`.
-- **Hash:** `route.hash` is never decoded. It is encoded like `location.hash`.
-- **`getRoutes()`** returns only matchable records (including alias records). Group records only appear as `parent`.
-- **`hasRoute(name)`** still works. Alias records are not in the name map.
-- **Unknown name:** `push({ name: 'x' })` with an unknown name throws `Record "x" not found` in dev.
-- **Nesting:** records have `parent`, not `children`. Code that walks `route.matched[i].children` must change.
-- **Meta:** `route.meta` merges the meta of all matched records, including group records.
-- **Unchanged:** in-component guards (`onBeforeRouteLeave`, `onBeforeRouteUpdate`, `beforeRouteEnter`), global guards, `isReady()`, `onError()`, `go()/back()/forward()`, `<KeepAlive>` and `<Transition>` inside `<RouterView>`, named views.
+- **Optional params:** remove them with `null`, not `undefined` or `''` (`R0122`). A missing optional param is `null`.
+- **Hash:** `route.hash` is not decoded.
+- **Nesting:** records have `parent`, not `children`. Change code that reads `route.matched[i].children`.
+- **Meta:** `route.meta` merges the meta of all matched records.
+- **Not changed:** in-component guards, global guards, `isReady()`, `onError()`, `go()`, `back()`, `forward()`, `<KeepAlive>` and `<Transition>` in `<RouterView>`, named views.
 
-## 4. Check phase 2
+## 3. Check phase 2
 
 - The type check passes with the `TypesConfig.Router` augmentation.
-- No `D0001`, `D0002`, `R0008`, or `R0122` warnings in the console.
-- Every relative `push({ query })` / `push({ params })` now passes the current route.
-- Back/forward and redirects work.
+- No `D0001`, `D0002`, `R0008`, `R0122`, or `R0130` in the console.
+- Links with only a query or hash give the expected URL.
+- Back/forward, redirects, and trailing slash URLs work.
