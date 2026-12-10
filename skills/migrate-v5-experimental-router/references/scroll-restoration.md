@@ -2,7 +2,7 @@
 
 Goal: replace the deprecated `scrollBehavior` router option with the `ScrollRestoration` plugin and `useScrollRestoration()`. This works with the **stable** `createRouter()` and with `experimental_createRouter()`. You can do this phase alone.
 
-Docs: `packages/docs/experimental/scroll-restoration.md`.
+Docs: [Scroll restoration](https://router.vuejs.org/experimental/scroll-restoration.html).
 
 ## How it works
 

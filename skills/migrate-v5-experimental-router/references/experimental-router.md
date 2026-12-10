@@ -2,7 +2,7 @@
 
 Goal: replace `createRouter({ routes })` with `experimental_createRouter({ resolver })`. With file-based routing, the plugin generates the resolver in `vue-router/auto-resolver`. You do not need a plugin option for it.
 
-Docs: `packages/docs/experimental/router-resolver.md`.
+Docs: [Router resolver](https://router.vuejs.org/experimental/router-resolver.html).
 
 Before you start, remove every blocker from [limitations.md](limitations.md). The app must not call `addRoute()` or change `routes` at runtime.
 
@@ -68,7 +68,7 @@ declare module 'vue-router' {
 }
 ```
 
-`DataLoaderPlugin` is typed for the stable `Router`. The playground passes `router as any` with a FIXME. If the type check fails there, use a cast and tell the user why.
+`DataLoaderPlugin` is typed for the stable `Router`. If this causes a type error with the experimental router in the installed version, use a cast at the plugin registration and explain the type conflict to the user.
 
 Tests: if unit tests mount components with the router as a plugin, also register `RouterLink` and `RouterView` in the test setup (`global.components`).
 
@@ -163,7 +163,7 @@ Type the meta field with `declare module 'vue-router' { interface RouteMeta { re
 
 ### `props`
 
-Route-record `props` is not supported in the experimental router (TODO in `experimental/router.ts`). Remove `props: true` and read params in the component:
+Route-record `props` is not supported in the experimental router. Remove `props: true` and read params in the component:
 
 ```vue
 <script setup lang="ts">

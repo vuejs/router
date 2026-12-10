@@ -2,7 +2,7 @@
 
 Goal: replace the `routes` array with files in `src/pages/`. Keep the **stable** `createRouter()` in this phase. The plugin generates `vue-router/auto-routes` (for the stable router) and `vue-router/auto-resolver` (for the experimental router) from the same files.
 
-Docs: `packages/docs/file-based-routing/`.
+Docs: [File-based routing](https://router.vuejs.org/file-based-routing/).
 
 ## 1. Install the plugin
 
