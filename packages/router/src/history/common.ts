@@ -147,6 +147,17 @@ export interface RouterHistory {
   destroy(): void
 }
 
+/**
+ * Part of {@link RouterHistory} used by the experimental router. Temporary:
+ * replaced by the navigator interface in `experimental/navigator`.
+ *
+ * @internal
+ */
+export type EXPERIMENTAL_RouterHistory = Pick<
+  RouterHistory,
+  'location' | 'push' | 'replace' | 'go' | 'listen' | 'createHref' | 'destroy'
+>
+
 // Generic utils
 
 /**

@@ -20,6 +20,7 @@ import { ErrorTypes, isNavigationFailure } from '../errors'
 import { START_LOCATION_NORMALIZED } from '../location'
 import type { RouteLocationNormalized, RouteMap } from '../typed-routes'
 import type { Router } from '../router'
+import type { RouterHistory } from '../history/common'
 import { noop, toValueWithArgs } from '../utils'
 import type { EXPERIMENTAL_Router } from './router'
 import { onRouteRendered } from './on-route-rendered'
@@ -94,7 +95,8 @@ export interface ScrollRestorationHistoryEntry {
   // TODO: use `NavigationHistoryEntry.key` with the Navigation API
   /**
    * Identifies the entry. With the History API, it is the position of the
-   * entry in the history, which a new entry can reuse after Back. It is an
+   * entry in the history, which a new entry can reuse after Back. It is the
+   * `NavigationHistoryEntry.key` with `createNavigationHistory()` and an
    * empty string with `createMemoryHistory()`.
    */
   key: string
@@ -327,13 +329,17 @@ export function SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT(
   signal: AbortSignal,
   router: EXPERIMENTAL_Router | Router
 ): void {
-  // entries created by the browser (e.g. native hash links) are already scrolled
+  // Entries created by the browser (e.g. native hash links) are already
+  // scrolled. Histories notify them with no delta, with or without the
+  // Navigation API. Accepted gap: a router push during a pending native hash
+  // navigation still sees the flag.
   let browserScrolled = false
-  // capture phase: runs before the router's own listener
-  window.addEventListener('popstate', e => (browserScrolled = !e.state), {
-    capture: true,
-    signal,
-  })
+  signal.addEventListener(
+    'abort',
+    router.options.history.listen(
+      (_to, _from, { delta }) => (browserScrolled = !delta)
+    )
+  )
   // runs before a native hash link scrolls
   document.addEventListener('click', () => capture(), { capture: true, signal })
   // The DOM still shows `from` until the next render flush.
@@ -470,7 +476,12 @@ function ScrollRestorationClient(
   >()
   const setEntry = (route: RouteLocationNormalized) =>
     entries.set(route, {
-      key: '' + (router.options.history.state.position ?? ''),
+      // createNavigationHistory() has no state
+      key:
+        '' +
+        ((router.options.history as RouterHistory).state?.position ??
+          window.navigation?.currentEntry?.key ??
+          ''),
     })
   // the app can be mounted after the initial navigation
   setEntry(router.currentRoute.value)
