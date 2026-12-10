@@ -177,10 +177,13 @@ export function defineColadaLoader<Data>(
 
     extend(entry, router) {
       const { query } = entry
+      // raw state, used by nested loaders
+      let state = computed(() => query.value.state.value)
       // nested loaders have no scope: these effects are for components
       if (getCurrentScope()) {
         // tracks the queries (active, refetch on mount, focus, reconnect)
-        useQuery(entry.queryOptions)
+        // and shows placeholder data in the state
+        state = useQuery(entry.queryOptions).state
         trackChildren(entry)
         // sync changes made outside of navigations (e.g. invalidation)
         watch(
@@ -199,7 +202,6 @@ export function defineColadaLoader<Data>(
             useDataLoader._.load(to, router, undefined, undefined, reload)
           )
           .then(() => query.value.state.value)
-      const state = computed(() => query.value.state.value)
       const asyncStatus = computed(() => query.value.asyncStatus.value)
       return {
         refetch: (to?: RouteLocationNormalizedLoaded) => load(to, true),

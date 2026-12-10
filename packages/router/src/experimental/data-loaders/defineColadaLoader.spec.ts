@@ -633,6 +633,32 @@ describe(
       expect(wrapper.find('#data').text()).toBe('item-a')
     })
 
+    it('exposes placeholder data in state but not in data', async () => {
+      const pending = Promise.withResolvers<string>()
+      const { router, useData } = singleLoaderOneRoute(
+        defineColadaLoader(
+          () => ({
+            key: ['id'],
+            query: () => pending.promise,
+            placeholderData: 'placeholder',
+          }),
+          { lazy: true }
+        )
+      )
+
+      await router.push('/fetch')
+      const { data, state, status, isPending } = useData()
+      expect(state.value).toMatchObject({ data: 'placeholder' })
+      expect(status.value).toBe('success')
+      expect(isPending.value).toBe(false)
+      expect(data.value).toBeUndefined()
+
+      pending.resolve('data')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(state.value).toMatchObject({ data: 'data' })
+      expect(data.value).toBe('data')
+    })
+
     it('syncs external changes after a loader redirects to the current location', async () => {
       const { router, useData, app } = singleLoaderOneRoute(
         defineColadaLoader(() => ({ key: ['id'], query: async () => 'data' }))
