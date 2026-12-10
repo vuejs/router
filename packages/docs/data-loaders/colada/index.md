@@ -2,13 +2,28 @@
 
 Loaders that use [@pinia/colada](https://github.com/posva/pinia-colada) under the hood. These loaders provide the most efficient solution to asynchronous state with cache, ssr support and more.
 
-A Pinia Colada loader is a `useQuery()` bound to the route: you give it a function that receives the route and returns [query options](https://pinia-colada.esm.dev/guide/queries.html). The key is directly passed to `useQuery()` from `@pinia/colada` and can be invalidated with `useMutation()` hooks. See [Pinia Colada documentation about query invalidation](https://pinia-colada.esm.dev/guide/query-invalidation.html) to learn more.
+A Pinia Colada loader is a `useQuery()` bound to the route: you give it a function that receives the route and returns query options, usually from `defineQueryOptions()`. The query lives in the Pinia Colada cache like any other and can be invalidated with `useMutation()` hooks. See [Pinia Colada documentation about query invalidation](https://pinia-colada.esm.dev/guide/query-invalidation.html) to learn more.
 
 ## Setup
 
 Follow the installation instructions in [@pinia/colada](https://github.com/posva/pinia-colada).
 
 ## Example
+
+Define the query options with [`defineQueryOptions()`](https://pinia-colada.esm.dev/guide/reusable-queries.html) and give the loader a function that picks them for a route. The same options can be used with `useQuery()`, `useQueryCache()` or invalidated with `useMutation()` hooks, so the loader and the rest of the app share one query:
+
+```ts
+// src/queries/users.ts
+import { defineQueryOptions } from '@pinia/colada'
+import { getUserById } from '../api'
+
+export const userQuery = defineQueryOptions((id: string) => ({
+  key: ['users', id],
+  query: ({ signal }) => getUserById(id, { signal }),
+  // Keep the data "fresh" 10 seconds to avoid fetching the same data too often
+  staleTime: 10000,
+}))
+```
 
 <!--
 TODO: example with twoslash when it works
@@ -21,14 +36,11 @@ import './typed-router.d'
 ```vue
 <script lang="ts">
 import { defineColadaLoader } from 'vue-router/experimental/pinia-colada'
-import { getUserById } from '../api'
+import { userQuery } from '@/queries/users'
 
-export const useUserData = defineColadaLoader('/users/[id]', to => ({
-  key: ['users', to.params.id],
-  query: ({ signal }) => getUserById(to.params.id, { signal }),
-  // Keep the data "fresh" 10 seconds to avoid fetching the same data too often
-  staleTime: 10000,
-}))
+export const useUserData = defineColadaLoader('/users/[id]', to =>
+  userQuery(to.params.id)
+)
 </script>
 
 <script lang="ts" setup>
@@ -83,22 +95,15 @@ const {
 The route name is optional. It gives a typed `to` parameter.
 :::
 
-## Reusing query options
+## Inline query options
 
-Because the loader returns query options, you can reuse the ones defined with [`defineQueryOptions()`](https://pinia-colada.esm.dev/guide/reusable-queries.html):
+The function can also return the [query options](https://pinia-colada.esm.dev/guide/queries.html) directly. This is handy for a query only the page uses:
 
 ```ts
-import { defineQueryOptions } from '@pinia/colada'
-import { defineColadaLoader } from 'vue-router/experimental/pinia-colada'
-
-const userQuery = defineQueryOptions((id: string) => ({
-  key: ['users', id],
-  query: () => getUserById(id),
+export const useUserData = defineColadaLoader('/users/[id]', to => ({
+  key: ['users', to.params.id],
+  query: ({ signal }) => getUserById(to.params.id, { signal }),
 }))
-
-export const useUserData = defineColadaLoader('/users/[id]', to =>
-  userQuery(to.params.id)
-)
 ```
 
 ## Loader options

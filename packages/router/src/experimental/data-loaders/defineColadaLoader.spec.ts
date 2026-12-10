@@ -20,7 +20,12 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import RouterViewMock from '../../tests/data-loaders/RouterViewMock.vue'
 import { setActivePinia, createPinia } from 'pinia'
 import type { serializeQueryCache } from '@pinia/colada'
-import { PiniaColada, useQueryCache, hydrateQueryCache } from '@pinia/colada'
+import {
+  PiniaColada,
+  defineQueryOptions,
+  useQueryCache,
+  hydrateQueryCache,
+} from '@pinia/colada'
 import type { RouteLocationNormalizedLoaded } from '../../typed-routes'
 
 describe(
@@ -120,6 +125,24 @@ describe(
         app,
       }
     }
+
+    it('shares the query of defineQueryOptions()', async () => {
+      const query = vi.fn(async (id: string) => ({ id }))
+      const itemQuery = defineQueryOptions((id: string) => ({
+        key: ['items', id],
+        query: () => query(id),
+      }))
+      const { router, app } = singleLoaderOneRoute(
+        defineColadaLoader(to => itemQuery(to.query.id as string))
+      )
+
+      await router.push('/fetch?id=1')
+      expect(query).toHaveBeenCalledTimes(1)
+      const data = app.runWithContext(() =>
+        useQueryCache().getQueryData(itemQuery('1').key)
+      )
+      expect(data).toEqual({ id: '1' })
+    })
 
     it('avoids refetching fresh data when navigating', async () => {
       const query = vi.fn().mockResolvedValue('data')
