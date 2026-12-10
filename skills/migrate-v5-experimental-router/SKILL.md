@@ -15,7 +15,7 @@ The experimental router replaces the `routes` array with a **resolver**: a list 
 
 Links to `references/` are relative to this skill's directory. App paths such as `src/pages/` and `src/router.ts` are examples. Find the actual source directories and plugin configuration of the app first. In a monorepo, use the root of the target app.
 
-Check APIs against the **installed** Vue Router version: its exported types, the app's tests, and the docs. The docs describe the latest release. If the installed version is older, check the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag. Runtime behavior without docs, types, or tests can change. If you cannot check a feature for the installed version, tell the user before you say that it works.
+Check APIs against the **installed** Vue Router version: its exported types and the docs. The docs describe the latest release. For an older version, check the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag. If you cannot check a feature, tell the user before you say that it works.
 
 ## Migration phases
 

@@ -17,20 +17,19 @@ Follow the Installation section of the docs. Then check these points:
 
 Router options:
 
-| Option                                    | Status                                                                 |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| `routes`                                  | not accepted. Use `resolver`.                                          |
-| `parseQuery`                              | ignored. Use query params ([param-parsers.md](param-parsers.md))       |
-| `stringifyQuery`                          | only detects duplicate navigations                                     |
-| `strict`, `sensitive`, `end`              | ignored. See [Case and trailing slash](#case-and-trailing-slash)       |
-| `scrollBehavior`                          | works, but deprecated ([scroll-restoration.md](scroll-restoration.md)) |
-| `linkActiveClass`, `linkExactActiveClass` | works                                                                  |
+| Option                       | Status                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `routes`                     | not accepted. Use `resolver`.                                          |
+| `parseQuery`                 | ignored. Use query params ([param-parsers.md](param-parsers.md))       |
+| `stringifyQuery`             | not used to build URLs                                                 |
+| `strict`, `sensitive`, `end` | ignored. See [Case and trailing slash](#case-and-trailing-slash)       |
+| `scrollBehavior`             | works, but deprecated ([scroll-restoration.md](scroll-restoration.md)) |
 
 ## 2. Fix the app code
 
 ### Query values are arrays
 
-Every value in `route.query` is an array: `?q=vue` gives `['vue']`, `?debug` gives `[null]`, a missing key is `undefined`.
+Every value in `route.query` is an array: `?q=vue` gives `['vue']`, and a missing key is `undefined`.
 
 - Reads: `route.query.q` becomes `route.query.q?.[0]`, or `String(route.query.q ?? '')`, which also works with the stable router.
 - Writes: `{ q: ['vue'] }`. A string still works but warns `D0002`.
@@ -45,7 +44,6 @@ Every value in `route.query` is an array: `?q=vue` gives `['vue']`, `?debug` giv
 
 - To replace the whole query, use a named location: `{ name: route.name, params: route.params, query: {...} }`.
 - Pass every required param in named locations: `{ name: '/users/[id]', params: { id: route.params.id } }`.
-- A relative location before the first navigation warns `R0130`. Use a name or an absolute path, or wait for `router.isReady()`.
 
 Check `<RouterLink :to>` and `useLink()` too.
 
@@ -104,15 +102,14 @@ Use a dynamic resolver only when no replacement fits, for example when route pat
 
 ### Other changes
 
-- **Optional params:** remove them with `null`, not `undefined` or `''` (`R0122`). A missing optional param is `null`.
+- **Optional params:** remove them with `null`, not `undefined` or `''` (`R0122`).
 - **Hash:** `route.hash` is not decoded.
 - **Nesting:** records have `parent`, not `children`. Change code that reads `route.matched[i].children`.
-- **Meta:** `route.meta` merges the meta of all matched records.
 - **Not changed:** in-component guards, global guards, `isReady()`, `onError()`, `go()`, `back()`, `forward()`, `<KeepAlive>` and `<Transition>` in `<RouterView>`, named views.
 
 ## 3. Check phase 2
 
 - The type check passes with the `TypesConfig.Router` augmentation.
-- No `D0001`, `D0002`, `R0008`, `R0122`, or `R0130` in the console.
+- No `D0001`, `D0002`, `R0008`, or `R0122` in the console.
 - Links with only a query or hash give the expected URL.
 - Back/forward, redirects, and trailing slash URLs work.

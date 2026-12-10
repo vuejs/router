@@ -2,7 +2,7 @@
 
 Goal: replace the deprecated `scrollBehavior` router option with the `ScrollRestoration` plugin and `useScrollRestoration()`. This works with the stable `createRouter()` and with `experimental_createRouter()`.
 
-Docs: [Scroll restoration](https://router.vuejs.org/experimental/scroll-restoration.md). It describes the setup, the defaults, keys, capture events, custom `capture`/`restore`, the navigation type, and manual restore. Read it first.
+Docs: [Scroll restoration](https://router.vuejs.org/experimental/scroll-restoration.md). Read it first.
 
 ## 1. Install the plugin
 
@@ -35,7 +35,6 @@ By default, each history entry has its own position. Back, forward, and reload r
 | `if (to.path === from.path) return false` (query changed) | `useScrollRestoration({ key: to => to.path + to.hash })` in that page              |
 | scroll a container, not the window                        | custom `capture` and `restore` with a named entry (Multiple positions in the docs) |
 | `return false` for some pages                             | do not call `useScrollRestoration()` in those pages                                |
-| a different behavior on back/forward                      | custom `restore` that reads `context.navigationType`                               |
 
 Smooth scroll to the hash:
 
@@ -53,8 +52,6 @@ app.use(ScrollRestoration, {
     ),
 })
 ```
-
-`el` values that start with `#` use `getElementById()`. Other values use `querySelector()`.
 
 ## 4. Check phase 4
 
