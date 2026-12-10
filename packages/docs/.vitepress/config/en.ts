@@ -317,6 +317,10 @@ function sidebarDataLoaders(): SidebarGroup {
         text: 'Colada Loader',
         link: '/data-loaders/colada/',
       },
+      {
+        text: 'Prefetching with a query cache',
+        link: '/data-loaders/prefetching',
+      },
 
       // last
       {

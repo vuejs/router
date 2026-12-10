@@ -67,6 +67,10 @@ const {
 </template>
 ```
 
+## Query cache
+
+If your app uses a query library like Pinia Colada or TanStack Query, a basic loader can [prefetch the data into the query cache](../prefetching.md) and the page reads it with `useQuery()`.
+
 ## SSR
 
 ## Nuxt

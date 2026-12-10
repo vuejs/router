@@ -2,7 +2,7 @@
 
 Loaders that use [@pinia/colada](https://github.com/posva/pinia-colada) under the hood. These loaders provide the most efficient solution to asynchronous state with cache, ssr support and more.
 
-A Pinia Colada loader is a `useQuery()` bound to the route: you give it a function that receives the route and returns query options, usually from `defineQueryOptions()`. The query lives in the Pinia Colada cache like any other and can be invalidated with `useMutation()` hooks. See [Pinia Colada documentation about query invalidation](https://pinia-colada.esm.dev/guide/query-invalidation.html) to learn more.
+A Pinia Colada loader is a `useQuery()` bound to the route: you give it a function that receives the route and returns query options, usually from `defineQueryOptions()`. The query lives in the Pinia Colada cache like any other and can be invalidated with `useMutation()` hooks. See [Pinia Colada documentation about query invalidation](https://pinia-colada.esm.dev/guide/query-invalidation.html) to learn more. If you only want to fill the cache before a navigation and read the data with `useQuery()`, see [Prefetching with a query cache](../prefetching.md).
 
 ## Setup
 
