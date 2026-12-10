@@ -512,6 +512,37 @@ describe('generateRouteResolver', () => {
     expect(resolver).toContain(`/^\\/([^/]+?)$/i,`)
   })
 
+  it('generates a dynamic resolver with the path options', () => {
+    const options = resolveOptions({
+      caseSensitive: true,
+      trailingSlash: 'always',
+      resolver: 'dynamic',
+    })
+    const tree = createRootTreeNode(options)
+    const importsMap = new ImportsMap()
+    tree.insert('a', 'a.vue')
+    const resolver = generateRouteResolver(tree, options, importsMap, new Map())
+
+    expect(resolver).toContain(`export const resolver = createDynamicResolver([
+  __route_0,  // /a
+], { caseSensitive: true, trailingSlash: 'always' })`)
+    expect(importsMap.toString()).toContain('createDynamicResolver')
+    expect(importsMap.toString()).not.toContain('createFixedResolver')
+  })
+
+  it('omits default path options in the dynamic resolver', () => {
+    const options = resolveOptions({
+      caseSensitive: false,
+      resolver: 'dynamic',
+    })
+    const tree = createRootTreeNode(options)
+    tree.insert('a', 'a.vue')
+
+    expect(
+      generateRouteResolver(tree, options, new ImportsMap(), new Map())
+    ).toContain(`\n])\n`)
+  })
+
   it('reuses parent path matcher when possible', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()

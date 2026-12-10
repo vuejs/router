@@ -100,4 +100,21 @@ describe('generateDTS', () => {
     expect(vueRouterBlock).toContain('RouteNamedMap:')
     expect(vueRouterBlock).toContain('_RouteFileInfoMap:')
   })
+
+  it('types the auto resolver as dynamic with the dynamic resolver', () => {
+    expect(
+      generateDTS({
+        routesModule: 'vue-router/auto-routes',
+        routeNamedMap: '',
+        routeFileInfoMap: '',
+        paramsTypesDeclaration: '',
+        customParamsTypeList: [],
+        dynamicResolver: true,
+      })
+    ).toContain(
+      `    _RouteFileInfoMap: import('vue-router/auto-routes')._RouteFileInfoMap
+    _AutoResolver: import('vue-router/experimental').EXPERIMENTAL_ResolverDynamic
+  }`
+    )
+  })
 })

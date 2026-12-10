@@ -11,6 +11,15 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'pathe'
 import { createRoutesContext } from './context'
 import { resolveOptions } from '../options'
+import {
+  createDynamicResolver,
+  type EXPERIMENTAL_ResolverDynamic,
+} from '../../experimental/route-resolver/resolver-dynamic'
+import { normalizeRouteRecord } from '../../experimental/router'
+import {
+  MatcherPatternPathDynamic,
+  MatcherPatternPathStatic,
+} from '../../experimental/route-resolver/matchers/matcher-pattern'
 import type { RoutesFolderOptionResolved } from '../options'
 import type * as RoutesFolderWatcherModule from './RoutesFolderWatcher'
 import type { HandlerContext } from './RoutesFolderWatcher'
@@ -211,6 +220,120 @@ describe('createRoutesContext', () => {
       const routes = ctx.generateRoutes()
       expect(routes).toContain(`path: '/about'`)
       expect(routes).not.toContain(`path: '/'`)
+    })
+  })
+
+  describe('dynamic resolver HMR', () => {
+    let root: string
+    let ctx: ReturnType<typeof createRoutesContext>
+
+    interface HotContext {
+      data: { router: unknown }
+      callback?: (mod: { resolver: EXPERIMENTAL_ResolverDynamic }) => void
+      accept(
+        callback: (mod: { resolver: EXPERIMENTAL_ResolverDynamic }) => void
+      ): void
+      invalidate(message: string): void
+    }
+
+    function createHotContext(data: HotContext['data']): HotContext {
+      const hot: HotContext = {
+        data,
+        accept(callback) {
+          hot.callback = callback
+        },
+        invalidate() {},
+      }
+      return hot
+    }
+
+    /**
+     * Evaluates a generated resolver module like Vite does.
+     */
+    function loadResolverModule(code: string, hot: HotContext) {
+      const js = code
+        // the helpers are provided as arguments
+        .replace(/^import .*$/gm, '')
+        .replaceAll('import.meta.hot', '__hot')
+        .replaceAll('export const resolver =', 'const resolver =')
+        .replaceAll(
+          'export function handleHotUpdate',
+          'function handleHotUpdate'
+        )
+
+      return new Function(
+        '__hot',
+        'createDynamicResolver',
+        'normalizeRouteRecord',
+        'MatcherPatternPathStatic',
+        'MatcherPatternPathDynamic',
+        `${js}\nreturn resolver`
+      )(
+        hot,
+        createDynamicResolver,
+        normalizeRouteRecord,
+        MatcherPatternPathStatic,
+        MatcherPatternPathDynamic
+      ) as EXPERIMENTAL_ResolverDynamic
+    }
+
+    beforeEach(async () => {
+      root = await realpath(await mkdtemp(join(tmpdir(), 'vue-router-ctx-')))
+      await mkdir(join(root, 'src/pages'), { recursive: true })
+      await writeFile(
+        join(root, 'src/pages/about.vue'),
+        '<template><div /></template>'
+      )
+      ctx = createRoutesContext(
+        resolveOptions({ root, dts: false, logs: false, resolver: 'dynamic' })
+      )
+      await ctx.scanPages(false)
+    })
+
+    afterEach(async () => {
+      ctx.stopWatcher()
+      await rm(root, { recursive: true, force: true })
+    })
+
+    it('rebinds runtime parent and alias references to the regenerated route', () => {
+      const router = {
+        currentRoute: { value: { path: '/', query: {}, hash: '' } },
+        _hmrReplaceResolver: vi.fn(),
+        replace: vi.fn(),
+      }
+      const data = { router }
+      const hot = createHotContext(data)
+      const resolver = loadResolverModule(ctx.generateResolver(), hot)
+      const about = resolver.getRoute('/about')!
+      const alias = resolver.addRoute({
+        name: about.name,
+        path: '/about-alias',
+        components: {},
+        aliasOf: about,
+      })
+      const child = resolver.addRoute({
+        name: 'about-child',
+        path: '/about-child',
+        components: {},
+        parent: about,
+      })
+
+      // Vite evaluates the new module and calls the old module's accept callback
+      const mod = {
+        resolver: loadResolverModule(
+          ctx.generateResolver(),
+          createHotContext(data)
+        ),
+      }
+      hot.callback!({ resolver: mod.resolver })
+
+      expect(child.parent).toBe(mod.resolver.getRoute('/about'))
+      expect(alias.aliasOf).toBe(mod.resolver.getRoute('/about'))
+      // removeRoute() also removes the records whose parent or aliasOf chain
+      // includes it
+      mod.resolver.removeRoute('/about')
+      expect(mod.resolver.getRoutes()).not.toContain(alias)
+      expect(mod.resolver.getRoutes()).not.toContain(child)
     })
   })
 })

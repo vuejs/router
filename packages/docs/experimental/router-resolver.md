@@ -313,6 +313,29 @@ const resolver = createDynamicResolver(routes, {
 `<RouterLink>`, `useLink()`, and any `computed()` that calls `router.resolve()` update when you add or remove routes. A link to a route that you add later points to it at once.
 :::
 
+### With file-based routing
+
+Set the `resolver` option of the Vue Router plugin to make `vue-router/auto-resolver` export a dynamic resolver instead of a fixed one. It contains the routes of your pages, and it uses the `caseSensitive` and `trailingSlash` options of the plugin for string paths:
+
+```ts
+// vite.config.ts
+VueRouter({
+  resolver: 'dynamic',
+})
+```
+
+```ts
+import { resolver } from 'vue-router/auto-resolver'
+
+resolver.addRoute({
+  name: 'plugin-page',
+  path: '/plugins/:id',
+  components: { default: () => import('./PluginPage.vue') },
+})
+```
+
+Only the routes of your pages are typed: the names and params of routes added at runtime are not in `RouteNamedMap`. During development, hot module replacement keeps the routes added at runtime. After a hot update, the router uses a new resolver: a `resolver` import that was not reloaded still points to the previous one. Use the resolver passed to the callback of `handleHotUpdate()` if you add routes after a hot update.
+
 ### Route ranking
 
 When more than one record matches a URL, the record with the most specific path wins. Take records with these paths:

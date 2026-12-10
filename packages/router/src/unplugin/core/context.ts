@@ -359,6 +359,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
     const aliasWarns = generateAliasWarnings(routeTree.root)
 
+    const dynamicResolver = options.resolver === 'dynamic'
     const hmr = ts`
 export function handleHotUpdate(_router, _hotUpdateCallback) {
   if (import.meta.hot) {
@@ -367,12 +368,34 @@ export function handleHotUpdate(_router, _hotUpdateCallback) {
   }
 }
 
-if (import.meta.hot) {
+if (import.meta.hot) {${
+      dynamicResolver
+        ? `
+  const generatedRecords = new Set(resolver.getRoutes())`
+        : ''
+    }
   import.meta.hot.accept((mod) => {
     const router = import.meta.hot.data.router
     if (!router) {
       import.meta.hot.invalidate('[vue-router:HMR] Cannot replace the resolver because there is no active router. Reloading.')
       return
+    }${
+      dynamicResolver
+        ? `
+    // keep the routes added at runtime
+    for (const record of resolver.getRoutes()) {
+      if (!generatedRecords.has(record)) {
+        // point to the new version of a page parent or alias
+        for (const key of ['parent', 'aliasOf']) {
+          const target = record[key]
+          if (generatedRecords.has(target)) {
+            record[key] = mod.resolver.getRoute(target.name) || target
+          }
+        }
+        mod.resolver.addRoute(record)
+      }
+    }`
+        : ''
     }
     router._hmrReplaceResolver(mod.resolver)
     // call the hotUpdateCallback for custom updates
@@ -472,6 +495,7 @@ if (import.meta.hot) {
       paramsTypesDeclaration:
         generateParamParsersTypesDeclarations(paramParsersMap),
       customParamsTypeList: generateCustomParamParsersList(paramParsersMap),
+      dynamicResolver: options.resolver === 'dynamic',
     })
 
     // TODO: parser auto copmlete for definePage
