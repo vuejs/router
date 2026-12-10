@@ -253,6 +253,17 @@ export interface Options {
   trailingSlash?: 'always' | 'never' | 'ignore'
 
   /**
+   * Resolver generated in `vue-router/auto-resolver`. `'fixed'` uses
+   * `createFixedResolver()`. `'dynamic'` uses `createDynamicResolver()`:
+   * it allows adding and removing routes at runtime with
+   * `resolver.addRoute()` and `resolver.removeRoute()`. Routes added at
+   * runtime are not typed.
+   *
+   * @default `'fixed'`
+   */
+  resolver?: 'fixed' | 'dynamic'
+
+  /**
    * Whether to watch the files for changes.
    *
    * Defaults to `true` unless the `CI` environment variable is set.
@@ -340,6 +351,7 @@ export const DEFAULT_OPTIONS = {
   watch: !process.env.CI,
   caseSensitive: false,
   trailingSlash: 'never',
+  resolver: 'fixed',
   experimental: {},
 } satisfies Options
 

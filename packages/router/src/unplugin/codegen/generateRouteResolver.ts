@@ -51,7 +51,11 @@ export function generateRouteResolver(
     })
   )
 
-  importsMap.add('vue-router/experimental', 'createFixedResolver')
+  const dynamicResolver = options.resolver === 'dynamic'
+  const createResolver = dynamicResolver
+    ? 'createDynamicResolver'
+    : 'createFixedResolver'
+  importsMap.add('vue-router/experimental', createResolver)
   importsMap.add('vue-router/experimental', 'MatcherPatternPathStatic')
   importsMap.add('vue-router/experimental', 'MatcherPatternPathDynamic')
   importsMap.add('vue-router/experimental', 'normalizeRouteRecord')
@@ -64,7 +68,7 @@ export function generateRouteResolver(
   return ts`
 ${normalizedDeclarations ? normalizedDeclarations + '\n\n' : ''}${records.join('\n\n')}
 
-export const resolver = createFixedResolver([
+export const resolver = ${createResolver}([
 ${state.matchableRecords
   .sort(
     (a, b) =>
@@ -78,8 +82,24 @@ ${state.matchableRecords
       `  ${varName},  ${' '.repeat(String(state.id).length - varName.length + ROUTE_RECORD_VAR_PREFIX.length)}// ${path}`
   )
   .join('\n')}
-])
+]${dynamicResolver ? generateClassicPathOptions(options) : ''})
 `
+}
+
+/**
+ * Generates the options of `createDynamicResolver()` so string paths added at
+ * runtime match like the generated ones.
+ */
+function generateClassicPathOptions({
+  caseSensitive,
+  trailingSlash,
+}: ResolvedOptions): string {
+  const entries = [
+    caseSensitive && 'caseSensitive: true',
+    trailingSlash !== 'never' &&
+      `trailingSlash: ${toStringLiteral(trailingSlash)}`,
+  ].filter(Boolean)
+  return entries.length ? `, { ${entries.join(', ')} }` : ''
 }
 
 /**

@@ -3,7 +3,12 @@ import { mockWarn } from '../../../__tests__/vitest-mock-warn'
 import { createRootTreeNode, type TreeNode } from '../../unplugin/core/tree'
 import { ImportsMap } from '../../unplugin/core/utils'
 import { resolveOptions } from '../../unplugin/options'
-import { generateRouteRecordPath } from '../../unplugin/codegen/generateRouteResolver'
+import {
+  generateRouteRecordPath,
+  generateRouteResolver,
+} from '../../unplugin/codegen/generateRouteResolver'
+import { createDynamicResolver } from './resolver-dynamic'
+import { normalizeRouteRecord } from '../router'
 import {
   MatcherPatternPathDynamic,
   MatcherPatternPathStatic,
@@ -424,5 +429,42 @@ describe('generated path matchers', () => {
       expect(pattern.match('/users//')).toBe(null)
       expect(pattern.build({})).toBe('/Users')
     })
+  })
+})
+
+describe('generated dynamic resolver', () => {
+  it('matches added string paths like the generated ones', () => {
+    const options = resolveOptions({
+      caseSensitive: true,
+      trailingSlash: 'always',
+      resolver: 'dynamic',
+    })
+    const tree = createRootTreeNode(options)
+    tree.insert('users/[id]', 'users/[id].vue')
+    const code = generateRouteResolver(
+      tree,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const resolver = new Function(
+      'createDynamicResolver',
+      'normalizeRouteRecord',
+      'MatcherPatternPathDynamic',
+      'MatcherPatternPathStatic',
+      code
+    )(
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathDynamic,
+      MatcherPatternPathStatic
+    ) as ReturnType<typeof createDynamicResolver>
+
+    resolver.addRoute({ name: 'new-user', path: '/users/new', components: {} })
+
+    expect(resolver.resolve('/users/1/').name).toBe('/users/[id]')
+    expect(resolver.resolve('/users/new/').name).toBe('new-user')
+    expect(resolver.resolve('/users/new').name).not.toBe('new-user')
+    expect(resolver.resolve('/Users/new/').name).not.toBe('new-user')
   })
 })

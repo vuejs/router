@@ -21,12 +21,14 @@ export function generateDTS({
   routeFileInfoMap,
   paramsTypesDeclaration,
   customParamsTypeList,
+  dynamicResolver,
 }: {
   routesModule: string
   routeNamedMap: string
   routeFileInfoMap: string
   paramsTypesDeclaration: string
   customParamsTypeList: string[]
+  dynamicResolver?: boolean
 }) {
   return ts`
 /* eslint-disable */
@@ -67,7 +69,12 @@ ${customParamsTypeList.map(entry => ' '.repeat(6) + entry).join('\n')}
     }`
     }
     RouteNamedMap: import('${routesModule}').RouteNamedMap
-    _RouteFileInfoMap: import('${routesModule}')._RouteFileInfoMap
+    _RouteFileInfoMap: import('${routesModule}')._RouteFileInfoMap${
+      dynamicResolver
+        ? `
+    _AutoResolver: import('vue-router/experimental').EXPERIMENTAL_ResolverDynamic`
+        : ''
+    }
   }
 }
 
