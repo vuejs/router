@@ -10,7 +10,7 @@ Follow the installation instructions in [@pinia/colada](https://github.com/posva
 
 ## Example
 
-Define the query options with [`defineQueryOptions()`](https://pinia-colada.esm.dev/guide/reusable-queries.html) and give the loader a function that picks them for a route. The same options can be used with `useQuery()`, `useQueryCache()` or invalidated with `useMutation()` hooks, so the loader and the rest of the app share one query:
+Define the query options with [`defineQueryOptions()`](https://pinia-colada.esm.dev/advanced/reusable-queries.html) and give the loader a function that picks them for a route. The same options can be used with `useQuery()`, `useQueryCache()` or invalidated with `useMutation()` hooks, so the loader and the rest of the app share one query:
 
 ```ts
 // src/queries/users.ts
