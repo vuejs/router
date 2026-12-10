@@ -221,6 +221,33 @@ for (const history of ['web', 'navigation'] as const) {
       await expect.poll(() => scrollY(page)).toBe(1000)
     })
 
+    test('does not reuse a native fragment scroll for a later navigation', async ({
+      page,
+    }) => {
+      await page.goto('/scroll-restoration/other')
+      await expect(page.locator('.other')).toBeVisible()
+      await page.evaluate(() => window.scrollTo(0, 1000))
+
+      // leave /other so its position is saved
+      await page.evaluate(() => window.vm.$router.push('/anchors'))
+      await expect(page.locator('.anchors')).toBeVisible()
+      await page.evaluate(() => window.scrollTo(0, 300))
+
+      // hold the native hash navigation until the page is traversed
+      await page.evaluate(() => {
+        window.vm.$router.beforeEach(to =>
+          to.hash === '#target' ? new Promise(() => {}) : true
+        )
+      })
+      await click(page.locator('#native-anchor'))
+      await expect(page).toHaveURL(/\/anchors#target$/)
+
+      // finish a traversal before the held navigation can capture
+      await page.evaluate(() => window.history.go(-2))
+      await expect(page.locator('.other')).toBeVisible()
+      await expect.poll(() => scrollY(page)).toBe(1000)
+    })
+
     test('keeps one position per history entry', async ({ page }) => {
       await page.goto('/scroll-restoration/other')
       await expect(page.locator('.other')).toBeVisible()

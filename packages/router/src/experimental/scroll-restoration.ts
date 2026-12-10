@@ -95,7 +95,8 @@ export interface ScrollRestorationHistoryEntry {
   // TODO: use `NavigationHistoryEntry.key` with the Navigation API
   /**
    * Identifies the entry. With the History API, it is the position of the
-   * entry in the history, which a new entry can reuse after Back. It is an
+   * entry in the history, which a new entry can reuse after Back. It is the
+   * `NavigationHistoryEntry.key` with `createNavigationHistory()` and an
    * empty string with `createMemoryHistory()`.
    */
   key: string
@@ -328,34 +329,17 @@ export function SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT(
   signal: AbortSignal,
   router: EXPERIMENTAL_Router | Router
 ): void {
-  // entries created by the browser (e.g. native hash links) are already scrolled
+  // Entries created by the browser (e.g. native hash links) are already
+  // scrolled. Histories notify them with no delta, with or without the
+  // Navigation API. Accepted gap: a router push during a pending native hash
+  // navigation still sees the flag.
   let browserScrolled = false
-  if (window.navigation) {
-    // history.state can't tell: createNavigationHistory() leaves it empty
-    let isFragment = false
-    navigation.addEventListener(
-      'navigate',
-      e => (isFragment = e.hashChange && e.navigationType !== 'traverse'),
-      { signal }
+  signal.addEventListener(
+    'abort',
+    router.options.history.listen(
+      (_to, _from, { delta }) => (browserScrolled = !delta)
     )
-    // intercepted navigations (e.g. the router's) have a transition. Only
-    // set: createWebHistory() replaces the entry right after. A null
-    // navigationType is a state update, not a navigation
-    navigation.addEventListener(
-      'currententrychange',
-      e => {
-        if (isFragment && e.navigationType && !navigation.transition)
-          browserScrolled = true
-      },
-      { signal }
-    )
-  } else {
-    // capture phase: runs before the router's own listener
-    window.addEventListener('popstate', e => (browserScrolled = !e.state), {
-      capture: true,
-      signal,
-    })
-  }
+  )
   // runs before a native hash link scrolls
   document.addEventListener('click', () => capture(), { capture: true, signal })
   // The DOM still shows `from` until the next render flush.
