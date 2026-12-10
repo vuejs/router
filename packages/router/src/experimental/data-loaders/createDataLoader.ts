@@ -270,7 +270,8 @@ export function createDataLoader<
             load(to, router, undefined, undefined, true)
           ),
       },
-      extend && extend(entry, router)
+      // nested loaders are only awaited
+      !parentEntry && extend && extend(entry, router)
     )
   }) as unknown as UseDataLoader<TData | undefined, ErrorDefault>
 

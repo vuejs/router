@@ -1,6 +1,5 @@
 import {
   computed,
-  getCurrentScope,
   shallowRef,
   watch,
   type ComputedRef,
@@ -177,25 +176,20 @@ export function defineColadaLoader<Data>(
 
     extend(entry, router) {
       const { query } = entry
-      // raw state, used by nested loaders
-      let state = computed(() => query.value.state.value)
-      // nested loaders have no scope: these effects are for components
-      if (getCurrentScope()) {
-        // tracks the queries (active, refetch on mount, focus, reconnect)
-        // and shows placeholder data in the state
-        state = useQuery(entry.queryOptions).state
-        trackChildren(entry)
-        // sync changes made outside of navigations (e.g. invalidation)
-        watch(
-          () => query.value.state.value,
-          ({ data, error }) => {
-            if (!router[PENDING_LOCATION_KEY]) {
-              entry.data.value = data
-              entry.error.value = error
-            }
+      // tracks the queries (active, refetch on mount, focus, reconnect)
+      // and shows placeholder data in the state
+      const { state } = useQuery(entry.queryOptions)
+      trackChildren(entry)
+      // sync changes made outside of navigations (e.g. invalidation)
+      watch(
+        () => query.value.state.value,
+        ({ data, error }) => {
+          if (!router[PENDING_LOCATION_KEY]) {
+            entry.data.value = data
+            entry.error.value = error
           }
-        )
-      }
+        }
+      )
       const load = (to = router.currentRoute.value, reload?: boolean) =>
         router[APP_KEY]
           .runWithContext(() =>
