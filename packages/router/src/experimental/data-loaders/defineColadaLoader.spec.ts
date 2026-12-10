@@ -659,6 +659,29 @@ describe(
       expect(data.value).toBe('data')
     })
 
+    it('tracks nested loaders that were children of each other in different navigations', async () => {
+      const useA: UseDataLoader = defineColadaLoader(to => ({
+        key: ['a', String(to.query.a)],
+        query: async () => (to.query.a ? `a-${await useB()}` : 'a'),
+      }))
+      const useB: UseDataLoader = defineColadaLoader(to => ({
+        key: ['b', String(to.query.a)],
+        query: async () => (to.query.a ? 'b' : `b-${await useA()}`),
+      }))
+      const { router, wrapper } = singleLoaderOneRoute(useA)
+      router.getRoutes().find(r => r.name === '_test')!.meta.loaders = [
+        useA,
+        useB,
+      ]
+
+      await router.push('/fetch?a=1')
+      await router.push('/fetch')
+      // mounts the component again with the cycle in place
+      await router.push('/')
+      await router.push('/fetch')
+      expect(wrapper.find('#data').text()).toBe('a')
+    })
+
     it('syncs external changes after a loader redirects to the current location', async () => {
       const { router, useData, app } = singleLoaderOneRoute(
         defineColadaLoader(() => ({ key: ['id'], query: async () => 'data' }))

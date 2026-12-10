@@ -222,11 +222,21 @@ export function defineColadaLoader<Data>(
 /**
  * Nested queries stay active while a component uses their parent.
  */
-function trackChildren(parent: DataLoaderEntryBase) {
+// NOTE: children are stored per entry, not per query key, and persist across
+// navigations: a cached query skips its function and keeps its old children.
+// Loaders can then be children of each other, so clearing children on reruns
+// is not enough to avoid cycles. Storing children per key would remove the
+// stale links.
+function trackChildren(
+  parent: DataLoaderEntryBase,
+  visited = new Set([parent])
+) {
   parent.children.forEach(child => {
+    if (visited.has(child)) return
+    visited.add(child)
     const { queryOptions } = child as Partial<DataLoaderColadaEntry<unknown>>
     if (queryOptions) useQuery(queryOptions)
-    trackChildren(child)
+    trackChildren(child, visited)
   })
 }
 
