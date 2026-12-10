@@ -384,7 +384,13 @@ if (import.meta.hot) {${
         ? `
     // keep the routes added at runtime
     for (const record of resolver.getRoutes()) {
-      if (!generatedRecords.has(record)) mod.resolver.addRoute(record)
+      if (!generatedRecords.has(record)) {
+        // point to the new version of a page parent
+        if (generatedRecords.has(record.parent)) {
+          record.parent = mod.resolver.getRoute(record.parent.name) || record.parent
+        }
+        mod.resolver.addRoute(record)
+      }
     }`
         : ''
     }
