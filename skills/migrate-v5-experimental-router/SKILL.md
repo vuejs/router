@@ -11,6 +11,12 @@ The experimental router replaces the `routes` array and the path-ranking matcher
 > [!WARNING]
 > The experimental router is **not production-ready**. APIs can change in a minor release. Tell the user this before changing the app. For a production app, confirm that the user has authorized experimental APIs; ask only if their request leaves this unclear.
 
+## Paths and version checks
+
+Resolve links to `references/` from this skill's directory, not from the current working directory. App paths such as `src/pages/`, `src/params/`, and `src/router.ts` are examples relative to the app root. Find the app's actual source directories and plugin configuration before you change files. In a monorepo, use the target app's root.
+
+Use the app's installed Vue Router version when you check APIs. Public documentation can describe a newer version. Check the installed package's exported types and the app's tests. If you need upstream source or tests, use the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag or commit. Do not assume that a Vue Router checkout or its tests exist in the user's project. If version-matched evidence is not available, report that limit before you claim support.
+
 ## Migration phases
 
 Select the phases needed for the user’s request. For a full migration, use the order below. Verify each phase before you continue. Commit only when the user asks.
@@ -35,7 +41,7 @@ If the audit finds a blocker that has no workaround, stop and report it to the u
 
 ## Rules
 
-1. **Check the public contract.** Before you say a feature works, check the docs (`packages/docs/experimental/`, `packages/docs/file-based-routing/`), the types (`vue-router/experimental` exports), and the tests. Runtime behavior that has no docs or tests can change.
+1. **Check the public contract.** Before you say a feature works, check the [experimental docs](https://router.vuejs.org/experimental/) and [file-based routing docs](https://router.vuejs.org/file-based-routing/), the installed types (`vue-router/experimental` exports), and relevant app tests. Check upstream tests at the matching version when needed. Runtime behavior that has no docs or tests can change.
 2. **Import from the correct entry.** Router factory, matchers, parsers, scroll restoration, data loaders: `vue-router/experimental`. Generated resolver: `vue-router/auto-resolver`. Generated routes (stable router only): `vue-router/auto-routes`. `RouterLink`, `RouterView`, `useRoute`, `useRouter`, history factories: `vue-router`.
 3. **Install plugins before the router.** `app.use(DataLoaderPlugin, { router })` and `app.use(ScrollRestoration, { router, ... })` come before `app.use(router)`.
 4. **Register `RouterLink` and `RouterView` yourself.** The experimental router `install()` does not register them.

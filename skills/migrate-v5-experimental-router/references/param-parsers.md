@@ -2,7 +2,7 @@
 
 Goal: parse params in the matcher, not in components or guards. A parser converts a URL string to a typed value (`get`) and back (`set`). If `get` throws, the route does not match, and the next route (for example the 404) can match.
 
-Requires the experimental router (phase 2). Docs: `packages/docs/experimental/param-parsers.md`.
+Requires the experimental router (phase 2). Docs: [Param parsers](https://router.vuejs.org/experimental/param-parsers.html).
 
 ## 1. Enable parsers
 

@@ -5,44 +5,27 @@ Find what the app uses before you change code. Write the results as a short list
 ## 1. Versions and setup
 
 - `vue-router` must be `>=5`. Check `package.json` and the lockfile.
-- `unplugin-vue-router` must be removed. Its imports move to `vue-router/vite`, `vue-router/unplugin`, `vue-router/auto-routes`, `vue-router/experimental`. See `packages/docs/guide/migration/v4-to-v5.md`.
+- `unplugin-vue-router` must be removed. Its imports move to `vue-router/vite`, `vue-router/unplugin`, `vue-router/auto-routes`, `vue-router/experimental`. See the [Vue Router migration guide](https://router.vuejs.org/guide/migration/v4-to-v5.html).
 - Find the bundler: Vite, webpack, Rollup, esbuild, Rspack. HMR for routes only works with Vite.
 - Find the package manager from the lockfile.
 
-## 2. Search commands
+## 2. Search the app
 
-Run these from the app root. Exclude `node_modules` and build output.
+Use the editor's project search or an available text search tool. No specific command is required. Search the consuming app, not the Vue Router repository or the skill directory.
 
-```sh
-# router creation and options
-rg -n "createRouter\(|experimental_createRouter\(" src
-rg -n "scrollBehavior|parseQuery|stringifyQuery|linkActiveClass|strict:|sensitive:" src
+Start from the directory that contains the app's `package.json`. In a monorepo, find the target app and any shared packages that supply its router, routes, or layouts. Check its configured source directories; do not assume they are named `src`. Exclude dependencies, generated files, and build output.
 
-# dynamic routing: BLOCKER for phase 2
-rg -n "\.addRoute\(|\.removeRoute\(|\.clearRoutes\(|\.hasRoute\(|\.getRoutes\(" src
-rg -n "setupLayouts|routes\.push\(|routes\.unshift\(" src
+Use these search terms to find candidate code. Check each result in context. Calls and options can span multiple lines, and the app can rename imported functions.
 
-# record features that change
-rg -n "beforeEnter" src
-rg -n "props:\s*(true|\{|\()" src
-rg -n "alias:" src
-rg -n "redirect:" src
-rg -n "children:" src
-
-# param patterns: candidates for param parsers
-rg -n "path:\s*['\"\`][^'\"\`]*:\w+\(" src          # custom regexp like :id(\\d+)
-rg -n "Number\(route\.params|parseInt\(route\.params|route\.params\.\w+ as" src
-rg -n "route\.query\.\w+" src
-
-# navigation that changes meaning
-rg -n "push\(\{\s*(params|query|hash):" src         # relative object locations
-rg -n "push\(\{\s*name:" src                        # named locations
-rg -n "query:\s*\{" src
-
-# in-component guards and meta
-rg -n "onBeforeRouteLeave|onBeforeRouteUpdate|beforeRouteEnter|beforeRouteLeave|beforeRouteUpdate" src
-rg -n "\.meta\.\w+" src
-```
+| Area                                 | Search terms and code to inspect                                                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router creation and options          | `createRouter`, `experimental_createRouter`, `scrollBehavior`, `parseQuery`, `stringifyQuery`, `linkActiveClass`, `strict`, `sensitive`        |
+| Dynamic routing: blocker for phase 2 | `addRoute`, `removeRoute`, `clearRoutes`, `hasRoute`, `getRoutes`, `setupLayouts`; changes to route arrays through `push` or `unshift`         |
+| Record features that change          | `beforeEnter`, `props`, `alias`, `redirect`, `children` in route records                                                                       |
+| Param patterns                       | Route paths with custom patterns such as `:id(\\d+)`; `Number`, `parseInt`, or type assertions used with route params                          |
+| Query reads                          | Reads from `route.query`, including indexed access, destructuring, and renamed route variables                                                 |
+| Navigation that changes meaning      | `push`, `replace`, and `resolve` calls with object locations; params without a name; named locations that rely on current params; query values |
+| In-component guards and meta         | `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `beforeRouteEnter`, `beforeRouteLeave`, `beforeRouteUpdate`, and route meta reads                 |
 
 ## 3. Classify the findings
 
