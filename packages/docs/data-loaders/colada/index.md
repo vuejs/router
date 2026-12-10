@@ -145,7 +145,7 @@ The loader tracks what is used in the `to` parameter, in the function that retur
 
 ## SSR
 
-Follow Pinia Colada docs for SSR.
+Follow Pinia Colada docs for SSR. The first time a loader runs, data already in the cache (e.g. hydrated) is used as is, even if it is stale. Later navigations refresh it based on `staleTime`.
 
 ## Nuxt
 
