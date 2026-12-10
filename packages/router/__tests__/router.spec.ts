@@ -680,14 +680,16 @@ describe('Router', () => {
       target?: RouteLocationRaw | false
     ) {
       const pending = Promise.withResolvers<void>()
+      const guardStarted = Promise.withResolvers<void>()
       const history = createMemoryHistory()
       const router = createRouter({ history, routes })
       router.beforeEach(async (to, _from) => {
         if (to.name !== 'Param') return
         // the first navigation gets passed target
         if (to.params.p === 'a') {
+          guardStarted.resolve()
           await pending.promise
-          return target || undefined
+          return target
         } else {
           // the second one just passes
           return
@@ -695,9 +697,8 @@ describe('Router', () => {
       })
       const from = router.currentRoute.value
       const pA = router.push('/p/a')
-      // we resolve the second navigation first then the first one
-      // and the first navigation should be ignored because at that time
-      // the second one will have already been resolved
+      // the user navigates again while the first guard is pending
+      await guardStarted.promise
       await expect(router.push('/p/b')).resolves.toEqual(undefined)
       expect(router.currentRoute.value.fullPath).toBe('/p/b')
       pending.resolve()
@@ -721,6 +722,50 @@ describe('Router', () => {
 
     it('cancels pending navigations if a newer one is finished on push', async () => {
       await checkNavigationCancelledOnPush(undefined)
+    })
+
+    it('ignores a guard redirect of a history navigation cancelled by a push', async () => {
+      const pending = Promise.withResolvers<void>()
+      const guardStarted = Promise.withResolvers<void>()
+      const history = createMemoryHistory()
+      const router = createRouter({ history, routes })
+      await router.push('/p/a')
+      await router.push('/')
+      router.beforeEach(async to => {
+        if (to.fullPath !== '/p/a') return
+        guardStarted.resolve()
+        await pending.promise
+        return '/foo'
+      })
+      // the user goes back, then clicks a link while the guard is pending
+      history.go(-1)
+      await guardStarted.promise
+      await router.push('/p/b')
+      pending.resolve()
+      await tick()
+      expect(router.currentRoute.value.fullPath).toBe('/p/b')
+    })
+
+    it('skips the remaining guards of a cancelled navigation', async () => {
+      const pending = Promise.withResolvers<void>()
+      const guardStarted = Promise.withResolvers<void>()
+      const history = createMemoryHistory()
+      const router = createRouter({ history, routes })
+      router.beforeEach(async to => {
+        if (to.fullPath !== '/p/a') return
+        guardStarted.resolve()
+        await pending.promise
+      })
+      const guarded: string[] = []
+      router.beforeEach(to => {
+        guarded.push(to.fullPath)
+      })
+      const pA = router.push('/p/a')
+      await guardStarted.promise
+      await router.push('/p/b')
+      pending.resolve()
+      await pA
+      expect(guarded).toEqual(['/p/b'])
     })
 
     async function checkNavigationCancelledOnPopstate(
