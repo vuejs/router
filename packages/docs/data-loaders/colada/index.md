@@ -85,7 +85,7 @@ The route name is optional. It gives a typed `to` parameter.
 
 ## Reusing query options
 
-Because the loader returns query options, you can reuse the ones defined with [`defineQueryOptions()`](https://pinia-colada.esm.dev/guide/reusable-queries.html):
+Because the loader returns query options, you can reuse the ones defined with [`defineQueryOptions()`](https://pinia-colada.esm.dev/advanced/reusable-queries.html):
 
 ```ts
 import { defineQueryOptions } from '@pinia/colada'
