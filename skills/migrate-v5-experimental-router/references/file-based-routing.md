@@ -2,7 +2,7 @@
 
 Goal: replace the `routes` array with files in `src/pages/`. Keep the **stable** `createRouter()` in this phase. The plugin generates `vue-router/auto-routes` (stable router) and `vue-router/auto-resolver` (experimental router) from the same files.
 
-Docs: [Getting started](https://router.vuejs.org/file-based-routing.md), [File conventions](https://router.vuejs.org/file-based-routing/file-based-routing.md), [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md), [HMR](https://router.vuejs.org/file-based-routing/hmr.md), [ESLint](https://router.vuejs.org/file-based-routing/eslint.md).
+Docs: [Getting started](https://router.vuejs.org/file-based-routing.md), [File conventions](https://router.vuejs.org/file-based-routing/file-based-routing.md), [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).
 
 ## 1. Set up the plugin
 
@@ -71,7 +71,7 @@ definePage({
 
 ## 4. Runtime changes to `routes`
 
-The stable router still accepts changes to the `routes` array and `router.addRoute()`. These routes have no types and HMR removes them: add them again in the `handleHotUpdate(router, newRoutes => {})` callback. Before phase 2, move them to build time. See [Dynamic routing](experimental-router.md#dynamic-routing).
+Changes to the `routes` array and `router.addRoute()` still work with the stable router. Move them to build time before phase 2. See [Dynamic routing](experimental-router.md#dynamic-routing).
 
 ## 5. Check phase 1
 

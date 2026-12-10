@@ -2,7 +2,7 @@
 
 Goal: parse params in the matchers, not in components or guards. A parser converts a URL string to a typed value (`get`) and back (`set`). This phase requires the experimental router (phase 2).
 
-Docs: [Custom param parsers](https://router.vuejs.org/experimental/param-parsers.md). It describes the built-in parsers (`int`, `bool`, `string`), `defineParamParser()`, `defineParamParserRaw()`, `defineHashParamParser()`, Standard Schema parsers, and the `definePage()` options for path, query, and hash params.
+Docs: [Custom param parsers](https://router.vuejs.org/experimental/param-parsers.md). Use it for the parser APIs and all the `definePage()` options.
 
 ## 1. Enable parsers
 
@@ -34,16 +34,15 @@ Do this for each query key that the audit found:
 1. **Find the page that owns the key.** Declare the param in the `definePage()` of that page. If several child pages use the key, declare it in the parent (`users.vue` or `_parent.vue`): child routes inherit the query params of their parents.
 2. **Pick the options from the old code.**
 
-   | Old code                                       | `definePage({ params: { query: { ... } } })`                     |
-   | ---------------------------------------------- | ---------------------------------------------------------------- |
-   | `Number(route.query.page) \|\| 1`              | `page: { parser: 'int', default: 1 }`                            |
-   | `route.query.q as string`                      | `q: {}` (`?q` gives `null`, no key gives `undefined`)            |
-   | `route.query.debug !== undefined`              | `debug: { parser: 'bool', default: false }` (`?debug` is `true`) |
-   | `[].concat(route.query.tag ?? [])`             | `tag: { format: 'array' }`                                       |
-   | a guard that redirects when the key is missing | `token: { required: true }`                                      |
-   | parsing with a library (dates, enums, JSON)    | a custom parser in `src/params/`                                 |
+   | Old code                                       | `definePage({ params: { query: { ... } } })` |
+   | ---------------------------------------------- | -------------------------------------------- |
+   | `Number(route.query.page) \|\| 1`              | `page: { parser: 'int', default: 1 }`        |
+   | `route.query.q as string`                      | `q: {}`                                      |
+   | `[].concat(route.query.tag ?? [])`             | `tag: { format: 'array' }`                   |
+   | a guard that redirects when the key is missing | `token: { required: true }`                  |
+   | parsing with a library (dates, enums, JSON)    | a custom parser in `src/params/`             |
 
-3. **Change the reads** from `route.query.page` to `route.params.page`, and remove the casts and coercion. `route.query` keeps only the raw arrays.
+3. **Change the reads** from `route.query.page` to `route.params.page`, and remove the casts and coercion.
 4. **Change the writes.** A relative location keeps the current params, and a param overrides its key: `push({ query: { page: ['2'] } })` keeps the old page and warns `R0123`. Use params instead:
 
    ```ts
@@ -68,13 +67,12 @@ The route map types the params of each route, path, query, and hash params toget
 
 ## 5. Pitfalls
 
-- A query param uses the **last** value by default. Use `format: 'array'` for all values. A raw parser always gets the array.
-- A query param uses its `default` when the key is missing, when `get` throws, or when `get` returns `null` or `undefined` (for example `int` with `?page`). With `required: true` the route does not match instead. Without either, an invalid optional value is ignored with no warning.
+- A query param uses the **last** value by default. Use `format: 'array'` for all values.
+- An invalid query value does not prevent the match: the param uses its `default`, or has no value. Use `required: true` to reject the route instead.
 - A path param that fails `get` does not match: the next route (for example the 404) can match.
-- Errors other than `miss()` in `get` warn `R0126` in dev. Use `miss()` for invalid values.
+- Call `miss()` in `get` for invalid values. Other errors warn `R0126`.
 - Define a custom parser in `src/params/<name>.ts` with a named `parser` export. Do not re-export it (`B0018`).
 - Set a parser in the file name or in `definePage()`, not both (`B0021`).
-- A Standard Schema parser is one-way: the URL is `String(value)`. Use `defineParamParser()` with `set` when that does not give the URL value back.
 
 ## 6. Check phase 3
 

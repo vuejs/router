@@ -9,16 +9,6 @@ These features are missing or work differently. Each item gives a workaround. If
 - Layouts: use `users.vue` with `<RouterView>`, or `(group)/_parent.vue` for a layout without a URL segment.
 - Other routes added at runtime: move them to build time. See [Dynamic routing](experimental-router.md#dynamic-routing). A dynamic resolver is the last option: it has no types, and HMR from `vue-router/auto-resolver` removes its added routes.
 
-## `parseQuery`
+## Query key different from the param name
 
-Ignored. `route.query` values are always `(string | null)[]`. Use query params with parsers in `definePage()` ([param-parsers.md](param-parsers.md)).
-
-## `<route>` block `props` and `redirect`
-
-The resolver ignores them. Use `definePage({ props, redirect })`.
-
-## Other gaps
-
-- `definePage()` cannot set a query key that differs from the param name.
-- Standard Schema parsers are one-way and synchronous only.
-- Route HMR works only with Vite.
+`definePage()` cannot set it: a query param always reads the key with its own name. Rename the param, or keep the key in `route.query`.

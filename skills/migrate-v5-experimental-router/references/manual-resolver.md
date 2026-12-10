@@ -86,7 +86,7 @@ Use a fixed resolver only for custom path matchers, which `createDynamicResolver
 
 - Build each record with `normalizeRouteRecord()` and pass the matchable ones (with `name` and `path`) to `createFixedResolver([...])`.
 - Build path matchers with `parseClassicPath('/users/:id', { caseSensitive, trailingSlash })`, or with `MatcherPatternPathStatic` and `MatcherPatternPathDynamic`.
-- Query and hash params: `MatcherPatternQueryParam` and `MatcherPatternHashParam`. Parsers: `PARAM_PARSER_INT`, `PARAM_PARSER_BOOL`, or `defineParamParser()`. A Standard Schema is not wrapped for you: use `defineParamParser()`.
+- Query and hash params: `MatcherPatternQueryParam` and `MatcherPatternHashParam`. Parsers: `PARAM_PARSER_INT`, `PARAM_PARSER_BOOL`, or `defineParamParser()`.
 - `vue-router/auto-resolver` from the file-based routing plugin generates this code. Use it as an example.
 
 ## Test the resolver
