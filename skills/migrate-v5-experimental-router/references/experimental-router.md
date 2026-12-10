@@ -34,7 +34,7 @@ Every value in `route.query` is an array: `?q=vue` gives `['vue']`, `?debug` giv
 
 - Reads: `route.query.q` becomes `route.query.q?.[0]`, or `String(route.query.q ?? '')`, which also works with the stable router.
 - Writes: `{ q: ['vue'] }`. A string still works but warns `D0002`.
-- Typed or parsed values: move them to query params in phase 3. They go to `route.params`.
+- Typed or parsed values: move them to query params in phase 3 ([Migrate query reads](param-parsers.md#3-migrate-query-reads)). They go to `route.params`.
 
 ### Relative and named navigation
 
