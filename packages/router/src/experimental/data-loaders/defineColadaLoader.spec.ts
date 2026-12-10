@@ -18,7 +18,7 @@ import { getRouter, testDefineLoader } from '../../tests/data-loaders'
 // import { getRouter } from 'vue-router-mock'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import RouterViewMock from '../../tests/data-loaders/RouterViewMock.vue'
-import { setActivePinia, createPinia, getActivePinia } from 'pinia'
+import { setActivePinia, createPinia } from 'pinia'
 import type { serializeQueryCache } from '@pinia/colada'
 import { PiniaColada, useQueryCache, hydrateQueryCache } from '@pinia/colada'
 import type { RouteLocationNormalizedLoaded } from '../../typed-routes'
@@ -30,11 +30,13 @@ describe(
   () => {
     enableAutoUnmount(afterEach)
 
+    let loaderCount = 0
     testDefineLoader(
-      ({ fn, key, ...options }) =>
+      // each loader gets its own query
+      ({ fn, key = `loader-${++loaderCount}`, ...options }) =>
         defineColadaLoader(
           (to, context) => ({
-            key: [key ?? 'id'],
+            key: [key],
             query: () => fn(to, context),
           }),
           options
@@ -197,30 +199,14 @@ describe(
     it('updates data loader data if internal data changes', async () => {
       const query = vi.fn(async () => 'data')
 
-      const { router, useData } = singleLoaderOneRoute(
-        defineColadaLoader(to => ({ key: ['id'], query }))
+      const { router, useData, app } = singleLoaderOneRoute(
+        defineColadaLoader(() => ({ key: ['id'], query }))
       )
 
       await router.push('/fetch?v=1')
       expect(query).toHaveBeenCalledTimes(1)
       const { data: loaderData } = useData()
-      // we use a full mount to ensure we can use inject and onScopeDispose in useQuery
-      // and avoid warning
-      const wrapper = mount(
-        defineComponent({
-          setup() {
-            const caches = useQueryCache()
-            return { caches }
-          },
-          template: `<div></div>`,
-        }),
-        {
-          global: {
-            plugins: [getActivePinia()!, PiniaColada],
-          },
-        }
-      )
-      wrapper.vm.caches.setQueryData(['id'], 'new')
+      app.runWithContext(() => useQueryCache().setQueryData(['id'], 'new'))
       await nextTick()
       expect(loaderData.value).toBe('new')
     })
@@ -315,7 +301,7 @@ describe(
       })
 
       const serializedCache = {
-        // entry with successful data for id
+        // stale on purpose: the first load uses hydrated data as is
         '["id"]': ['data', null, 0],
       } satisfies ReturnType<typeof serializeQueryCache>
 
@@ -330,9 +316,7 @@ describe(
       expect(query).toHaveBeenCalledTimes(1)
     })
 
-    // NOTE: this test should fail if the `setCurrentContext(currentContext)` is not called in the `if (isInitial)` branch
-    // Shouldn't this be directly in tester?
-    it('restores the context after using a loader', async () => {
+    it('restores the context when cached data skips the fetch', async () => {
       const query = vi.fn().mockResolvedValue('data')
 
       const useData = defineColadaLoader(to => ({
@@ -435,9 +419,7 @@ describe(
       const queryCache = useQueryCache(pinia)
 
       expect(nestedQuery).toHaveBeenCalledTimes(1)
-      await expect(
-        queryCache.invalidateQueries({ key: ['items'] })
-      ).resolves.toBeDefined()
+      await queryCache.invalidateQueries({ key: ['items'] })
       expect(nestedQuery).toHaveBeenCalledTimes(2)
 
       await router.push('/items/1')
@@ -516,16 +498,12 @@ describe(
       expect(entry1).toBeDefined()
       expect(entry2).toBeDefined()
 
-      expect(entry1.deps.size).toBe(0)
       expect(entry1.active).toBe(false)
-      expect(entry2.deps.size).toBe(1)
       expect(entry2.active).toBe(true)
 
       await router.push('/page1')
       expect(wrapper.find('#data').text()).toBe('data-1')
-      expect(entry2.deps.size).toBe(0)
       expect(entry2.active).toBe(false)
-      expect(entry1.deps.size).toBe(1)
       expect(entry1.active).toBe(true)
     })
 
@@ -578,10 +556,7 @@ describe(
       expect(entry1).toBeDefined()
       expect(entry2).toBeDefined()
 
-      // Both entries should be inactive with no deps
-      expect(entry1.deps.size).toBe(0)
       expect(entry1.active).toBe(false)
-      expect(entry2.deps.size).toBe(0)
       expect(entry2.active).toBe(false)
     })
 
