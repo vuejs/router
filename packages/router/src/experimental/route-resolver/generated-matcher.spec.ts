@@ -14,6 +14,9 @@ import {
   MatcherPatternPathStatic,
   type MatcherPatternPath,
 } from './matchers/matcher-pattern'
+import { MatcherPatternQueryParam } from './matchers/matcher-pattern-query'
+import { MatcherPatternHashParam } from './matchers/matcher-pattern-hash'
+import { PARAM_PARSER_BOOL, PARAM_PARSER_INT } from './matchers/param-parsers'
 import { MatchMiss } from './matchers/errors'
 
 function compilePath(node: TreeNode): MatcherPatternPath {
@@ -466,5 +469,52 @@ describe('generated dynamic resolver', () => {
     expect(resolver.resolve('/users/new/').name).toBe('new-user')
     expect(resolver.resolve('/users/new').name).not.toBe('new-user')
     expect(resolver.resolve('/Users/new/').name).not.toBe('new-user')
+  })
+
+  it('keeps the query and hash param parsers of definePage()', () => {
+    const options = resolveOptions({ resolver: 'dynamic' })
+    const tree = createRootTreeNode(options)
+    const node = tree.insert('page', 'page.vue')
+    // same params as definePage({ params: { query, hash } })
+    node.value.setEditOverride('params', {
+      query: { page: { parser: 'int', default: '1' } },
+      hash: { section: { parser: 'bool' } },
+    })
+    const code = generateRouteResolver(
+      tree,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const resolver = new Function(
+      'createDynamicResolver',
+      'normalizeRouteRecord',
+      'MatcherPatternPathDynamic',
+      'MatcherPatternPathStatic',
+      'MatcherPatternQueryParam',
+      'MatcherPatternHashParam',
+      'PARAM_PARSER_INT',
+      'PARAM_PARSER_BOOL',
+      code
+    )(
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathDynamic,
+      MatcherPatternPathStatic,
+      MatcherPatternQueryParam,
+      MatcherPatternHashParam,
+      PARAM_PARSER_INT,
+      PARAM_PARSER_BOOL
+    ) as ReturnType<typeof createDynamicResolver>
+
+    expect(resolver.resolve('/page?page=2#true').params).toMatchObject({
+      page: 2,
+      section: true,
+    })
+    // parsers also apply their defaults without a query string or hash
+    expect(resolver.resolve('/page').params).toMatchObject({
+      page: 1,
+      section: undefined,
+    })
   })
 })
