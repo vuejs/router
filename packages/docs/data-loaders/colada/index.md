@@ -136,6 +136,19 @@ export const useUserData = defineColadaLoader(
 
 ::: warning
 The function that returns the query options can run more than once for the same route. Do not cause side effects in it.
+
+Like with `useQuery(() => options)`, it runs again whenever the options are needed, e.g. during a render, so composables that use `inject()` do not work in it:
+
+```ts
+export const useUserData = defineColadaLoader('/users/[id]', to => {
+  const { locale } = useI18n() // ❌ fails when the options are evaluated again
+  return {
+    key: ['users', to.params.id, locale.value],
+    query: () => getUserById(to.params.id, { locale: locale.value }),
+  }
+})
+```
+
 :::
 
 ## Refresh by default
