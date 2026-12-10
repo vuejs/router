@@ -1,6 +1,6 @@
 # Hand-written resolver (no file-based routing)
 
-Use this when the app keeps a manual route list but wants the experimental router and param parsers. File-based routing generates the same code, so the generated `vue-router/auto-resolver` module is also a good example. In this repo, `packages/experiments-playground/src/router/index.ts` is a complete hand-written resolver.
+Use this when the app keeps a manual route list but wants the experimental router and param parsers. File-based routing generates the same code, so the generated `vue-router/auto-resolver` module is also a good example. The complete example below does not require a Vue Router repository checkout.
 
 All imports come from `vue-router/experimental`.
 

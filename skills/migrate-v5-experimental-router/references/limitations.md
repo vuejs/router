@@ -2,11 +2,11 @@
 
 These features are not implemented, deprecated, or partially working. Each item gives a workaround. If no workaround fits the app, stop and tell the user. Do not patch `node_modules` and do not invent APIs.
 
-Before you claim one of these is fixed, check the current source: `packages/router/src/experimental/router.ts`, `packages/router/src/unplugin/codegen/generateRouteResolver.ts`, and the `it.todo` / `it.skip` / `describe.todo` tests next to them.
+Before you claim one of these is fixed, check the installed package's exported types, version-matched docs, and relevant app tests. If needed, check the upstream [experimental router](https://github.com/vuejs/router/tree/main/packages/router/src/experimental) and [resolver codegen](https://github.com/vuejs/router/tree/main/packages/router/src/unplugin/codegen), including their tests. These links open the development branch; select the matching release tag or commit. Skipped tests and TODOs do not prove support. See [version checks](../SKILL.md#paths-and-version-checks).
 
 ## Dynamic routing
 
-**Status:** not implemented. The experimental router has no `addRoute()`, `removeRoute()`, or `clearRoutes()`. The resolver is fixed at creation. The tests are in `describe.todo('Dynamic Routing')` in `experimental/router.spec.ts`.
+**Status:** not implemented. The experimental router has no `addRoute()`, `removeRoute()`, or `clearRoutes()`. The resolver is fixed at creation.
 
 What breaks:
 

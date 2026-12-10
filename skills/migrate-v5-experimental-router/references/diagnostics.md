@@ -1,6 +1,6 @@
 # Diagnostics during the migration
 
-Vue Router reports problems with stable codes. Runtime codes appear in the browser console (dev only). Build codes (`B`) appear in the dev server or build output. Source: `packages/router/src/diagnostics.ts` and `packages/router/src/unplugin/diagnostics.ts`. Read the `why` and `fix` text in those files for the current wording.
+Vue Router reports problems with stable codes. Runtime codes appear in the browser console (dev only). Build codes (`B`) appear in the dev server or build output. Read the diagnostic message in the app output for its `why` and `fix` text. For upstream definitions, see [runtime diagnostics](https://github.com/vuejs/router/blob/main/packages/router/src/diagnostics.ts) and [build diagnostics](https://github.com/vuejs/router/blob/main/packages/router/src/unplugin/diagnostics.ts). These links open the development branch; select the app's installed release tag or commit before you use them to check behavior.
 
 ## Runtime
 
