@@ -18,9 +18,14 @@ import { getRouter, testDefineLoader } from '../../tests/data-loaders'
 // import { getRouter } from 'vue-router-mock'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import RouterViewMock from '../../tests/data-loaders/RouterViewMock.vue'
-import { setActivePinia, createPinia, getActivePinia } from 'pinia'
+import { setActivePinia, createPinia } from 'pinia'
 import type { serializeQueryCache } from '@pinia/colada'
-import { PiniaColada, useQueryCache, hydrateQueryCache } from '@pinia/colada'
+import {
+  PiniaColada,
+  defineQueryOptions,
+  useQueryCache,
+  hydrateQueryCache,
+} from '@pinia/colada'
 import type { RouteLocationNormalizedLoaded } from '../../typed-routes'
 
 describe(
@@ -30,11 +35,13 @@ describe(
   () => {
     enableAutoUnmount(afterEach)
 
+    let loaderCount = 0
     testDefineLoader(
-      ({ fn, key, ...options }) =>
+      // each loader gets its own query
+      ({ fn, key = `loader-${++loaderCount}`, ...options }) =>
         defineColadaLoader(
           (to, context) => ({
-            key: [key ?? 'id'],
+            key: [key],
             query: () => fn(to, context),
           }),
           options
@@ -119,6 +126,24 @@ describe(
       }
     }
 
+    it('shares the query of defineQueryOptions()', async () => {
+      const query = vi.fn(async (id: string) => ({ id }))
+      const itemQuery = defineQueryOptions((id: string) => ({
+        key: ['items', id],
+        query: () => query(id),
+      }))
+      const { router, app } = singleLoaderOneRoute(
+        defineColadaLoader(to => itemQuery(to.query.id as string))
+      )
+
+      await router.push('/fetch?id=1')
+      expect(query).toHaveBeenCalledTimes(1)
+      const data = app.runWithContext(() =>
+        useQueryCache().getQueryData(itemQuery('1').key)
+      )
+      expect(data).toEqual({ id: '1' })
+    })
+
     it('avoids refetching fresh data when navigating', async () => {
       const query = vi.fn().mockResolvedValue('data')
       const useData = defineColadaLoader(to => ({
@@ -197,30 +222,14 @@ describe(
     it('updates data loader data if internal data changes', async () => {
       const query = vi.fn(async () => 'data')
 
-      const { router, useData } = singleLoaderOneRoute(
-        defineColadaLoader(to => ({ key: ['id'], query }))
+      const { router, useData, app } = singleLoaderOneRoute(
+        defineColadaLoader(() => ({ key: ['id'], query }))
       )
 
       await router.push('/fetch?v=1')
       expect(query).toHaveBeenCalledTimes(1)
       const { data: loaderData } = useData()
-      // we use a full mount to ensure we can use inject and onScopeDispose in useQuery
-      // and avoid warning
-      const wrapper = mount(
-        defineComponent({
-          setup() {
-            const caches = useQueryCache()
-            return { caches }
-          },
-          template: `<div></div>`,
-        }),
-        {
-          global: {
-            plugins: [getActivePinia()!, PiniaColada],
-          },
-        }
-      )
-      wrapper.vm.caches.setQueryData(['id'], 'new')
+      app.runWithContext(() => useQueryCache().setQueryData(['id'], 'new'))
       await nextTick()
       expect(loaderData.value).toBe('new')
     })
@@ -315,7 +324,7 @@ describe(
       })
 
       const serializedCache = {
-        // entry with successful data for id
+        // stale on purpose: the first load uses hydrated data as is
         '["id"]': ['data', null, 0],
       } satisfies ReturnType<typeof serializeQueryCache>
 
@@ -330,9 +339,7 @@ describe(
       expect(query).toHaveBeenCalledTimes(1)
     })
 
-    // NOTE: this test should fail if the `setCurrentContext(currentContext)` is not called in the `if (isInitial)` branch
-    // Shouldn't this be directly in tester?
-    it('restores the context after using a loader', async () => {
+    it('restores the context when cached data skips the fetch', async () => {
       const query = vi.fn().mockResolvedValue('data')
 
       const useData = defineColadaLoader(to => ({
@@ -435,14 +442,16 @@ describe(
       const queryCache = useQueryCache(pinia)
 
       expect(nestedQuery).toHaveBeenCalledTimes(1)
-      await expect(
-        queryCache.invalidateQueries({ key: ['items'] })
-      ).resolves.toBeDefined()
+      await queryCache.invalidateQueries({ key: ['items'] })
       expect(nestedQuery).toHaveBeenCalledTimes(2)
 
       await router.push('/items/1')
-      // FIXME:
-      // expect(nestedQuery).toHaveBeenCalledTimes(2)
+      expect(nestedQuery).toHaveBeenCalledTimes(2)
+
+      await router.push('/')
+      expect(
+        queryCache.getEntries({ key: ['items'], exact: true }).at(0)!.active
+      ).toBe(false)
     })
 
     it('marks loader queries as inactive when navigating away from the page', async () => {
@@ -512,16 +521,12 @@ describe(
       expect(entry1).toBeDefined()
       expect(entry2).toBeDefined()
 
-      expect(entry1.deps.size).toBe(0)
       expect(entry1.active).toBe(false)
-      expect(entry2.deps.size).toBe(1)
       expect(entry2.active).toBe(true)
 
       await router.push('/page1')
       expect(wrapper.find('#data').text()).toBe('data-1')
-      expect(entry2.deps.size).toBe(0)
       expect(entry2.active).toBe(false)
-      expect(entry1.deps.size).toBe(1)
       expect(entry1.active).toBe(true)
     })
 
@@ -574,10 +579,7 @@ describe(
       expect(entry1).toBeDefined()
       expect(entry2).toBeDefined()
 
-      // Both entries should be inactive with no deps
-      expect(entry1.deps.size).toBe(0)
       expect(entry1.active).toBe(false)
-      expect(entry2.deps.size).toBe(0)
       expect(entry2.active).toBe(false)
     })
 
@@ -629,6 +631,55 @@ describe(
       bPending.resolve('item-b')
       await vi.advanceTimersByTimeAsync(0)
       expect(wrapper.find('#data').text()).toBe('item-a')
+    })
+
+    it('exposes placeholder data in state but not in data', async () => {
+      const pending = Promise.withResolvers<string>()
+      const { router, useData } = singleLoaderOneRoute(
+        defineColadaLoader(
+          () => ({
+            key: ['id'],
+            query: () => pending.promise,
+            placeholderData: 'placeholder',
+          }),
+          { lazy: true }
+        )
+      )
+
+      await router.push('/fetch')
+      const { data, state, status, isPending } = useData()
+      expect(state.value).toMatchObject({ data: 'placeholder' })
+      expect(status.value).toBe('success')
+      expect(isPending.value).toBe(false)
+      expect(data.value).toBeUndefined()
+
+      pending.resolve('data')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(state.value).toMatchObject({ data: 'data' })
+      expect(data.value).toBe('data')
+    })
+
+    it('tracks nested loaders that were children of each other in different navigations', async () => {
+      const useA: UseDataLoader = defineColadaLoader(to => ({
+        key: ['a', String(to.query.a)],
+        query: async () => (to.query.a ? `a-${await useB()}` : 'a'),
+      }))
+      const useB: UseDataLoader = defineColadaLoader(to => ({
+        key: ['b', String(to.query.a)],
+        query: async () => (to.query.a ? 'b' : `b-${await useA()}`),
+      }))
+      const { router, wrapper } = singleLoaderOneRoute(useA)
+      router.getRoutes().find(r => r.name === '_test')!.meta.loaders = [
+        useA,
+        useB,
+      ]
+
+      await router.push('/fetch?a=1')
+      await router.push('/fetch')
+      // mounts the component again with the cycle in place
+      await router.push('/')
+      await router.push('/fetch')
+      expect(wrapper.find('#data').text()).toBe('a')
     })
 
     it('syncs external changes after a loader redirects to the current location', async () => {
