@@ -1,7 +1,8 @@
-import { describe, it } from 'vitest'
+import { describe, it, expectTypeOf } from 'vitest'
 import { createRouter } from '../src/router'
 import { createWebHistory } from '../src/history/html5'
 import { createMemoryHistory } from '../src/history/memory'
+import type { HistoryState, RouterHistory } from '../src/history/common'
 import { parseQuery } from '../src/query'
 import { experimental_parseQuery } from '../src/experimental/query'
 import { experimental_createRouter } from '../src/experimental/router'
@@ -48,6 +49,21 @@ describe('createRouter', () => {
       end: true,
       sensitive: true,
       scrollBehavior(_to, _from, _savedPosition) {},
+    })
+  })
+
+  describe('options.history', () => {
+    it('keeps the full RouterHistory type', () => {
+      const router = createRouter({
+        history: createWebHistory(),
+        routes: [],
+      })
+
+      expectTypeOf(router.options.history).toEqualTypeOf<RouterHistory>()
+      expectTypeOf(router.options.history.state).toEqualTypeOf<HistoryState>()
+      expectTypeOf(router.options.history.base).toEqualTypeOf<string>()
+
+      if (router.options.history.state.back) router.back()
     })
   })
 

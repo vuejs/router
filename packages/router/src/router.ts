@@ -17,7 +17,7 @@ import type {
   RouteLocationResolved,
   RouteRecordNameGeneric,
 } from './typed-routes'
-import type { HistoryState } from './history/common'
+import type { HistoryState, RouterHistory } from './history/common'
 import { NavigationType } from './history/common'
 import type { _ScrollPositionNormalized } from './scrollBehavior'
 import {
@@ -78,6 +78,27 @@ import type { TypesConfig } from './config'
  * Options to initialize a {@link Router} instance.
  */
 export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
+  /**
+   * History implementation used by the router. Most web applications should use
+   * `createWebHistory` but it requires the server to be properly configured.
+   * You can also use a _hash_ based history with `createWebHashHistory` that
+   * does not require any configuration on the server but isn't handled at all
+   * by search engines and does poorly on SEO.
+   *
+   * Unlike {@link EXPERIMENTAL_RouterOptions_Base.history}, this requires a
+   * full {@link RouterHistory} so `base` and `state` stay available on
+   * `router.options.history`.
+   *
+   * @example
+   * ```js
+   * createRouter({
+   *   history: createWebHistory(),
+   *   // other options...
+   * })
+   * ```
+   */
+  history: RouterHistory
+
   /**
    * Initial list of routes that should be added to the router.
    */
