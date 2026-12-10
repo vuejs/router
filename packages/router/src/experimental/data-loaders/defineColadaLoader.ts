@@ -163,10 +163,6 @@ export function defineColadaLoader<Data>(
           (tracked.hash.v != null && tracked.hash.v !== to.hash)
       }
       const queryEntry = query.value
-      // nothing to reuse: fetch directly instead of going through refresh()
-      reload ||=
-        queryEntry.state.value.status !== 'success' &&
-        queryEntry.asyncStatus.value !== 'loading'
       return (
         useQueryCache()
           [reload ? 'fetch' : 'refresh'](queryEntry)
