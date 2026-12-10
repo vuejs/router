@@ -137,6 +137,8 @@ The function that returns the query options can run more than once for the same 
 
 To avoid unnecessary frequent refreshes, Pinia Colada refreshes the data when navigating (instead of _refetching_). Change the `staleTime` option to control how often the data should be fetched, e.g. setting it to 0 will fetch the data every time the route changes.
 
+Because the navigation already refreshed the data, components do not refetch it when they mount: `refetchOnMount` defaults to `false` in loaders. Set it explicitly to get the `useQuery()` behavior. Other automatic refetches like `refetchOnWindowFocus` work as in `useQuery()`.
+
 ## Route tracking
 
 The loader tracks what is used in the `to` parameter, in the function that returns the query options and in the `query` function. It only refreshes the data if **tracked** properties change. This means that if you use `to.params.id`, it will only refetch the data if the `id` parameter changes but not if other properties like `to.query`, `to.hash` or even `to.params.other` change. To make sure the data is updated, it will still refresh in these scenarios. Configure the `staleTime` option to control how often the data should be refreshed.

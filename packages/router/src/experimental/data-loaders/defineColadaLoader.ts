@@ -1,15 +1,16 @@
 import {
-  effectScope,
+  computed,
   getCurrentScope,
   shallowRef,
   watch,
+  type ComputedRef,
   type ShallowRef,
 } from 'vue'
 import {
   type DefineQueryOptions,
+  type UseQueryEntry,
   type UseQueryReturn,
   useQuery,
-  defineQuery,
   useQueryCache,
   toCacheKey,
 } from '@pinia/colada'
@@ -30,7 +31,6 @@ import type {
   RouteLocationNormalizedLoaded,
   RouteMap,
 } from '../../typed-routes'
-import { useRouter } from '../../useApi'
 import type { LocationQuery } from '../../query'
 
 /**
@@ -103,48 +103,39 @@ export function defineColadaLoader<Data>(
   const getQueryOptions = (to: RouteLocationNormalizedLoaded) =>
     queryOptions(to, { signal: to.meta[ABORT_CONTROLLER_KEY]?.signal })
 
-  const useDefinedQuery = defineQuery(() => {
-    const router = useRouter()
-    const entry = useDataLoader._.getEntry(router) as Entry
-
-    return useQuery(() => {
-      const [trackedRoute, params, query, hash] = trackRoute(entry.route.value)
-      const resolved = getQueryOptions(trackedRoute)
-      return {
-        ...resolved,
-        query: context => {
-          // reads in the query function are tracked too
-          entry.tracked.set(toCacheKey(resolved.key), { params, query, hash })
-          // needed for automatic refetching and nested loaders
-          return router[APP_KEY].runWithContext(() => resolved.query(context))
-        },
-      }
-    })
-  })
-
   const useDataLoader = createDataLoader<Data, Entry>(options, {
-    initial(entry, to) {
-      if (entry.ext) return undefined
+    initial(entry, to, router) {
+      if (entry.query) return undefined
       entry.route = shallowRef(to)
       entry.tracked = new Map()
-      // a scope keeps the defined query alive; it is paused so it does not
-      // track the queries as active: only components do
-      const scope = effectScope(true)
-      const ext = (entry.ext = scope.run(useDefinedQuery)!)
-      scope.pause()
       const queryCache = useQueryCache()
-      const queryEntry = queryCache.get(getQueryOptions(to).key)
-      queryEntry?.deps.forEach(dep => {
-        if ('owner' in dep && dep.owner === scope) {
-          queryCache.untrack(queryEntry, dep)
+      const queryOptions = (entry.queryOptions = () => {
+        const [trackedRoute, params, query, hash] = trackRoute(
+          entry.route.value
+        )
+        const resolved = getQueryOptions(trackedRoute)
+        return {
+          // the loader refreshes on navigation, before components mount
+          refetchOnMount: false,
+          ...resolved,
+          query: context => {
+            // reads in the query function are tracked too
+            entry.tracked.set(toCacheKey(resolved.key), { params, query, hash })
+            // needed for automatic refetching and nested loaders
+            return router[APP_KEY].runWithContext(() => resolved.query(context))
+          },
         }
       })
+      let last: UseQueryEntry<Data, ErrorDefault> | undefined
+      entry.query = computed(
+        () => (last = queryCache.ensure(queryOptions(), last))
+      )
       // hydrated or cached data is used as is
-      return ext.data.value
+      return entry.query.value.state.value.data
     },
 
     fetch(entry, to, _router, reload) {
-      const { ext } = entry
+      const { query } = entry
       if (entry.route.value !== to) {
         // refetch only if a tracked property of the route changed
         const tracked = entry.tracked.get(toCacheKey(getQueryOptions(to).key))
@@ -154,9 +145,9 @@ export function defineColadaLoader<Data>(
           'abort',
           entry.restore!
         )
-        // binds ext to the query of `to`
+        // binds the query to `to`
         entry.route.value = to
-        // a failed navigation binds ext back so it does not sync the query of `to`
+        // a failed navigation binds the query back to `from`
         to.meta[ABORT_CONTROLLER_KEY]?.signal.addEventListener(
           'abort',
           (entry.restore = () => {
@@ -166,50 +157,79 @@ export function defineColadaLoader<Data>(
         reload =
           !tracked ||
           // an ongoing query has incomplete tracked reads
-          ext.isLoading.value ||
+          query.value.asyncStatus.value === 'loading' ||
           !isSubsetOf(tracked.params, to.params) ||
           !isSubsetOf(tracked.query, to.query) ||
           (tracked.hash.v != null && tracked.hash.v !== to.hash)
       }
-      return ext[reload ? 'refetch' : 'refresh']().then(() => {
-        if (ext.error.value) throw ext.error.value
-        return ext.data.value as Data
-      })
+      const queryEntry = query.value
+      // nothing to reuse: fetch directly instead of going through refresh()
+      reload ||=
+        queryEntry.state.value.status !== 'success' &&
+        queryEntry.asyncStatus.value !== 'loading'
+      return (
+        useQueryCache()
+          [reload ? 'fetch' : 'refresh'](queryEntry)
+          // errors are read from the state
+          .catch(() => queryEntry.state.value)
+          .then(({ data, error }) => {
+            if (error) throw error
+            return data as Data
+          })
+      )
     },
 
     extend(entry, router) {
-      const { ext } = entry
-      // tracks the query for the current component
-      useDefinedQuery()
-      // sync changes made outside of navigations (e.g. invalidation). Nested
-      // loaders have no scope to stop the watchers, components do
+      const { query } = entry
+      // nested loaders have no scope: these effects are for components
       if (getCurrentScope()) {
-        for (const prop of ['data', 'error', 'isLoading'] as const) {
-          watch(ext[prop], value => {
+        // tracks the queries (active, refetch on mount, focus, reconnect)
+        useQuery(entry.queryOptions)
+        trackChildren(entry)
+        // sync changes made outside of navigations (e.g. invalidation)
+        watch(
+          () => query.value.state.value,
+          ({ data, error }) => {
             if (!router[PENDING_LOCATION_KEY]) {
-              ;(entry[prop] as ShallowRef<unknown>).value = value
+              entry.data.value = data
+              entry.error.value = error
             }
-          })
-        }
+          }
+        )
       }
       const load = (to = router.currentRoute.value, reload?: boolean) =>
         router[APP_KEY]
           .runWithContext(() =>
             useDataLoader._.load(to, router, undefined, undefined, reload)
           )
-          .then(() => ext.state.value)
+          .then(() => query.value.state.value)
+      const state = computed(() => query.value.state.value)
+      const asyncStatus = computed(() => query.value.asyncStatus.value)
       return {
         refetch: (to?: RouteLocationNormalizedLoaded) => load(to, true),
         refresh: (to?: RouteLocationNormalizedLoaded) => load(to),
-        status: ext.status,
-        asyncStatus: ext.asyncStatus,
-        state: ext.state,
-        isPending: ext.isPending,
+        state,
+        status: computed(() => state.value.status),
+        isPending: computed(() => state.value.status === 'pending'),
+        asyncStatus,
+        // the entry's isLoading drives the commit: it is not written from here
+        isLoading: computed(() => asyncStatus.value === 'loading'),
       }
     },
   }) as UseDataLoaderColada_LaxData<Data>
 
   return useDataLoader
+}
+
+/**
+ * Nested queries stay active while a component uses their parent.
+ */
+function trackChildren(parent: DataLoaderEntryBase) {
+  parent.children.forEach(child => {
+    const { queryOptions } = child as Partial<DataLoaderColadaEntry<unknown>>
+    if (queryOptions) useQuery(queryOptions)
+    trackChildren(child)
+  })
 }
 
 /**
@@ -267,6 +287,11 @@ export interface UseDataLoaderColadaResult<
   refresh: (
     to?: RouteLocationNormalizedLoaded
   ) => ReturnType<UseQueryReturn<TData, TError, TDataInitial>['refetch']>
+
+  /**
+   * Whether the query is fetching. Equivalent to `useQuery().isLoading`.
+   */
+  isLoading: ComputedRef<boolean>
 }
 
 /**
@@ -345,7 +370,7 @@ export interface DataLoaderColadaEntry<
   TDataInitial extends TData | undefined = TData | undefined,
 > extends DataLoaderEntryBase<TData, TError, TDataInitial> {
   /**
-   * Reactive route passed to pinia colada so it automatically refetch
+   * Route the query is bound to.
    */
   route: ShallowRef<RouteLocationNormalizedLoaded>
 
@@ -355,12 +380,17 @@ export interface DataLoaderColadaEntry<
   tracked: Map<string, TrackedRoute>
 
   /**
-   * Extended options for pinia colada
+   * Query options bound to {@link route}. Components pass them to `useQuery()`.
    */
-  ext: UseQueryReturn<TData, TError, TDataInitial>
+  queryOptions: () => DefineQueryOptions<TData, TError, TDataInitial>
 
   /**
-   * Binds `ext` back to the previous route when the navigation fails.
+   * Query entry of {@link route}.
+   */
+  query: ComputedRef<UseQueryEntry<TData, TError, TDataInitial>>
+
+  /**
+   * Binds the query back to the previous route when the navigation fails.
    */
   restore?: () => void
 }

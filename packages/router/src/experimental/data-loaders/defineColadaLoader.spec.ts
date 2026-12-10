@@ -441,8 +441,12 @@ describe(
       expect(nestedQuery).toHaveBeenCalledTimes(2)
 
       await router.push('/items/1')
-      // FIXME:
-      // expect(nestedQuery).toHaveBeenCalledTimes(2)
+      expect(nestedQuery).toHaveBeenCalledTimes(2)
+
+      await router.push('/')
+      expect(
+        queryCache.getEntries({ key: ['items'], exact: true }).at(0)!.active
+      ).toBe(false)
     })
 
     it('marks loader queries as inactive when navigating away from the page', async () => {
