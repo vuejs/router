@@ -870,14 +870,12 @@ export function collectDuplicatedRoutes(tree: RouteTree): DuplicatedRoute[] {
 
   const duplicates: DuplicatedRoute[] = []
   for (const nodes of nodesByUrlPattern.values()) {
-    // a non-matchable node (e.g. `_parent.vue`) is only a layout for its
-    // matching default child (e.g. `index.vue`); it doesn't create a record
-    // matching the URL itself so it doesn't conflict with that child
+    // a node that is an ancestor of another node with the same URL (e.g.
+    // `users.vue` or `users/_parent.vue` with `users/index.vue`) is a layout
+    // for that child: the child record is the one matched, so they don't
+    // conflict
     const layoutNodes = new Set(
-      nodes.filter(
-        node =>
-          !node.isMatchable() && nodes.some(other => isAncestor(node, other))
-      )
+      nodes.filter(node => nodes.some(other => isAncestor(node, other)))
     )
     // files of a single node are views of the same record, they don't conflict
     const hasConflict = nodes.length - layoutNodes.size > 1
