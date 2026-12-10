@@ -1,3 +1,46 @@
+# [5.7.0](https://github.com/vuejs/router/compare/v5.6.1...v5.7.0) (2026-12-10)
+
+- feat(experimental)!: use a history entry key by default ([0f5b104](https://github.com/vuejs/router/commit/0f5b104512163d0eacc2fd9ece9c5e461216c487))
+- feat(experimental)!: give restore the navigation context ([4dc88b1](https://github.com/vuejs/router/commit/4dc88b1872cb392d042a5d809ec35eee6e681cf0))
+- fix(experimental)!: null query values use the default or miss if required (#2994) ([2abbb9c](https://github.com/vuejs/router/commit/2abbb9c9d9022c88d28d7d7298755cc25bebd60b)), closes [#2994](https://github.com/vuejs/router/issues/2994)
+
+### Bug Fixes
+
+- **data-loaders:** compatibility with pinia colada v2 ([#3003](https://github.com/vuejs/router/issues/3003)) ([c2a5eea](https://github.com/vuejs/router/commit/c2a5eea2c4bbd4fc7c3d4240e9a2209013eab8bc))
+- **history:** give browser-made entries their own position ([740cf47](https://github.com/vuejs/router/commit/740cf47744e5146379c1582eae4f33c913bdcc50))
+- **scroll-restoration:** check from in duplicated navigations ([003fe9e](https://github.com/vuejs/router/commit/003fe9ed4586fadc3fa202afe5388247e1d2be53))
+- **scroll-restoration:** correct context on duplicated hash after travers ([deee3c3](https://github.com/vuejs/router/commit/deee3c3e63ebec20203248ee5b24e7ce8ca6509d))
+- **unplugin:** do not flag same-url routes as conflicts ([#2792](https://github.com/vuejs/router/issues/2792)) ([333692e](https://github.com/vuejs/router/commit/333692edbf4b7ff0f9e65aab360059b573e0ebe9)), closes [#2791](https://github.com/vuejs/router/issues/2791)
+- **unplugin:** keep parent nodes with components when removing children ([#2991](https://github.com/vuejs/router/issues/2991)) ([57b2ad6](https://github.com/vuejs/router/commit/57b2ad6168c3129f23fabd882defe572cf5ea097))
+
+### Features
+
+- EditableTree.insertFile() ([#3000](https://github.com/vuejs/router/issues/3000)) ([99aa32d](https://github.com/vuejs/router/commit/99aa32d3b108119cfe5f94aa31e098b2f78f617f))
+- **experimental:** add createDynamicResolver ([#2963](https://github.com/vuejs/router/issues/2963)) ([eecd630](https://github.com/vuejs/router/commit/eecd63008274a6de9d03e8f19e04a300edad5d70))
+- **experimental:** createNavigationHistory ([#2999](https://github.com/vuejs/router/issues/2999)) ([37b8e9e](https://github.com/vuejs/router/commit/37b8e9e506fef3119f340fa4ee9a5297911fa141))
+- **experimental:** dynamic resolver from auto-resolver ([#3004](https://github.com/vuejs/router/issues/3004)) ([33ed27c](https://github.com/vuejs/router/commit/33ed27c5f19eb15aa1fe3b75c39d0f62f2fa50c2))
+- page tree builder ([#2992](https://github.com/vuejs/router/issues/2992)) ([ddf81d8](https://github.com/vuejs/router/commit/ddf81d8774007321e914e6472dfe3d90cfb89ca0))
+- **vapor:** support SSR hydration in RouterView ([#2950](https://github.com/vuejs/router/issues/2950)) ([f545f0f](https://github.com/vuejs/router/commit/f545f0f2ea301456cd04a9c31e3082c9e1acf552))
+
+### BREAKING CHANGES
+
+- **data-loaders:** `@pinia/colada@^2.0.2` is required. `refetchOnMount`
+  defaults to `false` in colada loaders.
+- optional query params without a default include `null` in
+  their type, unless the parser never returns it (e.g. `bool`). Optional
+  `format: 'array'` query params without a default fall back to `get([])`
+  instead of `undefined` when the parser throws, and their type no longer
+  includes `| undefined`.
+
+- A parser used with format: 'array' must return its empty value for []. If it throws, the route misses, even when the param is missing, unless it has a default. Basically, it should never throw for `[]`
+
+- the default key for scroll restoration is now `entry.key + to.path + to.hash`
+  instead of `to.path + to.hash`. A link to a visited page no longer
+  restores its saved position. Use `key: to => to.path + to.hash` to share
+  a position between all visits of a page.
+- the second argument of `restore` is now a context
+  object instead of the route. Use `context.to` instead of `to`.
+
 ## [5.6.1](https://github.com/vuejs/router/compare/v5.6.0...v5.6.1) (2026-12-02)
 
 ### Bug Fixes
