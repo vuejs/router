@@ -15,28 +15,40 @@ import type {
   VariableDeclaration,
 } from '@babel/types'
 
-export type ParamParsersMap = Map<
-  string,
-  {
-    name: string
-    /**
-     * The name of the generated type for this parser, e.g. `Param_date`.
-     */
-    typeName: `Param_${string}`
+/**
+ * Custom param parser of a {@link ParamParserRegistry}.
+ */
+export interface ParamParserEntry {
+  /**
+   * Absolute path of the file that exports `parser`.
+   */
+  filePath: string
 
-    relativePath: string
+  /**
+   * The `parser` export uses `defineParamParserRaw`. Check it with
+   * {@link isRawParamParserSource}. Default: `false`.
+   */
+  isRaw?: boolean
+}
 
-    absolutePath: string
+/**
+ * Custom param parsers. The key is the name of the parser as written in a
+ * route, e.g. `date` in `[when=date]`: the file name without the extension.
+ * An entry overrides a native parser with the same name.
+ */
+export type ParamParserRegistry = Map<string, ParamParserEntry>
 
-    /**
-     * Whether the parser was created via `defineParamParserRaw`. Raw parsers
-     * bypass the automatic array/null lifting in the generated route param
-     * types and force `format: 'array'` for query params. Optional; when
-     * absent, the parser is treated as non-raw.
-     */
-    isRaw?: boolean
-  }
->
+/**
+ * Part of the generated identifiers of a parser, e.g. `PARAM_PARSER__myDate`.
+ * Keys like `my-date` and `myDate` give the same identifier.
+ */
+function getParamParserId(key: string): string {
+  return camelCase(key)
+}
+
+function getParamParserTypeName(key: string): `Param_${string}` {
+  return `Param_${getParamParserId(key)}`
+}
 
 // just for type strictness
 const _NATIVE_PARAM_PARSERS = ['int', 'bool', 'string'] as const
@@ -70,8 +82,10 @@ function isInitRawCall(
  *
  * Returns `false` when the file doesn't import the raw definer, when the
  * `parser` export uses something else, or when the source can't be parsed.
+ * Reports a diagnostic when `parser` is re-exported from another file.
  *
- * @internal
+ * @param source - content of the parser file
+ * @param filename - selects the TS or JS syntax, used in diagnostics
  */
 export function isRawParamParserSource(
   source: string,
@@ -187,7 +201,7 @@ export function isRawParamParserSource(
 
 /**
  * Reads a param parser file from disk and registers (or replaces) the matching
- * entry in `paramParsersMap`. Used by both the initial scan and the watcher's
+ * entry in `paramParsers`. Used by both the initial scan and the watcher's
  * `add` handler.
  *
  * @internal
@@ -195,20 +209,13 @@ export function isRawParamParserSource(
 export async function addParamParserToMap(
   file: string,
   folder: string,
-  dtsDir: string,
-  paramParsersMap: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ): Promise<void> {
-  const fileName = parsePathe(file).name
-  const name = camelCase(fileName)
-  // TODO: could be simplified to only one import that starts with / for vite
-  const absolutePath = resolve(folder, file)
-  const source = await fs.readFile(absolutePath, 'utf8')
-  paramParsersMap.set(fileName, {
-    name,
-    typeName: `Param_${name}`,
-    absolutePath,
-    relativePath: relative(dtsDir, absolutePath),
-    isRaw: isRawParamParserSource(source, absolutePath),
+  const filePath = resolve(folder, file)
+  const source = await fs.readFile(filePath, 'utf8')
+  paramParsers.set(parsePathe(file).name, {
+    filePath,
+    isRaw: isRawParamParserSource(source, filePath),
   })
 }
 
@@ -235,7 +242,7 @@ export function scanParamParserFiles(
 
 export function warnMissingParamParsers(
   tree: TreeNode,
-  paramParsers: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ) {
   for (const node of tree.getChildrenDeepSorted()) {
     for (const param of node.params) {
@@ -277,7 +284,7 @@ export function collectUsedParamParserNames(tree: TreeNode): Set<string> {
 
 export function collectMissingParamParsers(
   tree: TreeNode,
-  paramParsers: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ): MissingParamParser[] {
   const missing: MissingParamParser[] = []
   for (const node of tree.getChildrenDeepSorted()) {
@@ -296,16 +303,21 @@ export function collectMissingParamParsers(
   return missing
 }
 
+/**
+ * @param dtsDir - folder of the `.d.ts` file, base of the imports
+ */
 export function generateParamParsersTypesDeclarations(
-  paramParsers: ParamParsersMap
+  paramParsers: ParamParserRegistry,
+  dtsDir: string
 ) {
   return (
-    Array.from(paramParsers.values())
-      .map(({ typeName, relativePath }) => {
+    Array.from(paramParsers)
+      .map(([key, { filePath }]) => {
+        const relativePath = relative(dtsDir, filePath)
         const importPath = relativePath.startsWith('.')
           ? relativePath
           : './' + relativePath
-        return `type ${typeName} = _ExtractParamParserType<typeof import('${importPath}').parser>`
+        return `type ${getParamParserTypeName(key)} = _ExtractParamParserType<typeof import('${importPath}').parser>`
       })
       // ensure deterministic order for testing, readability and git
       .sort()
@@ -315,12 +327,12 @@ export function generateParamParsersTypesDeclarations(
 
 export function generateParamsTypes(
   params: TreeParam[],
-  parparsersMap: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ): Array<string | null> {
   return params.map(param => {
     if (param.parser) {
-      if (parparsersMap.has(param.parser)) {
-        return parparsersMap.get(param.parser)!.typeName
+      if (paramParsers.has(param.parser)) {
+        return getParamParserTypeName(param.parser)
       } else if (param.parser in NATIVE_PARAM_PARSERS_TYPES) {
         return NATIVE_PARAM_PARSERS_TYPES[
           param.parser as keyof typeof NATIVE_PARAM_PARSERS_TYPES
@@ -334,14 +346,13 @@ export function generateParamsTypes(
 export function generateParamParserOptions(
   param: TreeParam,
   importsMap: ImportsMap,
-  paramParsers: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ): string {
   if (!param.parser) return ''
 
   // we prioritize custom parsers to let users override them
   if (paramParsers.has(param.parser)) {
-    const { name } = paramParsers.get(param.parser)!
-    return `_normalized_PARAM_PARSER__${name}`
+    return `_normalized_PARAM_PARSER__${getParamParserId(param.parser)}`
     // 'string' is the implicit default but it's part of NATIVE_PARAM_PARSERS
     // so we need to skip it here
   } else if (param.parser === 'string') {
@@ -354,21 +365,72 @@ export function generateParamParserOptions(
   return ''
 }
 
-export function generateNormalizedParamParsersDeclarations(
-  paramParsers: ParamParsersMap,
-  importsMap: ImportsMap
-): string {
+/**
+ * Import of {@link ParamParserDeclarations}.
+ */
+export interface ParamParserImport {
+  /**
+   * Module to import from, e.g. the file path of a parser.
+   */
+  from: string
+  /**
+   * Exported name.
+   */
+  name: string
+  /**
+   * Local name.
+   */
+  as: string
+}
+
+/**
+ * Result of {@link generateParamParserDeclarations}.
+ */
+export interface ParamParserDeclarations {
+  /**
+   * One import for each parser, plus `_normalizeParamParser`.
+   */
+  imports: ParamParserImport[]
+  /**
+   * Declarations of the parsers referenced by compiled matchers, e.g.
+   * `const _normalized_PARAM_PARSER__date = _normalizeParamParser(PARAM_PARSER__date)`.
+   */
+  code: string
+}
+
+/**
+ * Generates the declarations of the custom parsers that the code of compiled
+ * matchers references, e.g. from `compileTreeNodeMatcher()`. Write the
+ * imports before the code.
+ *
+ * @param paramParsers - custom param parsers
+ * @param names - parser names used by the matchers, e.g. their
+ * `paramParsers`. Names that are not in `paramParsers` are ignored.
+ */
+export function generateParamParserDeclarations(
+  paramParsers: ParamParserRegistry,
+  names: Iterable<string>
+): ParamParserDeclarations {
+  const usedNames = new Set(names)
+  const imports: ParamParserImport[] = []
   const declarations: string[] = []
-  for (const [, { name, absolutePath }] of paramParsers) {
-    const rawVar = `PARAM_PARSER__${name}`
-    const normalizedVar = `_normalized_PARAM_PARSER__${name}`
-    importsMap.add('vue-router/experimental', '_normalizeParamParser')
-    importsMap.add(absolutePath, { name: 'parser', as: rawVar })
+  // registry order keeps the output stable
+  for (const [key, { filePath }] of paramParsers) {
+    if (!usedNames.has(key)) continue
+    const id = getParamParserId(key)
+    imports.push({ from: filePath, name: 'parser', as: `PARAM_PARSER__${id}` })
     declarations.push(
-      `const ${normalizedVar} = _normalizeParamParser(${rawVar})`
+      `const _normalized_PARAM_PARSER__${id} = _normalizeParamParser(PARAM_PARSER__${id})`
     )
   }
-  return declarations.join('\n')
+  if (imports.length) {
+    imports.unshift({
+      from: PARAM_PARSER_MODULE,
+      name: '_normalizeParamParser',
+      as: '_normalizeParamParser',
+    })
+  }
+  return { imports, code: declarations.join('\n') }
 }
 
 /**
@@ -378,19 +440,20 @@ export function generateNormalizedParamParsersDeclarations(
  * custom parsers so the consumer can emit an empty object literal.
  */
 export function generateCustomParamParsersList(
-  paramParsers: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ): string[] {
   return Array.from(paramParsers.entries())
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(
-      ([key, { typeName }]) => `${toStringLiteral(key)}: { type: ${typeName} }`
+      ([key]) =>
+        `${toStringLiteral(key)}: { type: ${getParamParserTypeName(key)} }`
     )
 }
 
 export function generatePathParamsOptions(
   params: TreePathParam[],
   importsMap: ImportsMap,
-  paramParsers: ParamParsersMap
+  paramParsers: ParamParserRegistry
 ) {
   const paramOptions = params.map(param => {
     // build a lean option list without any optional value

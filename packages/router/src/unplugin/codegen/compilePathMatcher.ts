@@ -6,7 +6,10 @@ import {
 import { ImportsMap } from '../core/utils'
 import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
-import { NATIVE_PARAM_PARSERS } from './generateParamParsers'
+import {
+  NATIVE_PARAM_PARSERS,
+  type ParamParserRegistry,
+} from './generateParamParsers'
 import { generatePathMatcher } from './generateRouteResolver'
 
 /**
@@ -22,6 +25,18 @@ export interface CompileStringPathMatcherOptions extends Pick<
  */
 export interface CompileFilePathMatcherOptions
   extends CompileStringPathMatcherOptions, Pick<Options, 'pathParser'> {}
+
+/**
+ * Param parser options of {@link compileTreeNodeMatcher} and
+ * {@link compileFilePathMatcher}.
+ */
+export interface CompileParamParsersOptions {
+  /**
+   * Custom param parsers. Declare the parsers used by the compiled matchers
+   * with `generateParamParserDeclarations()`.
+   */
+  paramParsers?: ParamParserRegistry
+}
 
 /**
  * Path matcher compiled by {@link compileFilePathMatcher} or
@@ -48,6 +63,12 @@ export interface CompiledPathMatcher {
    * Score of the path. Sort paths with {@link comparePathScore}.
    */
   score: number[][]
+
+  /**
+   * Keys of the custom param parsers used in {@link code}, without duplicates.
+   * Pass them to `generateParamParserDeclarations()`.
+   */
+  paramParsers: string[]
 }
 
 /**
@@ -58,14 +79,18 @@ export interface CompiledPathMatcher {
  * generate a resolver from routes that do not come from files.
  *
  * @param path - path of the route, relative to the pages folder
- * @param options - same as the options of the plugin
+ * @param options - same as the options of the plugin, plus the custom param
+ * parsers
  */
 export function compileFilePathMatcher(
   path: string,
-  options: CompileFilePathMatcherOptions = {}
+  {
+    paramParsers,
+    ...options
+  }: CompileFilePathMatcherOptions & CompileParamParsersOptions = {}
 ): CompiledPathMatcher {
   const node = createRouteTree(options).insert(path.replace(/^\//, ''), path)
-  return compileTreeNodeMatcher(node)
+  return compileTreeNodeMatcher(node, { paramParsers })
 }
 
 /**
@@ -75,17 +100,26 @@ export function compileFilePathMatcher(
  * options of the tree.
  *
  * @param node - node of the route
+ * @param options - custom param parsers
  */
-export function compileTreeNodeMatcher(node: TreeNode): CompiledPathMatcher {
-  for (const param of node.pathParams) {
-    if (param.parser && !NATIVE_PARAM_PARSERS.includes(param.parser)) {
-      diagnostics.VUE_ROUTER_B0031({
-        parser: param.parser,
-        path: node.fullPath,
-      })
+export function compileTreeNodeMatcher(
+  node: TreeNode,
+  { paramParsers }: CompileParamParsersOptions = {}
+): CompiledPathMatcher {
+  for (const { parser } of node.pathParams) {
+    if (
+      parser &&
+      !NATIVE_PARAM_PARSERS.includes(parser) &&
+      !paramParsers?.has(parser)
+    ) {
+      if (paramParsers) {
+        diagnostics.VUE_ROUTER_B0019({ parser, fullPath: node.fullPath })
+      } else {
+        diagnostics.VUE_ROUTER_B0031({ parser, path: node.fullPath })
+      }
     }
   }
-  return compileNode(node)
+  return compileNode(node, paramParsers)
 }
 
 /**
@@ -107,10 +141,12 @@ export function compileStringPathMatcher(
   )
 }
 
-function compileNode(node: TreeNode): CompiledPathMatcher {
+function compileNode(
+  node: TreeNode,
+  paramParsers: ParamParserRegistry = new Map()
+): CompiledPathMatcher {
   const importsMap = new ImportsMap()
-  // custom parsers are not supported: no parsers map
-  const code = generatePathMatcher(node, importsMap, new Map())
+  const code = generatePathMatcher(node, importsMap, paramParsers)
   const imports = importsMap
     .getImportList('vue-router/experimental')
     .map(({ name }) => name)
@@ -129,5 +165,12 @@ function compileNode(node: TreeNode): CompiledPathMatcher {
       repeatable,
     })),
     score: node.score,
+    paramParsers: Array.from(
+      new Set(
+        node.pathParams
+          .map(({ parser }) => parser)
+          .filter(parser => parser != null && paramParsers.has(parser))
+      )
+    ) as string[],
   }
 }

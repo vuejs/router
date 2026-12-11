@@ -43,11 +43,44 @@ describe('compileFilePathMatcher', () => {
     )
   })
 
-  it('warns about custom parsers', () => {
-    const { code, imports } = compileFilePathMatcher('users/[id=date]')
+  it('warns about custom parsers without the paramParsers option', () => {
+    const { code, imports, paramParsers } =
+      compileFilePathMatcher('users/[id=date]')
     expect('VUE_ROUTER_B0031').toHaveBeenWarnedTimes(1)
     expect(code).toContain('id: [/* no parser */]')
     expect(imports).toEqual(['MatcherPatternPathDynamic'])
+    expect(paramParsers).toEqual([])
+  })
+
+  it('compiles custom parsers', () => {
+    const { code, imports, paramParsers } = compileFilePathMatcher(
+      'users/[id=my-date]/[[to=my-date]]/[n=int]',
+      {
+        paramParsers: new Map([
+          ['my-date', { filePath: '/app/params/my-date.ts' }],
+        ]),
+      }
+    )
+    expect(code).toContain('id: [_normalized_PARAM_PARSER__myDate]')
+    expect(code).toContain('to: [_normalized_PARAM_PARSER__myDate,')
+    expect(imports).toEqual(['MatcherPatternPathDynamic', 'PARAM_PARSER_INT'])
+    expect(paramParsers).toEqual(['my-date'])
+  })
+
+  it('lets custom parsers override native ones', () => {
+    const { code, paramParsers } = compileFilePathMatcher('users/[id=int]', {
+      paramParsers: new Map([['int', { filePath: '/app/params/int.ts' }]]),
+    })
+    expect(code).toContain('id: [_normalized_PARAM_PARSER__int]')
+    expect(paramParsers).toEqual(['int'])
+  })
+
+  it('warns about parsers missing in the paramParsers option', () => {
+    const { code } = compileFilePathMatcher('users/[id=date]', {
+      paramParsers: new Map(),
+    })
+    expect('VUE_ROUTER_B0019').toHaveBeenWarnedTimes(1)
+    expect(code).toContain('id: [/* no parser */]')
   })
 })
 

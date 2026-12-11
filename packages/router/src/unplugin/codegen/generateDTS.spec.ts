@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { generateDTS } from './generateDTS'
+import { generateDTS, generateRouteTypes } from './generateDTS'
+import { createRouteTree } from '../core/tree'
+import { mockWarn } from '../../tests/vitest-mock-warn'
 
 describe('generateDTS', () => {
   it('generates a well-formed dts file', () => {
@@ -116,5 +118,56 @@ describe('generateDTS', () => {
     _AutoResolver: import('vue-router/experimental').EXPERIMENTAL_ResolverDynamic
   }`
     )
+  })
+})
+
+describe('generateRouteTypes', () => {
+  mockWarn()
+
+  function createTree() {
+    const tree = createRouteTree()
+    tree.insert('users/[id=int]', '/app/pages/users/[id=int].vue')
+    tree.insert('posts/[slug=my-slug]', '/app/pages/posts/[slug=my-slug].vue')
+    return tree
+  }
+
+  it('types path params as strings without param parsers', () => {
+    const dts = generateRouteTypes(createTree(), { root: '/app' })
+    expect(dts).toContain(`{ id: ParamValue<false> }`)
+    expect(dts).toContain(`'pages/users/[id=int].vue': {`)
+    expect(dts).toContain('_ParamParsers: {}')
+    expect(dts).not.toContain('_AutoResolver')
+  })
+
+  it('types native and custom param parsers', () => {
+    const dts = generateRouteTypes(createTree().root, {
+      root: '/app',
+      dtsDir: '/app/types',
+      paramParsers: new Map([
+        ['my-slug', { filePath: '/app/params/my-slug.ts' }],
+      ]),
+    })
+    expect(dts).toContain(`{ 'id': number }`)
+    expect(dts).toContain(`{ 'slug': Exclude<Param_mySlug, unknown[] | null> }`)
+    expect(dts).toContain(
+      `type Param_mySlug = _ExtractParamParserType<typeof import('../params/my-slug.ts').parser>`
+    )
+    expect(dts).toContain(`'my-slug': { type: Param_mySlug }`)
+  })
+
+  it('warns about missing param parsers', () => {
+    generateRouteTypes(createTree(), { paramParsers: new Map() })
+    expect('VUE_ROUTER_B0019').toHaveBeenWarnedTimes(1)
+  })
+
+  it('adds the dynamic resolver', () => {
+    expect(generateRouteTypes(createTree(), { resolver: 'dynamic' })).toContain(
+      `_AutoResolver: import('vue-router/experimental').EXPERIMENTAL_ResolverDynamic`
+    )
+  })
+
+  it('throws with a node that is not the root', () => {
+    const node = createTree().insert('about', '/app/pages/about.vue')
+    expect(() => generateRouteTypes(node)).toThrow()
   })
 })

@@ -8,7 +8,7 @@ import {
   generateRouteRecordQuery,
 } from './generateRouteResolver'
 import { ImportsMap } from '../core/utils'
-import type { ParamParsersMap } from './generateParamParsers'
+import type { ParamParserRegistry } from './generateParamParsers'
 import { generateAliasWarnings } from './generateAliasWarnings'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import type { CustomRouteBlockHashParamOptions } from '../core/customBlock'
@@ -267,15 +267,12 @@ describe('generateRouteRecordQuery', () => {
   })
 
   describe('raw param parsers', () => {
-    function rawParsersMap(name: string): ParamParsersMap {
+    function rawParsersMap(name: string): ParamParserRegistry {
       return new Map([
         [
           name,
           {
-            name,
-            typeName: `Param_${name}`,
-            relativePath: `parsers/${name}`,
-            absolutePath: `/abs/parsers/${name}`,
+            filePath: `/abs/parsers/${name}`,
             isRaw: true,
           },
         ],
@@ -337,14 +334,11 @@ describe('generateRouteRecordQuery', () => {
       node.value.setEditOverride('params', {
         query: { page: { parser: 'date', format: 'value' } },
       })
-      const paramParsersMap: ParamParsersMap = new Map([
+      const paramParsersMap: ParamParserRegistry = new Map([
         [
           'date',
           {
-            name: 'date',
-            typeName: 'Param_date',
-            relativePath: 'parsers/date',
-            absolutePath: '/abs/parsers/date',
+            filePath: '/abs/parsers/date',
             isRaw: false,
           },
         ],
@@ -365,7 +359,7 @@ describe('generateRouteRecord', () => {
   it('serializes a simple static path', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     const importsMap = new ImportsMap()
-    const paramParsersMap: ParamParsersMap = new Map()
+    const paramParsersMap: ParamParserRegistry = new Map()
     expect(
       generateRouteRecord({
         node: tree.insert('a', 'a.vue'),
@@ -1825,18 +1819,12 @@ describe('generateRouteResolver', () => {
   })
 
   describe('param parser filtering', () => {
-    type ParamParserEntry = NonNullable<ReturnType<ParamParsersMap['get']>>
+    type ParamParserEntry = NonNullable<ReturnType<ParamParserRegistry['get']>>
     const uuidEntry: ParamParserEntry = {
-      name: 'uuid',
-      typeName: 'Param_uuid',
-      relativePath: 'parsers/uuid',
-      absolutePath: '/abs/parsers/uuid',
+      filePath: '/abs/parsers/uuid',
     }
     const slugEntry: ParamParserEntry = {
-      name: 'slug',
-      typeName: 'Param_slug',
-      relativePath: 'parsers/slug',
-      absolutePath: '/abs/parsers/slug',
+      filePath: '/abs/parsers/slug',
     }
 
     it('omits imports and normalized declarations for unused parsers', () => {
@@ -1844,7 +1832,7 @@ describe('generateRouteResolver', () => {
       tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
 
       const importsMap = new ImportsMap()
-      const paramParsersMap: ParamParsersMap = new Map([
+      const paramParsersMap: ParamParserRegistry = new Map([
         ['uuid', uuidEntry],
         ['slug', slugEntry],
       ])
@@ -1870,7 +1858,7 @@ describe('generateRouteResolver', () => {
       tree.insert('users/[id]', 'users/[id].vue')
 
       const importsMap = new ImportsMap()
-      const paramParsersMap: ParamParsersMap = new Map([
+      const paramParsersMap: ParamParserRegistry = new Map([
         ['uuid', uuidEntry],
         ['slug', slugEntry],
       ])
@@ -1900,7 +1888,7 @@ describe('generateRouteResolver', () => {
       })
 
       const importsMap = new ImportsMap()
-      const paramParsersMap: ParamParsersMap = new Map([
+      const paramParsersMap: ParamParserRegistry = new Map([
         ['uuid', uuidEntry],
         ['slug', slugEntry],
       ])
@@ -1973,10 +1961,7 @@ describe('generated hash params', () => {
         [
           'section',
           {
-            name: 'section',
-            typeName: 'Param_section',
-            absolutePath: '/src/params/section.ts',
-            relativePath: './src/params/section.ts',
+            filePath: '/src/params/section.ts',
             isRaw: true,
           },
         ],

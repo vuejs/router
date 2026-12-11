@@ -9,7 +9,7 @@ import {
   type TreeParam,
   type TreePathParam,
 } from '../core/treeNodeValue'
-import type { ParamParsersMap } from './generateParamParsers'
+import type { ParamParserRegistry } from './generateParamParsers'
 import { diagnostics } from '../diagnostics'
 import { toStringLiteral } from '../utils'
 import { babelParse } from '@vue-macros/common'
@@ -137,7 +137,7 @@ export function EXPERIMENTAL_generateRouteParams(
   nodeParams: TreeParam[],
   types: Array<string | null>,
   isLoose: boolean,
-  paramParsersMap?: ParamParsersMap
+  paramParsersMap?: ParamParserRegistry
 ) {
   return nodeParams.length > 0
     ? `{ ${nodeParams

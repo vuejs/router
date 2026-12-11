@@ -18,6 +18,12 @@ import { MatcherPatternQueryParam } from './matchers/matcher-pattern-query'
 import { MatcherPatternHashParam } from './matchers/matcher-pattern-hash'
 import { PARAM_PARSER_BOOL, PARAM_PARSER_INT } from './matchers/param-parsers'
 import { MatchMiss } from './matchers/errors'
+import {
+  defineParamParser,
+  normalizeParamParser,
+} from './matchers/param-parsers'
+import { compileFilePathMatcher } from '../../unplugin/codegen/compilePathMatcher'
+import { generateParamParserDeclarations } from '../../unplugin/codegen/generateParamParsers'
 
 function compilePath(node: TreeNode): MatcherPatternPath {
   const code = generateRouteRecordPath({
@@ -432,6 +438,37 @@ describe('generated path matchers', () => {
       expect(pattern.match('/users//')).toBe(null)
       expect(pattern.build({})).toBe('/Users')
     })
+  })
+})
+
+describe('compiled path matchers', () => {
+  it('uses the declarations of custom parsers', () => {
+    const paramParsers = new Map([
+      ['my-int', { filePath: '/app/params/my-int.ts' }],
+    ])
+    const matcher = compileFilePathMatcher('users/[id=my-int]', {
+      paramParsers,
+    })
+    const declarations = generateParamParserDeclarations(
+      paramParsers,
+      matcher.paramParsers
+    )
+    const locals = Object.fromEntries(
+      declarations.imports.map(({ as }) => [
+        as,
+        as === '_normalizeParamParser'
+          ? normalizeParamParser
+          : defineParamParser({ get: Number, set: String }),
+      ])
+    )
+    const pattern: MatcherPatternPath = new Function(
+      'MatcherPatternPathDynamic',
+      ...Object.keys(locals),
+      `${declarations.code}\nreturn ${matcher.code}`
+    )(MatcherPatternPathDynamic, ...Object.values(locals))
+
+    expect(pattern.match('/users/42')).toEqual({ id: 42 })
+    expect(pattern.build({ id: 7 })).toBe('/users/7')
   })
 })
 
