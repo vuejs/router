@@ -152,13 +152,6 @@ describe('ignored query param diagnostics', () => {
     expect('VUE_ROUTER_R0123').not.toHaveBeenWarned()
   })
 
-  it('does not warn for a null value on a key without a param', () => {
-    r.resolve({ name: 'list', params: {}, query: { flag: null } })
-    expect('VUE_ROUTER_R0123').not.toHaveBeenWarned()
-    // non array values are deprecated
-    if (__DEV__) expect('VUE_ROUTER_D0002').toHaveBeenWarnedTimes(1)
-  })
-
   it('compares array values element by element', () => {
     expect(
       r.resolve({

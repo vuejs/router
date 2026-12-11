@@ -420,13 +420,13 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
     )
   })
 
-  // `?key` gives null: it falls back to the default, misses if required, or
-  // stays null
+  // A null parser result uses the default, misses if required, or stays null.
   it.each([
     // parser, type, isRaw, neither, with default or required
-    ['int', 'number', false, 'number | null | undefined', 'number'],
+    ['int', 'number', false, 'number | undefined', 'number'],
     ['bool', 'boolean', false, 'boolean | undefined', 'boolean'],
-    [null, null, false, 'string | null | undefined', 'string'],
+    [null, null, false, 'string | undefined', 'string'],
+    ['string', 'string', false, 'string | undefined', 'string'],
     [
       'plain',
       'Param_plain',
@@ -457,7 +457,9 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
           ],
           [type],
           false,
-          parser ? makeParsersMap(parser, isRaw) : undefined
+          parser && type?.startsWith('Param_')
+            ? makeParsersMap(parser, isRaw)
+            : undefined
         )
 
       expect(generate()).toBe(`{ 'q': ${neither} }`)

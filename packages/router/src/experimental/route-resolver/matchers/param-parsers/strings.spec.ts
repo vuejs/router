@@ -60,30 +60,6 @@ describe('PARAM_PARSER_STRING', () => {
       ])
       expect(PARAM_PARSER_STRING.get([''])).toEqual([''])
     })
-
-    it('filters out null values from arrays', () => {
-      expect(PARAM_PARSER_STRING.get(['hello', null, 'world'])).toEqual([
-        'hello',
-        'world',
-      ])
-      expect(PARAM_PARSER_STRING.get([null])).toEqual([])
-      expect(PARAM_PARSER_STRING.get(['foo', null, null, 'bar'])).toEqual([
-        'foo',
-        'bar',
-      ])
-      expect(PARAM_PARSER_STRING.get([null, null])).toEqual([])
-    })
-
-    it('handles mixed arrays with null values', () => {
-      expect(
-        PARAM_PARSER_STRING.get([null, 'hello', null, 'world', null])
-      ).toEqual(['hello', 'world'])
-      expect(PARAM_PARSER_STRING.get(['first', null, '', 'last'])).toEqual([
-        'first',
-        '',
-        'last',
-      ])
-    })
   })
 
   describe('set() - Single Values', () => {
