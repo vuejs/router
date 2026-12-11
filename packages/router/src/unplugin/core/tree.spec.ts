@@ -2481,26 +2481,14 @@ describe('Tree', () => {
     })
 
     // https://github.com/vuejs/router/issues/3009
-    it('does not report a parent file with its index child', () => {
+    it.each([
+      ['users', 'users/index'],
+      ['users', 'users/(index)'],
+      ['index', 'index/index'],
+    ])('does not report %s with %s', (parent, child) => {
       const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('users', 'users.vue')
-      tree.insert('users/index', 'users/index.vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
-    })
-
-    it('does not report a parent file with a group default child', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('users', 'users.vue')
-      tree.insert('users/(index)', 'users/(index).vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
-    })
-
-    it('does not report the root index with its index child', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('index', 'index.vue')
-      tree.insert('index/index', 'index/index.vue')
+      tree.insert(parent, `${parent}.vue`)
+      tree.insert(child, `${child}.vue`)
 
       expect(collectDuplicatedRoutes(tree)).toEqual([])
     })
