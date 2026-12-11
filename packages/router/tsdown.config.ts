@@ -32,9 +32,6 @@ const commonOptions = {
     __DEV__: `(process.env.NODE_ENV !== 'production')`,
     // this is only used during tests
     __TEST__: 'false',
-    // If the build is expected to run directly in the browser (global / esm builds)
-    // FIXME: makes no sense anymore
-    __BROWSER__: 'true',
     // is replaced by the vite vue plugin
     __FEATURE_PROD_DEVTOOLS__: `__VUE_PROD_DEVTOOLS__`,
     // is replaced by the vite vue plugin
@@ -108,34 +105,6 @@ const esmBrowserProd = {
   },
 } satisfies InlineConfig
 
-const cjs = {
-  ...commonOptions,
-  name: 'vue-router cjs',
-  format: 'cjs',
-  outputOptions: {
-    ...commonOptions.outputOptions,
-    entryFileNames: 'vue-router.cjs',
-  },
-  define: {
-    ...commonOptions.define,
-    // TODO: what is the right value
-    __BROWSER__: 'false',
-    __FEATURE_PROD_DEVTOOLS__: `false`,
-    // no bundler to replace __VUE_OPTIONS_API__
-    __FEATURE_OPTIONS_API__: 'true',
-  },
-} satisfies InlineConfig
-
-const cjsProd = {
-  ...cjs,
-  name: 'vue-router cjs prod',
-  minify: true,
-  outputOptions: {
-    ...cjs.outputOptions,
-    entryFileNames: 'vue-router.prod.cjs',
-  },
-} satisfies InlineConfig
-
 const iife = {
   ...commonOptions,
   format: 'iife',
@@ -183,7 +152,7 @@ const iifeProd = {
 
 // Unplugin build configuration
 const unplugin = {
-  format: ['cjs', 'esm'] as const,
+  format: ['esm'] as const,
   entry: {
     'unplugin/index': './src/unplugin/index.ts',
     'unplugin/options': './src/unplugin/options.ts',
@@ -241,8 +210,6 @@ export default [
   esm,
   esmBrowser,
   esmBrowserProd,
-  cjs,
-  cjsProd,
   iife,
   iifeProd,
   unplugin,

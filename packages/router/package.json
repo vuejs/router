@@ -17,7 +17,6 @@
   "funding": "https://github.com/sponsors/posva",
   "files": [
     "dist",
-    "index.cjs",
     "README.md",
     "route.schema.json",
     "vue-router-auto-resolver.d.mts",
@@ -29,8 +28,7 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "index.cjs",
-  "module": "dist/vue-router.js",
+  "main": "dist/vue-router.js",
   "types": "dist/vue-router.d.ts",
   "typesVersions": {
     "*": {
@@ -53,20 +51,8 @@
   "exports": {
     ".": {
       "types": "./dist/vue-router.d.ts",
-      "node": {
-        "import": {
-          "production": "./vue-router.node.mjs",
-          "development": "./vue-router.node.mjs",
-          "default": "./vue-router.node.mjs"
-        },
-        "require": {
-          "production": "./dist/vue-router.prod.cjs",
-          "development": "./dist/vue-router.cjs",
-          "default": "./index.cjs"
-        }
-      },
-      "import": "./dist/vue-router.js",
-      "require": "./index.cjs"
+      "node": "./vue-router.node.mjs",
+      "default": "./dist/vue-router.js"
     },
     "./vetur/*": "./vetur/*",
     "./package.json": "./package.json",
@@ -90,32 +76,21 @@
     },
     "./auto": {
       "types": "./vue-router-auto.d.ts",
-      "node": {
-        "import": {
-          "production": "./vue-router.node.mjs",
-          "development": "./vue-router.node.mjs",
-          "default": "./vue-router.node.mjs"
-        },
-        "require": {
-          "production": "./dist/vue-router.prod.cjs",
-          "development": "./dist/vue-router.cjs",
-          "default": "./index.cjs"
-        }
-      },
-      "import": "./dist/vue-router.js",
-      "require": "./index.cjs"
+      "node": "./vue-router.node.mjs",
+      "default": "./dist/vue-router.js"
     },
     "./vite": {
       "types": "./dist/unplugin/vite.d.mts",
-      "import": "./dist/unplugin/vite.mjs",
-      "require": "./dist/unplugin/vite.cjs"
+      "default": "./dist/unplugin/vite.mjs"
     },
     "./unplugin": {
       "types": "./dist/unplugin/index.d.mts",
-      "import": "./dist/unplugin/index.mjs",
-      "require": "./dist/unplugin/index.cjs"
+      "default": "./dist/unplugin/index.mjs"
     },
-    "./unplugin/*": "./dist/unplugin/*",
+    "./unplugin/*": {
+      "types": "./dist/unplugin/*.d.mts",
+      "default": "./dist/unplugin/*.mjs"
+    },
     "./volar/sfc-route-blocks": {
       "types": "./dist/volar/sfc-route-blocks.d.cts",
       "default": "./dist/volar/sfc-route-blocks.cjs"

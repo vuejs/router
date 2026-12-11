@@ -7,4 +7,3 @@ declare var __FEATURE_PROD_DEVTOOLS__: boolean
 declare var __FEATURE_OPTIONS_API__: boolean
 // iifee build cannot have v8 devtools because they are too heavy
 declare var __STRIP_DEVTOOLS__: boolean
-declare var __BROWSER__: boolean

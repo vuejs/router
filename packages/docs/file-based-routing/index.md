@@ -36,17 +36,21 @@ export default {
 }
 ```
 
-```ts [webpack.config.js]
-module.exports = {
+```ts [webpack.config.mjs]
+import VueRouter from 'vue-router/unplugin/webpack'
+
+export default {
   /* ... */
-  plugins: [require('vue-router/unplugin/webpack')({/* options */})],
+  plugins: [VueRouter({/* options */})],
 }
 ```
 
-```ts [vue.config.js]
-module.exports = {
+```ts [vue.config.mjs]
+import VueRouter from 'vue-router/unplugin/webpack'
+
+export default {
   configureWebpack: {
-    plugins: [require('vue-router/unplugin/webpack')({/* options */})],
+    plugins: [VueRouter({/* options */})],
   },
 }
 ```

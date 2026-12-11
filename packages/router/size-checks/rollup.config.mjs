@@ -37,7 +37,6 @@ const configs = entries.map(([file, output, optionsApi]) => {
           // this is only used during tests
           __TEST__: 'false',
           // If the build is expected to run directly in the browser (global / esm builds)
-          __BROWSER__: 'true',
           // is targeting bundlers?
           __BUNDLER__: 'false',
           __GLOBAL__: 'false',
