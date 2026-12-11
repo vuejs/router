@@ -40,6 +40,8 @@ export { DEFAULT_OPTIONS }
 
 export {
   compileFilePathMatcher,
+  compileHashMatcher,
+  compileQueryMatcher,
   compileStringPathMatcher,
   compileTreeNodeMatcher,
 } from './codegen/compilePathMatcher'
@@ -47,9 +49,23 @@ export { createRootTreeNode, createRouteTree } from './core/tree'
 export type { CreateRouteTreeOptions, RouteTree } from './core/tree'
 export type {
   CompileFilePathMatcherOptions,
+  CompileParamParsersOptions,
   CompileStringPathMatcherOptions,
+  CompiledParamMatcher,
   CompiledPathMatcher,
 } from './codegen/compilePathMatcher'
+export {
+  generateParamParserDeclarations,
+  isRawParamParserSource,
+} from './codegen/generateParamParsers'
+export type {
+  ParamParserDeclarations,
+  ParamParserEntry,
+  ParamParserImport,
+  ParamParserRegistry,
+} from './codegen/generateParamParsers'
+export { generateRouteTypes } from './codegen/generateDTS'
+export type { GenerateRouteTypesOptions } from './codegen/generateDTS'
 export { comparePathScore } from '../experimental/route-resolver/matchers/path-score'
 
 export { AutoExportLoaders } from '../experimental/data-loaders/auto-exports'

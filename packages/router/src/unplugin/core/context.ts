@@ -3,9 +3,6 @@ import type { TreeNode } from './tree'
 import { RouteTree } from './tree'
 import { promises as fs } from 'node:fs'
 import { asRoutePath, ImportsMap, logTree, throttle } from './utils'
-import { generateRouteNamedMap } from '../codegen/generateRouteMap'
-import { generateRouteFileInfoMap } from '../codegen/generateRouteFileInfoMap'
-import { MODULE_ROUTES_PATH } from './moduleConstants'
 import { generateRouteRecords } from '../codegen/generateRouteRecords'
 import { glob } from 'tinyglobby'
 import { dirname, parse as parsePathe, relative, resolve } from 'pathe'
@@ -16,7 +13,7 @@ import {
   RoutesFolderWatcher,
   resolveFolderOptions,
 } from './RoutesFolderWatcher'
-import { generateDTS as _generateDTS } from '../codegen/generateDTS'
+import { generateRouteTypes } from '../codegen/generateDTS'
 import { definePageTransform, extractDefinePageInfo } from './definePage'
 import { EditableTreeNode } from './extendRoutes'
 import { toStringLiteral, ts } from '../utils'
@@ -28,12 +25,9 @@ import {
 } from '../codegen/generateDuplicateRoutesWarnings'
 import { generateAliasWarnings } from '../codegen/generateAliasWarnings'
 import { type FSWatcher, watch as fsWatch } from 'chokidar'
-import type { ParamParsersMap } from '../codegen/generateParamParsers'
+import type { ParamParserRegistry } from '../codegen/generateParamParsers'
 import {
-  generateParamParsersTypesDeclarations,
-  generateCustomParamParsersList,
   scanParamParserFiles,
-  warnMissingParamParsers,
   collectMissingParamParsers,
   addParamParserToMap,
 } from '../codegen/generateParamParsers'
@@ -71,7 +65,7 @@ export function createRoutesContext(options: ResolvedOptions) {
 
   // populated by the initial scan pages
   const watchers: Array<FSWatcher | RoutesFolderWatcher> = []
-  const paramParsersMap: ParamParsersMap = new Map()
+  const paramParsersMap: ParamParserRegistry = new Map()
 
   async function scanPages(startWatchers = true) {
     if (options.extensions.length < 1) {
@@ -166,7 +160,7 @@ export function createRoutesContext(options: ResolvedOptions) {
         ).then(async paramParserFiles => {
           await Promise.all(
             paramParserFiles.map(file =>
-              addParamParserToMap(file, folder, dtsDir, paramParsersMap)
+              addParamParserToMap(file, folder, paramParsersMap)
             )
           )
           logger.log(
@@ -285,11 +279,11 @@ export function createRoutesContext(options: ResolvedOptions) {
     logger.log(`🤖 Scanning param parsers in ${cwd}`)
     return watcher
       .on('add', async file => {
-        await addParamParserToMap(file, cwd, dtsDir, paramParsersMap)
+        await addParamParserToMap(file, cwd, paramParsersMap)
         writeConfigFiles()
       })
       .on('change', async file => {
-        await addParamParserToMap(file, cwd, dtsDir, paramParsersMap)
+        await addParamParserToMap(file, cwd, paramParsersMap)
         writeConfigFiles()
       })
       .on('unlink', file => {
@@ -478,30 +472,14 @@ if (import.meta.hot) {
   }
 
   function generateDTS() {
-    if (options.experimental.paramParsers?.dir.length) {
-      warnMissingParamParsers(routeTree.root, paramParsersMap)
-    }
-
-    const autoRoutes = _generateDTS({
-      routesModule: MODULE_ROUTES_PATH,
-      routeNamedMap: generateRouteNamedMap(
-        routeTree.root,
-        options,
-        paramParsersMap
-      ),
-      routeFileInfoMap: generateRouteFileInfoMap(routeTree.root, {
-        root,
-      }),
-      paramsTypesDeclaration:
-        generateParamParsersTypesDeclarations(paramParsersMap),
-      customParamsTypeList: generateCustomParamParsersList(paramParsersMap),
-      dynamicResolver: options.resolver === 'dynamic',
+    return generateRouteTypes(routeTree, {
+      root,
+      dtsDir,
+      resolver: options.resolver,
+      paramParsers: options.experimental.paramParsers
+        ? paramParsersMap
+        : undefined,
     })
-
-    // TODO: parser auto copmlete for definePage
-    // const paramParserListType = generateParamParserListTypes([...paramParsers])
-
-    return autoRoutes
   }
 
   let lastDTS: string | undefined

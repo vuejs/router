@@ -212,6 +212,17 @@ export class EditableTreeNode {
   }
 
   /**
+   * Merges `params` into the params of the route. Same shape as
+   * `definePage({ params })`. `path`, `query` and `hash` merge by param name:
+   * a new param is added, a param with the same name is replaced.
+   *
+   * @param params - params to merge
+   */
+  addParams(params: NonNullable<CustomRouteBlock['params']>) {
+    this.node.value.addEditOverride({ params })
+  }
+
+  /**
    * Array of the route params and all of its parent's params. Note that
    * changing the params will not update the path, you need to update both.
    */
