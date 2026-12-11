@@ -31,7 +31,7 @@ For parent components, define either `users.vue` or `users/_parent.vue`, not bot
 src/pages/
 ├── users.vue # [!code --]
 └── users/
-    ├── _parent.vue
+    ├── _parent.vue # [!code ++]
     ├── index.vue
     └── [id].vue
 ```
