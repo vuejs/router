@@ -13,12 +13,6 @@ overrides:
   'vite': '^8.4.1'
   'vue': '^3.6.0-rc.18'
 
-peerDependencyRules:
-  ignoreMissing:
-    - react
-    - react-dom
-    - '@types/react'
-
 allowBuilds:
   chromedriver: true
   esbuild: true
