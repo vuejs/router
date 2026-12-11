@@ -1,3 +1,14 @@
+## [5.7.1](https://github.com/vuejs/router/compare/v5.7.0...v5.7.1) (2026-12-11)
+
+### Bug Fixes
+
+- **types:** add back RouterHistory to classic Router ([d8dac66](https://github.com/vuejs/router/commit/d8dac66d16c0ddb2a45dcdc3360b92736b856adc)), closes [#3011](https://github.com/vuejs/router/issues/3011) [#3012](https://github.com/vuejs/router/issues/3012)
+- **unplugin:** do not report a parent file with its index child ([#3010](https://github.com/vuejs/router/issues/3010)) ([a639d75](https://github.com/vuejs/router/commit/a639d757d27d0b2216335838731583ea3cc41a83))
+
+### Performance Improvements
+
+- **unplugin:** skip transform sourcemaps when builds don't emit them ([#3014](https://github.com/vuejs/router/issues/3014)) ([116006c](https://github.com/vuejs/router/commit/116006c81ee3978a9dfa50297482213d05f619c6))
+
 # [5.7.0](https://github.com/vuejs/router/compare/v5.6.1...v5.7.0) (2026-12-10)
 
 - feat(experimental)!: use a history entry key by default ([0f5b104](https://github.com/vuejs/router/commit/0f5b104512163d0eacc2fd9ece9c5e461216c487))
