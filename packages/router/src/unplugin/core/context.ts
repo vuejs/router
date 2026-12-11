@@ -559,12 +559,17 @@ if (import.meta.hot) {
     generateRoutes,
     generateResolver,
 
-    definePageTransform(code: string, id: string) {
+    definePageTransform(
+      code: string,
+      id: string,
+      transformOptions?: { sourcemap?: boolean }
+    ) {
       // only set again if the page still uses `props: true`
       declaredRoutePropNames.delete(id)
       return definePageTransform({
         code,
         id,
+        ...transformOptions,
         getRoutePropNames(filePath) {
           const names = getRoutePropNames(filePath)
           declaredRoutePropNames.set(filePath, names.join())

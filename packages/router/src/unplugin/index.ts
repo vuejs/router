@@ -61,6 +61,8 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
   const ctx = createRoutesContext(options)
   // watchers only update a dev server, builds close them in `buildEnd()`
   let isDevServer = false
+  // sourcemaps are only needed in dev or in builds that emit them
+  let needsSourcemap = true
 
   function getVirtualId(id: string) {
     if (options._inspect) return id
@@ -125,7 +127,9 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
         },
         handler(code, id) {
           // remove the `definePage()` from the file or isolate it
-          return ctx.definePageTransform(code, id)
+          return ctx.definePageTransform(code, id, {
+            sourcemap: needsSourcemap,
+          })
         },
       },
 
@@ -172,6 +176,17 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
 
       // for HMR
       vite: {
+        configResolved(config) {
+          // vitejs/vite#24337: skip sourcemaps in builds that don't emit them.
+          // Any environment may enable them (e.g. SSR), so check all of them.
+          needsSourcemap =
+            config.command !== 'build' ||
+            !!config.build.sourcemap ||
+            Object.values(config.environments).some(
+              env => !!env.build.sourcemap
+            )
+        },
+
         configureServer(server) {
           isDevServer = true
           // Cast needed: Vite version differences in monorepo
