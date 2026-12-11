@@ -35,6 +35,39 @@ describe('definePage', () => {
     expect(result?.code).toMatchSnapshot()
   })
 
+  describe('sourcemap option', () => {
+    it('generates a sourcemap by default', async () => {
+      const result = (await definePageTransform({
+        code: sampleCode,
+        id: 'src/pages/basic.vue',
+      })) as Exclude<TransformResult, string>
+
+      expect(result.map).toBeTruthy()
+    })
+
+    it('skips the sourcemap when sourcemap is false', async () => {
+      const result = (await definePageTransform({
+        code: sampleCode,
+        id: 'src/pages/basic.vue',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toBeTruthy()
+      expect(result.map).toBeNull()
+    })
+
+    it('skips the sourcemap when extracting definePage', async () => {
+      const result = (await definePageTransform({
+        code: sampleCode,
+        id: 'src/pages/basic.vue?definePage',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain('export default')
+      expect(result.map).toBeNull()
+    })
+  })
+
   describe('imports', () => {
     it('keeps used named imports', async () => {
       const result = (await definePageTransform({

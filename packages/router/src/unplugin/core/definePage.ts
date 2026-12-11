@@ -92,6 +92,7 @@ export function definePageTransform({
   code,
   id,
   getRoutePropNames,
+  sourcemap = true,
 }: {
   code: string
   id: string
@@ -100,6 +101,11 @@ export function definePageTransform({
    * `filePath` by `definePage({ props: true })`.
    */
   getRoutePropNames?: (filePath: string) => string[]
+  /**
+   * Whether to generate a sourcemap for the transform. Only needed in dev or
+   * in builds that emit sourcemaps.
+   */
+  sourcemap?: boolean
 }): Thenable<TransformResult> {
   // are we extracting only the definePage object
   const isExtractingDefinePage = MACRO_DEFINE_PAGE_QUERY.test(id)
@@ -263,7 +269,7 @@ export function definePageTransform({
       }
     }
 
-    return generateTransform(s, id)
+    return toTransformResult(s, id, sourcemap)
   } else {
     // console.log('!!!', definePageNode)
 
@@ -281,8 +287,22 @@ export function definePageTransform({
       }
     }
 
-    return generateTransform(s, id)
+    return toTransformResult(s, id, sourcemap)
   }
+}
+
+/**
+ * Same as `generateTransform()` but skips the sourcemap when it's not needed
+ * (e.g. a build without `build.sourcemap`).
+ */
+function toTransformResult(
+  s: MagicString,
+  id: string,
+  sourcemap: boolean
+): TransformResult {
+  return sourcemap || !s.hasChanged()
+    ? generateTransform(s, id)
+    : { code: s.toString(), map: null }
 }
 
 /**
