@@ -51,6 +51,16 @@ Do not call both with equivalent paths in different formats, like `/admin/:id` a
 
 `beforeWriteFiles()` runs each time the routes are written. Inserting the same path again replaces its default component and keeps its children, which makes the callback idempotent. Inserted routes cannot use `definePage()` and are not watched.
 
+`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges by param name, so it does not remove the params of the file or of `definePage()`:
+
+```ts
+extendRoute(route) {
+  if (route.name === '/search') {
+    route.addParams({ query: { page: { parser: 'int', default: '1' } } })
+  }
+}
+```
+
 `beforeWriteFiles()` also exposes pass-through route nodes created by folders that only contain child routes. This lets you [configure a parent route without adding a component](./file-based-routing#Configuring-parent-routes-without-a-component), including [route groups](./file-based-routing#Adding-options-to-a-route-group).
 
 ## In-Component Routing
