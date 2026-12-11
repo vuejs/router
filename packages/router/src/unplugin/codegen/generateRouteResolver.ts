@@ -3,11 +3,11 @@ import { createRootTreeNode, type TreeNode } from '../core/tree'
 import { joinPath, type ImportsMap } from '../core/utils'
 import { type ResolvedOptions } from '../options'
 import { encodeImportIdentifierPart, toStringLiteral, ts } from '../utils'
-import type { ParamParsersMap } from './generateParamParsers'
+import type { ParamParserRegistry } from './generateParamParsers'
 import {
   generatePathParamsOptions,
   generateParamParserOptions,
-  generateNormalizedParamParsersDeclarations,
+  generateParamParserDeclarations,
   collectUsedParamParserNames,
 } from './generateParamParsers'
 import { generatePageImport, formatMeta } from './generateRouteRecords'
@@ -29,15 +29,8 @@ export function generateRouteResolver(
   tree: TreeNode,
   options: ResolvedOptions,
   importsMap: ImportsMap,
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
 ): string {
-  // restrict imports + normalized declarations to parsers actually referenced
-  // by a route, so unused parser files don't get pulled into the bundle
-  const usedParserNames = collectUsedParamParserNames(tree)
-  const usedParamParsersMap: ParamParsersMap = new Map(
-    Array.from(paramParsersMap).filter(([key]) => usedParserNames.has(key))
-  )
-
   const state: GenerateRouteResolverState = { id: 0, matchableRecords: [] }
   const records = tree.getChildrenSorted().map(node =>
     generateRouteRecord({
@@ -47,7 +40,7 @@ export function generateRouteResolver(
       state,
       options,
       importsMap,
-      paramParsersMap: usedParamParsersMap,
+      paramParsersMap,
     })
   )
 
@@ -60,10 +53,16 @@ export function generateRouteResolver(
   importsMap.add('vue-router/experimental', 'MatcherPatternPathDynamic')
   importsMap.add('vue-router/experimental', 'normalizeRouteRecord')
 
-  const normalizedDeclarations = generateNormalizedParamParsersDeclarations(
-    usedParamParsersMap,
-    importsMap
-  )
+  // only the parsers referenced by a route, so unused parser files don't get
+  // pulled into the bundle
+  const { imports: parserImports, code: normalizedDeclarations } =
+    generateParamParserDeclarations(
+      paramParsersMap,
+      collectUsedParamParserNames(tree)
+    )
+  for (const { from, name, as } of parserImports) {
+    importsMap.add(from, { name, as })
+  }
 
   return ts`
 ${normalizedDeclarations ? normalizedDeclarations + '\n\n' : ''}${records.join('\n\n')}
@@ -120,7 +119,7 @@ export function generateRouteRecord({
   state: GenerateRouteResolverState
   options: ResolvedOptions
   importsMap: ImportsMap
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
 }): string {
   const isMatchable = node.isMatchable()
 
@@ -311,7 +310,7 @@ ${indentStr}},`
 export function generatePathMatcher(
   node: TreeNode,
   importsMap: ImportsMap,
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
 ): string {
   const { trailingSlash } = node.options
   if (node.isDynamicPath) {
@@ -347,7 +346,7 @@ export function generatePathMatcher(
 function generatePathCode(
   node: TreeNode,
   importsMap: ImportsMap,
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
 ): string {
   return `path: ${generatePathMatcher(node, importsMap, paramParsersMap)},`
 }
@@ -364,7 +363,7 @@ export function generateRouteRecordPath({
 }: {
   node: TreeNode
   importsMap: ImportsMap
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
   parentVar?: string | null | undefined
   parentNode?: TreeNode | null | undefined
 }) {
@@ -394,7 +393,7 @@ export function generateRouteRecordQuery({
 }: {
   node: TreeNode
   importsMap: ImportsMap
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
 }) {
   // each record only declares its own query params: the resolver matches the
   // whole chain of records and merges them
@@ -491,7 +490,7 @@ export function generateRouteRecordHash({
 }: {
   node: TreeNode
   importsMap: ImportsMap
-  paramParsersMap: ParamParsersMap
+  paramParsersMap: ParamParserRegistry
 }): string {
   const param = node.value.hashParams[0]
   if (!param) return ''
