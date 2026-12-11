@@ -17,7 +17,7 @@ import type {
   RouteLocationResolved,
   RouteRecordNameGeneric,
 } from './typed-routes'
-import type { HistoryState } from './history/common'
+import type { HistoryState, RouterHistory } from './history/common'
 import { NavigationType } from './history/common'
 import type { _ScrollPositionNormalized } from './scrollBehavior'
 import {
@@ -82,6 +82,8 @@ export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
    * Initial list of routes that should be added to the router.
    */
   routes: Readonly<RouteRecordRaw[]>
+
+  history: RouterHistory
 
   /**
    * Custom implementation to parse a query. See its counterpart,
