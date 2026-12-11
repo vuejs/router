@@ -10,7 +10,12 @@ import {
   NATIVE_PARAM_PARSERS,
   type ParamParserRegistry,
 } from './generateParamParsers'
-import { generatePathMatcher } from './generateRouteResolver'
+import {
+  generateHashMatcher,
+  generatePathMatcher,
+  generateQueryMatchers,
+} from './generateRouteResolver'
+import type { TreeParam } from '../core/treeNodeValue'
 
 /**
  * Options of {@link compileStringPathMatcher}.
@@ -106,7 +111,104 @@ export function compileTreeNodeMatcher(
   node: TreeNode,
   { paramParsers }: CompileParamParsersOptions = {}
 ): CompiledPathMatcher {
-  for (const { parser } of node.pathParams) {
+  warnUnknownParamParsers(node, node.pathParams, paramParsers)
+  return compileNode(node, paramParsers)
+}
+
+/**
+ * Query or hash matcher compiled by {@link compileQueryMatcher} or
+ * {@link compileHashMatcher}.
+ */
+export interface CompiledParamMatcher {
+  /**
+   * Expression that creates the matcher, e.g.
+   * `[new MatcherPatternQueryParam('page', 'page', 'value', PARAM_PARSER_INT)]`.
+   */
+  code: string
+
+  /**
+   * Names used in {@link code}. Import them from `vue-router/experimental`.
+   */
+  imports: string[]
+
+  /**
+   * Keys of the custom param parsers used in {@link code}, without duplicates.
+   * Pass them to `generateParamParserDeclarations()`.
+   */
+  paramParsers: string[]
+}
+
+/**
+ * Compiles the query params of a node, e.g. declared with
+ * `EditableTreeNode.addParams()`, into the code of the `query` matchers of a
+ * record for `createFixedResolver()`. Only the params of the node itself: the
+ * resolver merges the params of the parent records.
+ *
+ * @param node - node of the route
+ * @param options - custom param parsers
+ * @returns `undefined` if the node has no query params
+ */
+export function compileQueryMatcher(
+  node: TreeNode,
+  options?: CompileParamParsersOptions
+): CompiledParamMatcher | undefined {
+  return compileParamMatcher(
+    node,
+    node.value.queryParams,
+    generateQueryMatchers,
+    options
+  )
+}
+
+/**
+ * Compiles the hash param of a node, e.g. declared with
+ * `EditableTreeNode.addParams()`, into the code of the `hash` matcher of a
+ * record for `createFixedResolver()`.
+ *
+ * @param node - node of the route
+ * @param options - custom param parsers
+ * @returns `undefined` if the node has no hash param
+ */
+export function compileHashMatcher(
+  node: TreeNode,
+  options?: CompileParamParsersOptions
+): CompiledParamMatcher | undefined {
+  return compileParamMatcher(
+    node,
+    node.value.hashParams.slice(0, 1),
+    generateHashMatcher,
+    options
+  )
+}
+
+function compileParamMatcher(
+  node: TreeNode,
+  params: TreeParam[],
+  generate: (options: {
+    node: TreeNode
+    importsMap: ImportsMap
+    paramParsersMap: ParamParserRegistry
+  }) => string,
+  { paramParsers }: CompileParamParsersOptions = {}
+): CompiledParamMatcher | undefined {
+  if (!params.length) return
+  warnUnknownParamParsers(node, params, paramParsers)
+  const paramParsersMap = paramParsers ?? new Map()
+  const importsMap = new ImportsMap()
+  const code = generate({ node, importsMap, paramParsersMap })
+  return {
+    code,
+    imports: getExperimentalImports(importsMap),
+    paramParsers: getUsedParamParsers(params, paramParsersMap),
+  }
+}
+
+function warnUnknownParamParsers(
+  node: TreeNode,
+  params: TreeParam[],
+  paramParsers: ParamParserRegistry | undefined
+) {
+  for (const { parser } of params) {
     if (
       parser &&
       !NATIVE_PARAM_PARSERS.includes(parser) &&
@@ -119,7 +221,23 @@ export function compileTreeNodeMatcher(
       }
     }
   }
-  return compileNode(node, paramParsers)
+}
+
+function getExperimentalImports(importsMap: ImportsMap): string[] {
+  return importsMap
+    .getImportList('vue-router/experimental')
+    .map(({ name }) => name)
+}
+
+function getUsedParamParsers(
+  params: TreeParam[],
+  paramParsers: ParamParserRegistry
+): string[] {
+  const used = new Set<string>()
+  for (const { parser } of params) {
+    if (parser && paramParsers.has(parser)) used.add(parser)
+  }
+  return Array.from(used)
 }
 
 /**
@@ -147,9 +265,7 @@ function compileNode(
 ): CompiledPathMatcher {
   const importsMap = new ImportsMap()
   const code = generatePathMatcher(node, importsMap, paramParsers)
-  const imports = importsMap
-    .getImportList('vue-router/experimental')
-    .map(({ name }) => name)
+  const imports = getExperimentalImports(importsMap)
   imports.unshift(
     node.isDynamicPath
       ? 'MatcherPatternPathDynamic'
@@ -165,12 +281,6 @@ function compileNode(
       repeatable,
     })),
     score: node.score,
-    paramParsers: Array.from(
-      new Set(
-        node.pathParams
-          .map(({ parser }) => parser)
-          .filter(parser => parser != null && paramParsers.has(parser))
-      )
-    ) as string[],
+    paramParsers: getUsedParamParsers(node.pathParams, paramParsers),
   }
 }

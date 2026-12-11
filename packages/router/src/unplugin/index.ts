@@ -40,6 +40,8 @@ export { DEFAULT_OPTIONS }
 
 export {
   compileFilePathMatcher,
+  compileHashMatcher,
+  compileQueryMatcher,
   compileStringPathMatcher,
   compileTreeNodeMatcher,
 } from './codegen/compilePathMatcher'
@@ -49,6 +51,7 @@ export type {
   CompileFilePathMatcherOptions,
   CompileParamParsersOptions,
   CompileStringPathMatcherOptions,
+  CompiledParamMatcher,
   CompiledPathMatcher,
 } from './codegen/compilePathMatcher'
 export {

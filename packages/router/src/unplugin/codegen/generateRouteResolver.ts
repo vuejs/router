@@ -386,7 +386,20 @@ export function generateRouteRecordPath({
 /**
  * Generates the `query` property of a route record for the static resolver.
  */
-export function generateRouteRecordQuery({
+export function generateRouteRecordQuery(options: {
+  node: TreeNode
+  importsMap: ImportsMap
+  paramParsersMap: ParamParserRegistry
+}): string {
+  const matchers = generateQueryMatchers(options)
+  return matchers && `query: ${matchers},`
+}
+
+/**
+ * Generates the array of query param matchers of a node, or `''` without
+ * query params.
+ */
+export function generateQueryMatchers({
   node,
   importsMap,
   paramParsersMap,
@@ -404,7 +417,7 @@ export function generateRouteRecordQuery({
 
   importsMap.add('vue-router/experimental', 'MatcherPatternQueryParam')
 
-  return `query: [
+  return `[
 ${queryParams
   .map(param => {
     const parserOptions = generateParamParserOptions(
@@ -448,7 +461,7 @@ ${queryParams
     return `    ${invalidFormatWarn || ''}new MatcherPatternQueryParam(${args.join(', ')})`
   })
   .join(',\n')}
-  ],`
+  ]`
 }
 
 /**
@@ -483,7 +496,19 @@ ${definePageDataList
   )`
 }
 
-export function generateRouteRecordHash({
+export function generateRouteRecordHash(options: {
+  node: TreeNode
+  importsMap: ImportsMap
+  paramParsersMap: ParamParserRegistry
+}): string {
+  const matcher = generateHashMatcher(options)
+  return matcher && `hash: ${matcher},`
+}
+
+/**
+ * Generates the hash param matcher of a node, or `''` without a hash param.
+ */
+export function generateHashMatcher({
   node,
   importsMap,
   paramParsersMap,
@@ -505,5 +530,5 @@ export function generateRouteRecordHash({
     args.push(param.defaultValue ?? 'undefined')
   }
   if (param.required) args.push('true')
-  return `hash: new MatcherPatternHashParam(${args.join(', ')}),`
+  return `new MatcherPatternHashParam(${args.join(', ')})`
 }
