@@ -123,6 +123,18 @@ describe('warnDuplicatedRoutes', () => {
       'fix: Remove one of "(group)/foo.vue", "foo.vue" or give it a different path.'
     ).toHaveBeenWarned()
   })
+
+  // https://github.com/vuejs/router/issues/3009
+  it('does not warn about a parent file with an index child', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    tree.insert('users', 'users.vue')
+    tree.insert('users/index', 'users/index.vue')
+
+    warnDuplicatedRoutes(tree)
+
+    expect('Conflicting files found').not.toHaveBeenWarned()
+    expect(generateDuplicatedRoutesWarnings(tree)).toBe('')
+  })
 })
 
 describe('warnDeprecatedDefaultViews', () => {

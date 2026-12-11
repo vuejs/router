@@ -2480,6 +2480,46 @@ describe('Tree', () => {
       ])
     })
 
+    // https://github.com/vuejs/router/issues/3009
+    it('does not report a parent file with its index child', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      tree.insert('users', 'users.vue')
+      tree.insert('users/index', 'users/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('does not report a parent file with a group default child', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      tree.insert('users', 'users.vue')
+      tree.insert('users/(index)', 'users/(index).vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('does not report the root index with its index child', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      tree.insert('index', 'index.vue')
+      tree.insert('index/index', 'index/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
+    it('reports competing children under a matchable parent', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      tree.insert('users', 'users.vue')
+      tree.insert('users/index', 'users/index.vue')
+      tree.insert('(group)/users/index', '(group)/users/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([
+        {
+          fullPath: '/users',
+          files: ['(group)/users/index.vue', 'users/index.vue'],
+          replaced: [],
+        },
+      ])
+    })
+
     it('uses _parent over the same-name file inserted after it', () => {
       const tree = new RouteTree(RESOLVED_OPTIONS)
       tree.insert('nested/_parent', 'nested/_parent.vue')
