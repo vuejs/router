@@ -196,3 +196,54 @@ tree.clear()
 - `insert(routePath, filePath)` takes the path of the file relative to its pages folder, without the extension. Remove other suffixes, e.g. `.client`, before you insert the file. When files of different folders create the same route, insert only the one to use.
 - `getRouteName`, `pathParser`, `caseSensitive` and `trailingSlash` are the same as the plugin options.
 - `compileTreeNodeMatcher(node)` compiles the path of a node into the code of a path matcher for `createFixedResolver()`, like `compileFilePathMatcher()`. It uses the `caseSensitive` and `trailingSlash` options of the tree and keeps the native param parsers of the file names, e.g. `[id=int]`.
+
+### Custom param parsers and types
+
+[Custom param parsers](../experimental/param-parsers.md) need a registry: a `Map` from the name of the parser, e.g. `date` in `[when=date]`, to the file that exports `parser`. The name is the file name without the extension. The framework scans and watches the parser files itself:
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { basename, extname } from 'node:path'
+import {
+  compileTreeNodeMatcher,
+  generateParamParserDeclarations,
+  generateRouteTypes,
+  isRawParamParserSource,
+  type ParamParserRegistry,
+} from 'vue-router/unplugin'
+
+const paramParsers: ParamParserRegistry = new Map()
+for (const filePath of ['/app/params/date.ts']) {
+  paramParsers.set(basename(filePath, extname(filePath)), {
+    filePath,
+    isRaw: isRawParamParserSource(await readFile(filePath, 'utf8'), filePath),
+  })
+}
+
+const usedParsers: string[] = []
+for (const node of tree.getChildrenDeepSorted()) {
+  if (node.isMatchable()) {
+    const matcher = compileTreeNodeMatcher(node, { paramParsers })
+    usedParsers.push(...matcher.paramParsers)
+  }
+}
+
+// add the imports and the code before the matchers
+const { imports, code } = generateParamParserDeclarations(
+  paramParsers,
+  usedParsers
+)
+
+// content of typed-router.d.ts
+const dts = generateRouteTypes(tree, {
+  root: '/app',
+  dtsDir: '/app/.types',
+  paramParsers,
+})
+```
+
+- `isRawParamParserSource(source, filename)` returns `true` when the `parser` export uses `defineParamParserRaw()`. It does not read the file.
+- A registry entry replaces a native parser with the same name, e.g. `int`.
+- With the `paramParsers` option, `compileTreeNodeMatcher()` refers to each custom parser with a variable. `paramParsers` of the result lists the parsers it uses. `imports` stays a list of names from `vue-router/experimental`.
+- `generateParamParserDeclarations()` returns the imports as data (`{ from, name, as }`) to write in your own format, and the code that declares the variables. It ignores names that are not in the registry.
+- `generateRouteTypes()` returns the content of `typed-router.d.ts` and does not write it. `root` is the base of the file paths read by the `sfc-typed-router` Volar plugin. `dtsDir` is the folder of the `.d.ts` file. `resolver: 'dynamic'` adds the types of the dynamic resolver. Always pass `paramParsers`, even an empty `Map`: without it, the types ignore parsers, query params and hash params, e.g. `[id=int]` is a `string`.
