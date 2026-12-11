@@ -20,10 +20,22 @@ import { PARAM_PARSER_BOOL, PARAM_PARSER_INT } from './matchers/param-parsers'
 import { MatchMiss } from './matchers/errors'
 import {
   defineParamParser,
-  normalizeParamParser,
+  defineParamParserRaw,
 } from './matchers/param-parsers'
-import { compileFilePathMatcher } from '../../unplugin/codegen/compilePathMatcher'
-import { generateParamParserDeclarations } from '../../unplugin/codegen/generateParamParsers'
+import type { MatcherQueryParamsValue } from './matchers/matcher-pattern'
+import * as experimental from '../index'
+import type { createFixedResolver } from './resolver-fixed'
+import { createRouteTree } from '../../unplugin/core/tree'
+import { EditableTreeNode } from '../../unplugin/core/extendRoutes'
+import {
+  compileHashMatcher,
+  compileQueryMatcher,
+  compileTreeNodeMatcher,
+} from '../../unplugin/codegen/compilePathMatcher'
+import {
+  generateParamParserDeclarations,
+  type ParamParserRegistry,
+} from '../../unplugin/codegen/generateParamParsers'
 
 function compilePath(node: TreeNode): MatcherPatternPath {
   const code = generateRouteRecordPath({
@@ -441,34 +453,83 @@ describe('generated path matchers', () => {
   })
 })
 
-describe('compiled path matchers', () => {
-  it('uses the declarations of custom parsers', () => {
-    const paramParsers = new Map([
-      ['my-int', { filePath: '/app/params/my-int.ts' }],
-    ])
-    const matcher = compileFilePathMatcher('users/[id=my-int]', {
-      paramParsers,
-    })
-    const declarations = generateParamParserDeclarations(
-      paramParsers,
-      matcher.paramParsers
-    )
-    const locals = Object.fromEntries(
-      declarations.imports.map(({ as }) => [
-        as,
-        as === '_normalizeParamParser'
-          ? normalizeParamParser
-          : defineParamParser({ get: Number, set: String }),
-      ])
-    )
-    const pattern: MatcherPatternPath = new Function(
-      'MatcherPatternPathDynamic',
-      ...Object.keys(locals),
-      `${declarations.code}\nreturn ${matcher.code}`
-    )(MatcherPatternPathDynamic, ...Object.values(locals))
+describe('compiled matchers', () => {
+  // the parser files of the registry
+  const parserModules: Record<string, unknown> = {
+    '/app/params/my-int.ts': defineParamParser({ get: Number, set: String }),
+    '/app/params/my-set.ts': defineParamParserRaw({
+      get: (value: MatcherQueryParamsValue) =>
+        new Set(Array.isArray(value) ? value : []),
+      set: (value: Set<string>) => Array.from(value),
+    }),
+  }
+  const paramParsers: ParamParserRegistry = new Map([
+    ['my-int', { filePath: '/app/params/my-int.ts' }],
+    ['my-set', { filePath: '/app/params/my-set.ts', isRaw: true }],
+  ])
 
-    expect(pattern.match('/users/42')).toEqual({ id: 42 })
-    expect(pattern.build({ id: 7 })).toBe('/users/7')
+  it('creates a resolver like a framework with its own route tree', () => {
+    const tree = createRouteTree()
+    const node = tree.insert('users/[id=my-int]', '/app/pages/users/[id].vue')
+    new EditableTreeNode(node).addParams({
+      query: { page: { parser: 'int', default: '1' }, tags: 'my-set' },
+      hash: { section: 'my-int' },
+    })
+
+    const path = compileTreeNodeMatcher(node, { paramParsers })
+    const query = compileQueryMatcher(node, { paramParsers })!
+    const hash = compileHashMatcher(node, { paramParsers })!
+    const declarations = generateParamParserDeclarations(paramParsers, [
+      ...path.paramParsers,
+      ...query.paramParsers,
+      ...hash.paramParsers,
+    ])
+
+    // only bind what the results ask to import
+    const scope: Record<string, unknown> = {}
+    for (const name of [
+      'createFixedResolver',
+      'normalizeRouteRecord',
+      ...path.imports,
+      ...query.imports,
+      ...hash.imports,
+    ]) {
+      scope[name] = experimental[name as keyof typeof experimental]
+    }
+    for (const { from, name, as } of declarations.imports) {
+      scope[as] =
+        from === 'vue-router/experimental'
+          ? experimental[name as keyof typeof experimental]
+          : parserModules[from]
+    }
+    const resolver = new Function(
+      ...Object.keys(scope),
+      `${declarations.code}
+return createFixedResolver([
+  normalizeRouteRecord({
+    name: 'user',
+    path: ${path.code},
+    query: ${query.code},
+    hash: ${hash.code},
+    components: {},
+  }),
+])`
+    )(...Object.values(scope)) as ReturnType<typeof createFixedResolver>
+
+    const route = resolver.resolve('/users/42?tags=a&tags=b#3')
+    expect(route.name).toBe('user')
+    expect(route.params).toEqual({
+      id: 42,
+      page: 1,
+      tags: new Set(['a', 'b']),
+      section: 3,
+    })
+    expect(
+      resolver.resolve({
+        name: 'user',
+        params: { id: 7, page: 2, tags: new Set(['x']), section: 1 },
+      }).fullPath
+    ).toBe('/users/7?page=2&tags=x#1')
   })
 })
 
