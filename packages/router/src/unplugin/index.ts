@@ -177,9 +177,14 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
       // for HMR
       vite: {
         configResolved(config) {
-          // vitejs/vite#24337: skip sourcemaps in builds that don't emit them
+          // vitejs/vite#24337: skip sourcemaps in builds that don't emit them.
+          // Any environment may enable them (e.g. SSR), so check all of them.
           needsSourcemap =
-            config.command !== 'build' || !!config.build.sourcemap
+            config.command !== 'build' ||
+            !!config.build.sourcemap ||
+            Object.values(config.environments).some(
+              env => !!env.build.sourcemap
+            )
         },
 
         configureServer(server) {
