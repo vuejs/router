@@ -105,7 +105,9 @@ describe('warnDuplicatedRoutes', () => {
 
     warnDuplicatedRoutes(tree)
 
-    expect('Conflicting files found for route "/foo"').toHaveBeenWarned()
+    expect('VUE_ROUTER_B0032').toHaveBeenWarned()
+    expect('pages/(a)/foo@default.page.vue').toHaveBeenWarned()
+    expect('pages/(b)/foo@default.page.vue').toHaveBeenWarned()
     expect('The "@default" view suffix').not.toHaveBeenWarned()
   })
 
@@ -116,12 +118,9 @@ describe('warnDuplicatedRoutes', () => {
 
     warnDuplicatedRoutes(tree)
 
-    expect(
-      'Conflicting files found for route "/foo": "(group)/foo.vue", "foo.vue". They all create this route, so some of them may never be matched.'
-    ).toHaveBeenWarned()
-    expect(
-      'fix: Remove one of "(group)/foo.vue", "foo.vue" or give it a different path.'
-    ).toHaveBeenWarned()
+    expect('VUE_ROUTER_B0032').toHaveBeenWarned()
+    expect('"(group)/foo.vue"').toHaveBeenWarned()
+    expect('"foo.vue"').toHaveBeenWarned()
   })
 
   // https://github.com/vuejs/router/issues/3009
@@ -132,7 +131,7 @@ describe('warnDuplicatedRoutes', () => {
 
     warnDuplicatedRoutes(tree)
 
-    expect('Conflicting files found').not.toHaveBeenWarned()
+    expect('VUE_ROUTER_B0032').not.toHaveBeenWarned()
     expect(generateDuplicatedRoutesWarnings(tree)).toBe('')
   })
 })
