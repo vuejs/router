@@ -412,6 +412,25 @@ describe('EditableTreeNode', () => {
     expect(nodeB.regexp).toBe('/^\\/(\\d+)$/')
   })
 
+  it('merges params by name', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('users/[id]', 'users/[id].vue')
+    node.setCustomRouteBlock('users/[id].vue', {
+      params: { query: { page: 'int', q: {} } },
+    })
+    const route = new EditableTreeNode(node)
+
+    route.addParams({ path: { id: 'int' }, query: { page: 'bool' } })
+    route.addParams({ hash: { section: {} } })
+
+    expect(node.params).toMatchObject([
+      { type: 'path', paramName: 'id', parser: 'int' },
+      { type: 'query', paramName: 'page', parser: 'bool' },
+      { type: 'query', paramName: 'q' },
+      { type: 'hash', paramName: 'section' },
+    ])
+  })
+
   it('keeps param renames after other edits', () => {
     const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const root = new EditableTreeNode(tree)
