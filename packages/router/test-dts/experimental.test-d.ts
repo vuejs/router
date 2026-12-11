@@ -1,5 +1,6 @@
 import { describe, it, expectTypeOf } from 'vitest'
 import type {
+  EXPERIMENTAL_ResolverDynamic,
   EXPERIMENTAL_Router,
   EXPERIMENTAL_RouterOptions,
 } from 'vue-router/experimental'
@@ -80,6 +81,7 @@ declare module 'vue-router' {
     Router: EXPERIMENTAL_Router
     RouteNamedMap: RouteNamedMap
     _RouteFileInfoMap: RouteFileInfoMap
+    _AutoResolver: EXPERIMENTAL_ResolverDynamic
   }
 }
 
@@ -91,6 +93,15 @@ describe('Router conditional via TypesConfig', () => {
 
   it('options shape follows the augmented Router', () => {
     expectTypeOf(router.options).toEqualTypeOf<EXPERIMENTAL_RouterOptions>()
+  })
+
+  it('uses the auto resolver when one is configured', () => {
+    expectTypeOf<
+      EXPERIMENTAL_RouterOptions['resolver']
+    >().toEqualTypeOf<EXPERIMENTAL_ResolverDynamic>()
+    expectTypeOf(
+      router.options.resolver
+    ).toEqualTypeOf<EXPERIMENTAL_ResolverDynamic>()
   })
 })
 
