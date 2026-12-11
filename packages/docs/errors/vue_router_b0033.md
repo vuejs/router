@@ -23,18 +23,18 @@ A page file explicitly uses `@default` to target the default view. The default v
 
 Remove `@default` from the file name.
 
-```text
+```ini
 src/pages/
-├── index@default.vue  # before
-└── index.vue          # after
+├── index@default.vue # [!code --]
+└── index.vue # [!code ++]
 ```
 
 If both files exist, keep `index.vue` and delete `index@default.vue`:
 
-```text
+```ini
 src/pages/
-├── index.vue          # keep
-└── index@default.vue  # remove
+├── index.vue
+└── index@default.vue # [!code --]
 ```
 
 ## Additional context

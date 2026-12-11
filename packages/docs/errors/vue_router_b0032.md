@@ -25,32 +25,25 @@ More than one page file resolves to the same route. The generated route only use
 
 Keep one file per route and view.
 
-For parent components, define either `users.vue` or `users/_parent.vue`, not both. When both exist, `users/_parent.vue` is used and `users.vue` is deprecated:
+For parent components, define either `users.vue` or `users/_parent.vue`, not both. When both exist, `users/_parent.vue` is used. Keep `users/_parent.vue` and remove `users.vue`:
 
-```text
+```ini
 src/pages/
-├── users.vue
-└── users/
-    ├── index.vue
-    └── [id].vue
-```
-
-or:
-
-```text
-src/pages/
+├── users.vue # [!code --]
 └── users/
     ├── _parent.vue
     ├── index.vue
     └── [id].vue
 ```
 
+A parent component does not conflict with its own `index.vue` child, so `users.vue` with `users/index.vue` does not cause this warning. But `users/_parent.vue` is the recommended layout, see [Nested Routes](/file-based-routing/file-based-routing#Nested-Routes).
+
 For the default view, keep the plain file name and remove the `@default` suffix:
 
-```text
+```ini
 src/pages/
-├── index.vue          # keep
-└── index@default.vue  # remove
+├── index.vue
+└── index@default.vue # [!code --]
 ```
 
 If the files must coexist, give them different paths or different named views.

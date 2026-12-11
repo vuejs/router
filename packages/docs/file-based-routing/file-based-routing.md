@@ -33,50 +33,7 @@ Any `index.vue` (**must be all lowercase**) file will generate an empty path (si
 
 ### Nested Routes
 
-Nested routes are automatically defined by defining a `.vue` file alongside a folder **with the same name**. If you create both a `src/pages/users/index.vue` and a `src/pages/users.vue` components, the `src/pages/users/index.vue` will be rendered within the `src/pages/users.vue`'s `<RouterView>`.
-
-In other words, given this folder structure:
-
-```text
-src/pages/
-├── users/
-│   └── index.vue
-└── users.vue
-```
-
-You will get this `routes` array:
-
-```js
-const routes = [
-  {
-    path: '/users',
-    component: () => import('src/pages/users.vue'),
-    children: [
-      { path: '', component: () => import('src/pages/users/index.vue') },
-    ],
-  },
-]
-```
-
-While omitting the `src/pages/users.vue` component will generate the following routes:
-
-```js
-const routes = [
-  {
-    path: '/users',
-    // notice how there is no component here
-    children: [
-      { path: '', component: () => import('src/pages/users/index.vue') },
-    ],
-  },
-]
-```
-
-Note the folder and file's name `users/` could be any valid naming like `my-[id]-param/`.
-
-#### Parent components inside route folders
-
-Instead of placing the parent component next to its route folder, you can name it `_parent.vue` and place it inside the folder:
+Nested routes are defined by a folder and a parent component that contains a `<RouterView>`. Name the parent component `_parent.vue` and put it in the folder of the route:
 
 ```text
 src/pages/
@@ -85,9 +42,68 @@ src/pages/
     └── index.vue
 ```
 
-Here, `users/_parent.vue` is the parent component for the `users` route and must contain a `<RouterView>` to render `users/index.vue`. It provides the same layout nesting as the preceding example with `users.vue`, but keeps the parent component together with its children. A route created by `_parent.vue` is anonymous by default, so only its children appear as navigable typed routes. Like other page components, `_parent.vue` can use [`definePage()`](./extending-routes#definePage-) to configure its route record.
+You will get this `routes` array:
 
-Do not define both `users.vue` and `users/_parent.vue` because they represent the same parent component.
+```js
+const routes = [
+  {
+    path: '/users',
+    component: () => import('src/pages/users/_parent.vue'),
+    children: [
+      {
+        path: '',
+        name: '/users/',
+        component: () => import('src/pages/users/index.vue'),
+      },
+    ],
+  },
+]
+```
+
+`users/_parent.vue` renders `users/index.vue` in its `<RouterView>`. A route created by `_parent.vue` is anonymous by default, so only its children appear as navigable typed routes. Like other page components, `_parent.vue` can use [`definePage()`](./extending-routes#definePage-) to configure its route record.
+
+If you omit `_parent.vue`, the route has no component and only groups its children:
+
+```js
+const routes = [
+  {
+    path: '/users',
+    // notice how there is no component here
+    children: [
+      {
+        path: '',
+        name: '/users/',
+        component: () => import('src/pages/users/index.vue'),
+      },
+    ],
+  },
+]
+```
+
+Note the folder name `users/` could be any valid naming like `my-[id]-param/`.
+
+#### Parent components next to route folders
+
+You can also put the parent component next to its folder, with **the same name** as the folder:
+
+```text
+src/pages/
+├── users/
+│   └── index.vue
+└── users.vue
+```
+
+This creates the same nesting, but the route of `users.vue` has a name. You can navigate to it directly, and then its `<RouterView>` renders nothing. Use `users/_parent.vue` instead: it keeps the parent component together with its children and it does not create a navigable route. To migrate, move `users.vue` to `users/_parent.vue`:
+
+```ini
+src/pages/
+├── users.vue # [!code --]
+└── users/
+    ├── _parent.vue # [!code ++]
+    └── index.vue
+```
+
+Do not define both `users.vue` and `users/_parent.vue` because they represent the same parent component. See [VUE_ROUTER_B0032](/errors/vue_router_b0032).
 
 #### Configuring parent routes without a component
 
