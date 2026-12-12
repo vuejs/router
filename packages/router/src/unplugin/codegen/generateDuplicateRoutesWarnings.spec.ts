@@ -168,6 +168,17 @@ describe('generateDuplicatedRoutesWarnings', () => {
     `)
   })
 
+  it('uses file paths relative to the root', () => {
+    const tree = new RouteTree(FOLDER_EXTENSIONS_OPTIONS)
+    tree.insert('foo', join(ROOT, 'pages/foo.vue'))
+    tree.insert('(group)/foo', join(ROOT, 'pages/(group)/foo.vue'))
+
+    const code = generateDuplicatedRoutesWarnings(tree)
+
+    expect(code).toContain(`'- pages/(group)/foo.vue', '- pages/foo.vue'`)
+    expect(code).not.toContain(ROOT)
+  })
+
   it('generates nothing without conflicts', () => {
     const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')

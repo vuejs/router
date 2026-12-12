@@ -1,4 +1,4 @@
-import { parse } from 'pathe'
+import { parse, relative } from 'pathe'
 import { collectDuplicatedRoutes, type RouteTree } from '../core/tree'
 import { trimExtension } from '../core/utils'
 import { resolveOverridableOption, type ResolvedOptions } from '../options'
@@ -141,19 +141,21 @@ export function warnDeprecatedDefaultViews(tree: RouteTree): void {
 }
 
 /**
- * Generates runtime warnings for files that create the same route.
+ * Generates runtime warnings for files that create the same route. File paths
+ * are relative to the root because the warnings stay in production builds.
  *
  * @param tree - route tree to scan
  *
  * @internal
  */
 export function generateDuplicatedRoutesWarnings(tree: RouteTree): string {
+  const toRelative = (file: string) => relative(tree.options.root, file)
   return collectDuplicatedRoutes(tree)
     .map(({ fullPath, files, replaced }) =>
       [
         `[vue-router] Conflicting files found for route "${fullPath}":`,
-        ...files.map(file => `- ${file}`),
-        ...replaced.map(file => `- ${file} (replaced, never used)`),
+        ...files.map(file => `- ${toRelative(file)}`),
+        ...replaced.map(file => `- ${toRelative(file)} (replaced, never used)`),
       ]
         .map(toStringLiteral)
         .join(', ')
