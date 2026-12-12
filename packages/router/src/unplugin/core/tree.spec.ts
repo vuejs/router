@@ -3,7 +3,7 @@ import type { Options } from '../options'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import type { TreeNodeValueMatcherPart } from './tree'
 import {
-  collectDuplicatedRoutes,
+  collectReplacedFiles,
   createRootTreeNode,
   createRouteTree,
   RouteTree,
@@ -12,6 +12,7 @@ import { TreeNodeType, type TreePathParam } from './treeNodeValue'
 import { resolve } from 'pathe'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import { getPascalCaseRouteName } from './utils'
+import { EditableTreeNode } from './extendRoutes'
 
 describe('Tree', () => {
   const RESOLVED_OPTIONS = resolveOptions({
@@ -2261,137 +2262,25 @@ describe('Tree', () => {
     })
 
     // https://github.com/vuejs/router/issues/2791
-    it('reports records with the same URL through a path override', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('settings', 'settings.vue')
-      tree.insert('settings/general', 'settings/general.vue')
-      tree
-        .insert('settings.overlay', 'settings.overlay.vue')
-        .setCustomRouteBlock('settings.overlay.vue', { path: '/settings' })
-      tree.insert('settings.overlay/general', 'settings.overlay/general.vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/settings',
-          files: ['settings.vue', 'settings.overlay.vue'],
-          replaced: [],
-        },
-        {
-          fullPath: '/settings/general',
-          files: ['settings/general.vue', 'settings.overlay/general.vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    it('reports files with the same path override', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('a', 'a.vue').setCustomRouteBlock('a.vue', { path: '/x' })
-      tree.insert('b', 'b.vue').setCustomRouteBlock('b.vue', { path: '/x' })
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/x',
-          files: ['a.vue', 'b.vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    it('reports records with the same URL in a route group', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      // markers in the tree must not change the result
-      tree.insert('foo', 'foo.vue').setDefinePageImport('foo.vue', true)
-      tree.insert('(group)/foo', '(group)/foo.vue')
-      tree.insert('(group)/foo@header', '(group)/foo@header.vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/foo',
-          files: ['(group)/foo.vue', '(group)/foo@header.vue', 'foo.vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    it('reports records with the same URL as an index route in a group', () => {
+    it('does not report records with the same URL', () => {
       const tree = new RouteTree(RESOLVED_OPTIONS)
       tree.insert('foo', 'foo.vue')
-      tree.insert('(group)/foo/index', '(group)/foo/index.vue')
+      tree.insert('(group)/foo', '(group)/foo.vue')
+      tree
+        .insert('bar', 'bar.vue')
+        .setCustomRouteBlock('bar.vue', { path: '/foo' })
 
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/foo',
-          files: ['(group)/foo/index.vue', 'foo.vue'],
-          replaced: [],
-        },
-      ])
+      expect(collectReplacedFiles(tree)).toEqual([])
     })
 
-    it('reports a group file conflicting with an index route', () => {
+    it('does not report routes deleted by extendRoute()', () => {
       const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('(a)/foo', '(a)/foo.vue')
-      tree.insert('foo/index', 'foo/index.vue')
+      tree.insert('foo', 'foo.vue')
+      new EditableTreeNode(
+        tree.insert('foo@default', 'foo@default.vue')
+      ).delete()
 
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/foo',
-          files: ['(a)/foo.vue', 'foo/index.vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    it('reports params that only differ by name', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('users/[id]', 'users/[id].vue')
-      tree.insert('users/[userId]', 'users/[userId].vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/users/:id',
-          files: ['users/[id].vue', 'users/[userId].vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    it('reports renamed params with the same regexp', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree
-        .insert('users/[id]', 'users/[id].vue')
-        .setCustomRouteBlock('users/[id].vue', {
-          params: { path: { id: { re: '\\d+' } } },
-        })
-      tree
-        .insert('users/[userId]', 'users/[userId].vue')
-        .setCustomRouteBlock('users/[userId].vue', {
-          params: { path: { userId: { re: '\\d+' } } },
-        })
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/users/:id',
-          files: ['users/[id].vue', 'users/[userId].vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    it('does not report params with different regexps', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree
-        .insert('users/[id]', 'users/[id].vue')
-        .setCustomRouteBlock('users/[id].vue', {
-          params: { path: { id: { re: '\\d+' } } },
-        })
-      tree
-        .insert('users/[slug]', 'users/[slug].vue')
-        .setCustomRouteBlock('users/[slug].vue', {
-          params: { path: { slug: { re: '[a-z]+' } } },
-        })
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
+      expect(collectReplacedFiles(tree)).toEqual([])
     })
 
     it('reports files replaced in the same view', () => {
@@ -2399,10 +2288,10 @@ describe('Tree', () => {
       tree.insert('foo', 'foo.vue')
       tree.insert('foo@default', 'foo@default.vue')
 
-      expect(collectDuplicatedRoutes(tree)).toEqual([
+      expect(collectReplacedFiles(tree)).toEqual([
         {
           fullPath: '/foo',
-          files: [],
+          used: ['foo.vue'],
           replaced: ['foo@default.vue'],
         },
       ])
@@ -2429,7 +2318,7 @@ describe('Tree', () => {
       tree.insert('posts/index', 'posts/index.vue')
       tree.insert('posts/index@header', 'posts/index@header.vue')
 
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
+      expect(collectReplacedFiles(tree)).toEqual([])
     })
 
     it('reports the file replaced by _parent', () => {
@@ -2440,70 +2329,11 @@ describe('Tree', () => {
       tree.insert('nested/index', 'nested/index.vue')
       tree.insert('nested/other', 'nested/other.vue')
 
-      expect(collectDuplicatedRoutes(tree)).toEqual([
+      expect(collectReplacedFiles(tree)).toEqual([
         {
           fullPath: '/nested',
-          files: [],
+          used: ['nested/_parent.vue'],
           replaced: ['nested.vue'],
-        },
-      ])
-    })
-
-    it('does not report a non-matchable layout with its default child', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('nested/_parent', 'nested/_parent.vue')
-      tree.insert('nested/index', 'nested/index.vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
-    })
-
-    it('does not report a non-matchable layout with a group default child', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('nested/_parent', 'nested/_parent.vue')
-      tree.insert('nested/(home)', 'nested/(home).vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
-    })
-
-    it('reports competing records with a non-matchable layout', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('nested/_parent', 'nested/_parent.vue')
-      tree.insert('nested/index', 'nested/index.vue')
-      tree.insert('(group)/nested/index', '(group)/nested/index.vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/nested',
-          files: ['(group)/nested/index.vue', 'nested/index.vue'],
-          replaced: [],
-        },
-      ])
-    })
-
-    // https://github.com/vuejs/router/issues/3009
-    it.each([
-      ['users', 'users/index'],
-      ['users', 'users/(index)'],
-      ['index', 'index/index'],
-    ])('does not report %s with %s', (parent, child) => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert(parent, `${parent}.vue`)
-      tree.insert(child, `${child}.vue`)
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([])
-    })
-
-    it('reports competing children under a matchable parent', () => {
-      const tree = new RouteTree(RESOLVED_OPTIONS)
-      tree.insert('users', 'users.vue')
-      tree.insert('users/index', 'users/index.vue')
-      tree.insert('(group)/users/index', '(group)/users/index.vue')
-
-      expect(collectDuplicatedRoutes(tree)).toEqual([
-        {
-          fullPath: '/users',
-          files: ['(group)/users/index.vue', 'users/index.vue'],
-          replaced: [],
         },
       ])
     })
@@ -2514,10 +2344,10 @@ describe('Tree', () => {
       const nested = tree.insert('nested', 'nested.vue')
 
       expect(nested.value.components.get('default')).toBe('nested/_parent.vue')
-      expect(collectDuplicatedRoutes(tree)).toEqual([
+      expect(collectReplacedFiles(tree)).toEqual([
         {
           fullPath: '/nested',
-          files: [],
+          used: ['nested/_parent.vue'],
           replaced: ['nested.vue'],
         },
       ])

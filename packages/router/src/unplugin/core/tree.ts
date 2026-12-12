@@ -816,95 +816,50 @@ export function createRouteTree(
 }
 
 /**
- * Files that create records for the same URL pattern.
+ * Files of a route node that no view uses because another file replaced them.
  *
  * @internal
  */
-export interface DuplicatedRoute {
+export interface ReplacedRouteFiles {
   /**
-   * URL shared by the records.
+   * URL of the route.
    */
   fullPath: string
   /**
-   * Files that create records matching the same URL. Empty if the only issue
-   * is a replaced file (those are in {@link DuplicatedRoute.replaced}).
-   * Only one of those records (and its views) matches the URL, which one
-   * depends on the generated route order.
+   * Files used by the views of the route.
    */
-  files: string[]
+  used: string[]
   /**
-   * Files that another file replaced in the same record (e.g. `nested.vue`
+   * Files that another file replaced in the same view (e.g. `nested.vue`
    * replaced by `nested/_parent.vue`). They are never used.
    */
   replaced: string[]
 }
 
 /**
- * Returns the URL patterns created by more than one record or file. Param names
- * don't distinguish patterns, but their effective patterns do: routes with
- * different constraints like `:id(\\d+)` and `:id([a-z]+)` are not duplicates.
+ * Returns the routes with files that are never used because another file
+ * replaced them in the same view.
  *
  * @param tree - route tree to scan
  */
-export function collectDuplicatedRoutes(tree: RouteTree): DuplicatedRoute[] {
+export function collectReplacedFiles(tree: RouteTree): ReplacedRouteFiles[] {
   const filesByNode = new Map<TreeNode, string[]>()
   for (const [filePath, node] of tree.files) {
     filesByNode.set(node, [...(filesByNode.get(node) || []), filePath])
   }
 
-  // same order as the generated routes
-  const nodesByUrlPattern = new Map<string, TreeNode[]>()
-  const visit = (node: TreeNode) => {
-    if (filesByNode.has(node)) {
-      // param names do not change which URLs a record matches, but their
-      // patterns do
-      const urlPattern = node.regexp
-      nodesByUrlPattern.set(urlPattern, [
-        ...(nodesByUrlPattern.get(urlPattern) || []),
-        node,
-      ])
-    }
-    node.getChildrenSorted().forEach(visit)
-  }
-  visit(tree.root)
-
-  const duplicates: DuplicatedRoute[] = []
-  for (const nodes of nodesByUrlPattern.values()) {
-    // a node that is an ancestor of another node with the same URL (e.g.
-    // `users.vue` or `users/_parent.vue` with `users/index.vue`) is a layout
-    // for that child: the child record is the one matched, so they don't
-    // conflict
-    const layoutNodes = new Set(
-      nodes.filter(node => nodes.some(other => isAncestor(node, other)))
-    )
-    // files of a single node are views of the same record, they don't conflict
-    const hasConflict = nodes.length - layoutNodes.size > 1
-    const files: string[] = []
-    const replaced: string[] = []
-    for (const node of nodes) {
-      const used = [...node.value.components.values()]
-      if (hasConflict && !layoutNodes.has(node)) files.push(...used)
-      replaced.push(
-        ...filesByNode.get(node)!.filter(file => !used.includes(file))
-      )
-    }
-    if (hasConflict || replaced.length) {
-      duplicates.push({
-        fullPath: nodes[0].fullPath,
-        files,
-        replaced,
-      })
+  const result: ReplacedRouteFiles[] = []
+  // walk the tree because routes deleted by extendRoute() stay in `tree.files`
+  for (const node of tree.getChildrenDeepSorted()) {
+    const files = filesByNode.get(node)
+    if (!files) continue
+    const used = [...node.value.components.values()]
+    const replaced = files.filter(file => !used.includes(file))
+    if (replaced.length) {
+      result.push({ fullPath: node.fullPath, used, replaced })
     }
   }
-
-  return duplicates
-}
-
-function isAncestor(ancestor: TreeNode, node: TreeNode): boolean {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent === ancestor) return true
-  }
-  return false
+  return result
 }
 
 /**

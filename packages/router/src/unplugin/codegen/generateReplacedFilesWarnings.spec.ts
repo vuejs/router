@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  generateDuplicatedRoutesWarnings,
+  generateReplacedFilesWarnings,
   warnDeprecatedDefaultViews,
-  warnDuplicatedRoutes,
-} from './generateDuplicateRoutesWarnings'
+  warnReplacedFiles,
+  warnSameUrlPages,
+} from './generateReplacedFilesWarnings'
 import { RouteTree } from '../core/tree'
 import { resolveOptions } from '../options'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -20,13 +21,13 @@ const FOLDER_EXTENSIONS_OPTIONS = resolveOptions({
   routesFolder: [{ src: 'pages' }, { src: 'docs', extensions: ['.page.vue'] }],
 })
 
-describe('warnDuplicatedRoutes', () => {
+describe('warnReplacedFiles', () => {
   it('tells which file to remove when _parent replaces it', () => {
     const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested', 'nested.vue')
 
-    warnDuplicatedRoutes(tree)
+    warnReplacedFiles(tree)
 
     expect(
       'Another file replaces "nested.vue" in the same route, so it is never used.'
@@ -44,7 +45,7 @@ describe('warnDuplicatedRoutes', () => {
     tree.insert('foo', 'foo.vue')
     tree.insert('foo@default', 'foo@default.vue')
 
-    warnDuplicatedRoutes(tree)
+    warnReplacedFiles(tree)
     warnDeprecatedDefaultViews(tree)
 
     expect(
@@ -65,7 +66,7 @@ describe('warnDuplicatedRoutes', () => {
     tree.insert('nested/_parent', 'nested/_parent.page.vue')
     tree.insert('nested', 'nested.page.vue')
 
-    warnDuplicatedRoutes(tree)
+    warnReplacedFiles(tree)
 
     expect(
       'fix: Remove "nested.page.vue". Defining both a "_parent" file and a sibling file for the same route is deprecated; keep only the "_parent" file. Removing a file leaves the route tree inconsistent until the dev server restarts.'
@@ -79,7 +80,7 @@ describe('warnDuplicatedRoutes', () => {
     tree.insert('foo', 'foo.page.vue')
     tree.insert('foo@default', 'foo@default.page.vue')
 
-    warnDuplicatedRoutes(tree)
+    warnReplacedFiles(tree)
     warnDeprecatedDefaultViews(tree)
 
     expect(
@@ -92,35 +93,18 @@ describe('warnDuplicatedRoutes', () => {
 
   it('uses the extensions of each folder to detect deprecated suffixes', () => {
     const tree = new RouteTree(FOLDER_EXTENSIONS_OPTIONS)
-    // `.page.vue` is not an extension in the pages folder, so this file is not
-    // an explicit @default view
+    // `.page.vue` is not an extension in the pages folder, so these files are
+    // in the "default.page" view, not explicit @default views
     tree.insert(
-      '(a)/foo@default.page',
-      join(ROOT, 'pages/(a)/foo@default.page.vue')
+      'foo/_parent@default.page',
+      join(ROOT, 'pages/foo/_parent@default.page.vue')
     )
-    tree.insert(
-      '(b)/foo@default.page',
-      join(ROOT, 'pages/(b)/foo@default.page.vue')
-    )
+    tree.insert('foo@default.page', join(ROOT, 'pages/foo@default.page.vue'))
 
-    warnDuplicatedRoutes(tree)
+    warnReplacedFiles(tree)
 
     expect('VUE_ROUTER_B0032').toHaveBeenWarned()
-    expect('pages/(a)/foo@default.page.vue').toHaveBeenWarned()
-    expect('pages/(b)/foo@default.page.vue').toHaveBeenWarned()
     expect('The "@default" view suffix').not.toHaveBeenWarned()
-  })
-
-  it('lists every file that creates the same route', () => {
-    const tree = new RouteTree(DEFAULT_OPTIONS)
-    tree.insert('foo', 'foo.vue')
-    tree.insert('(group)/foo', '(group)/foo.vue')
-
-    warnDuplicatedRoutes(tree)
-
-    expect('VUE_ROUTER_B0032').toHaveBeenWarned()
-    expect('"(group)/foo.vue"').toHaveBeenWarned()
-    expect('"foo.vue"').toHaveBeenWarned()
   })
 
   // https://github.com/vuejs/router/issues/3009
@@ -129,10 +113,73 @@ describe('warnDuplicatedRoutes', () => {
     tree.insert('users', 'users.vue')
     tree.insert('users/index', 'users/index.vue')
 
-    warnDuplicatedRoutes(tree)
+    warnReplacedFiles(tree)
 
     expect('VUE_ROUTER_B0032').not.toHaveBeenWarned()
-    expect(generateDuplicatedRoutesWarnings(tree)).toBe('')
+    expect(generateReplacedFilesWarnings(tree)).toBe('')
+  })
+})
+
+describe('warnSameUrlPages', () => {
+  it.each([
+    [['foo.vue', '(group)/foo.vue']],
+    [['(a)/index.vue', '(b)/index.vue']],
+    [['(group)/foo/index.vue', 'foo.vue']],
+  ])('warns about pages at the same URL in %j', files => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    for (const file of files) tree.insert(file.slice(0, -4), file)
+
+    warnSameUrlPages(tree)
+
+    expect(
+      `Files ${files.map(file => `"${file}"`).join(', ')} create pages at the same URL`
+    ).toHaveBeenWarned()
+  })
+
+  it('does not warn about layouts or named views', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    // https://github.com/vuejs/router/issues/3018
+    tree.insert('(app)', '(app).vue')
+    tree.insert('(app)/home', '(app)/home.vue')
+    tree.insert('(landing)/index', '(landing)/index.vue')
+    tree.insert('users', 'users.vue')
+    tree.insert('users/index', 'users/index.vue')
+    tree.insert('users/index@aside', 'users/index@aside.vue')
+
+    warnSameUrlPages(tree)
+
+    expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
+  })
+
+  it('does not warn about params with different regexps', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    tree
+      .insert('(a)/users/[id]', '(a)/users/[id].vue')
+      .setCustomRouteBlock('(a)/users/[id].vue', {
+        params: { path: { id: { re: '\\d+' } } },
+      })
+    tree
+      .insert('(b)/users/[id]', '(b)/users/[id].vue')
+      .setCustomRouteBlock('(b)/users/[id].vue', {
+        params: { path: { id: { re: '[a-z]+' } } },
+      })
+
+    warnSameUrlPages(tree)
+
+    expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
+  })
+
+  // https://github.com/vuejs/router/issues/2791
+  it('does not warn about a path override', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    tree.insert('settings', 'settings.vue')
+    tree
+      .insert('settings-modal', 'settings-modal.vue')
+      .setCustomRouteBlock('settings-modal.vue', { path: '/settings' })
+
+    warnSameUrlPages(tree)
+
+    expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
   })
 })
 
@@ -154,17 +201,14 @@ describe('warnDeprecatedDefaultViews', () => {
   })
 })
 
-describe('generateDuplicatedRoutesWarnings', () => {
-  it('generates a runtime warning for each duplicated route', () => {
+describe('generateReplacedFilesWarnings', () => {
+  it('generates a runtime warning for each replaced file', () => {
     const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('nested/_parent', 'nested/_parent.vue')
     tree.insert('nested', 'nested.vue')
-    tree.insert('foo', 'foo.vue')
-    tree.insert('(group)/foo', '(group)/foo.vue')
 
-    expect(generateDuplicatedRoutesWarnings(tree)).toMatchInlineSnapshot(`
-      "console.warn(['[vue-router] Conflicting files found for route "/foo":', '- (group)/foo.vue', '- foo.vue'].join('\\n'))
-      console.warn(['[vue-router] Conflicting files found for route "/nested":', '- nested.vue (replaced, never used)'].join('\\n'))"
+    expect(generateReplacedFilesWarnings(tree)).toMatchInlineSnapshot(`
+      "console.warn(['[vue-router] Conflicting files found for route "/nested":', '- nested.vue (replaced, never used)'].join('\\n'))"
     `)
   })
 
@@ -172,6 +216,6 @@ describe('generateDuplicatedRoutesWarnings', () => {
     const tree = new RouteTree(DEFAULT_OPTIONS)
     tree.insert('foo', 'foo.vue')
 
-    expect(generateDuplicatedRoutesWarnings(tree)).toBe('')
+    expect(generateReplacedFilesWarnings(tree)).toBe('')
   })
 })

@@ -1,5 +1,9 @@
 import { parse } from 'pathe'
-import { collectDuplicatedRoutes, type RouteTree } from '../core/tree'
+import {
+  collectReplacedFiles,
+  type RouteTree,
+  type TreeNode,
+} from '../core/tree'
 import { trimExtension } from '../core/utils'
 import { resolveOverridableOption, type ResolvedOptions } from '../options'
 import { diagnostics } from '../diagnostics'
@@ -76,7 +80,7 @@ const isExplicitDefaultFile = (
  * Explains the preferred syntax when a file is replaced by a `_parent` file or
  * by a plain file.
  */
-function duplicateHint(
+function replacedFileHint(
   selected: string[],
   replaced: string[],
   getExtensions: RouteExtensionsResolver
@@ -97,29 +101,52 @@ function duplicateHint(
 }
 
 /**
- * Reports files that create the same route at build time.
+ * Reports files replaced by another file in the same route at build time.
  *
  * @param tree - route tree to scan
  *
  * @internal
  */
-export function warnDuplicatedRoutes(tree: RouteTree): void {
+export function warnReplacedFiles(tree: RouteTree): void {
   const getExtensions = createRouteExtensionsResolver(tree.options)
-  for (const { fullPath, files, replaced } of collectDuplicatedRoutes(tree)) {
-    // files that are actually used by the route, including the ones that
-    // replaced a sibling file in the same node
-    const selected = new Set(files)
-    for (const filePath of replaced) {
-      tree.getChild(filePath)?.value.components.forEach(component => {
-        selected.add(component)
-      })
-    }
-
+  for (const { fullPath, used, replaced } of collectReplacedFiles(tree)) {
     diagnostics.VUE_ROUTER_B0032({
       fullPath,
-      files: quoteList(files),
       replaced: quoteList(replaced),
-      hint: duplicateHint([...selected], replaced, getExtensions),
+      hint: replacedFileHint(used, replaced, getExtensions),
+    })
+  }
+}
+
+/**
+ * Reports page files that end up at the same URL, usually because they are in
+ * different route groups. Layouts and `path` overrides are skipped: they can
+ * share a URL on purpose.
+ *
+ * @param tree - route tree to scan
+ *
+ * @internal
+ */
+export function warnSameUrlPages(tree: RouteTree): void {
+  // keyed by regexp: params with different patterns match different URLs
+  const pagesByUrl = new Map<string, TreeNode[]>()
+  for (const node of tree.getChildrenDeepSorted()) {
+    if (
+      node.children.size ||
+      !node.isMatchable() ||
+      node.value.overrides.path != null
+    )
+      continue
+    pagesByUrl.set(node.regexp, [...(pagesByUrl.get(node.regexp) || []), node])
+  }
+
+  for (const nodes of pagesByUrl.values()) {
+    if (nodes.length < 2) continue
+    diagnostics.VUE_ROUTER_B0036({
+      path: nodes[0]!.fullPath,
+      files: quoteList(
+        nodes.flatMap(node => [...node.value.components.values()])
+      ),
     })
   }
 }
@@ -147,12 +174,11 @@ export function warnDeprecatedDefaultViews(tree: RouteTree): void {
  *
  * @internal
  */
-export function generateDuplicatedRoutesWarnings(tree: RouteTree): string {
-  return collectDuplicatedRoutes(tree)
-    .map(({ fullPath, files, replaced }) =>
+export function generateReplacedFilesWarnings(tree: RouteTree): string {
+  return collectReplacedFiles(tree)
+    .map(({ fullPath, replaced }) =>
       [
         `[vue-router] Conflicting files found for route "${fullPath}":`,
-        ...files.map(file => `- ${file}`),
         ...replaced.map(file => `- ${file} (replaced, never used)`),
       ]
         .map(toStringLiteral)
