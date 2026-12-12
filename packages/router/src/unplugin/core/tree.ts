@@ -233,13 +233,13 @@ export class TreeNode {
   }
 
   /**
-   * Whether a page renders at this node's full path: a leaf with components,
-   * or a child at the same path that has one.
+   * Whether a page renders at this node's full path: a matchable leaf, or a
+   * child at the same path that has one.
    *
    * @internal
    */
   hasPageAtOwnPath(): boolean {
-    if (!this.children.size) return this.value.components.size > 0
+    if (!this.children.size) return this.isMatchable()
     return Array.from(this.children.values()).some(
       child => child.fullPath === this.fullPath && child.hasPageAtOwnPath()
     )

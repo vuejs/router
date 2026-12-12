@@ -97,6 +97,20 @@ describe('generateRouteRecord', () => {
     }
   )
 
+  it('does not sort a group first for an index page with name: false', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('(a)', '(a).vue')
+    tree.insert('(a)/home', '(a)/home.vue')
+    tree.insert('(z)', '(z).vue')
+    tree
+      .insert('(z)/index', '(z)/index.vue')
+      .setCustomRouteBlock('(z)/index.vue', { name: false })
+    const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+
+    expect(router.resolve('/').name).toBe('/(a)')
+  })
+
   it('works with some paths at root', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('a', 'a.vue')
