@@ -287,7 +287,10 @@ export function collectMissingParamParsers(
           missing.push({
             parser: param.parser,
             routePath: node.fullPath,
-            filePaths: Array.from(node.value.components.values()),
+            // relative: these end up in the production bundle
+            filePaths: Array.from(node.value.components.values(), filePath =>
+              relative(tree.options.root, filePath)
+            ),
           })
         }
       }

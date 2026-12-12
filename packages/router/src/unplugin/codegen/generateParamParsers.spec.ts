@@ -81,6 +81,19 @@ describe('warnMissingParamParsers', () => {
 })
 
 describe('collectMissingParamParsers', () => {
+  it('returns file paths relative to the root', () => {
+    const tree = createRootTreeNode(resolveOptions({ root: '/app' }))
+    tree.insert('users/[id=uuid]', '/app/src/pages/users/[id=uuid].vue')
+
+    expect(collectMissingParamParsers(tree, new Map())).toEqual([
+      {
+        parser: 'uuid',
+        routePath: '/users/:id',
+        filePaths: ['src/pages/users/[id=uuid].vue'],
+      },
+    ])
+  })
+
   it('returns empty array for routes without param parsers', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users', 'users.vue')
