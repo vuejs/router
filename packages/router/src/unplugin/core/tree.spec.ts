@@ -12,6 +12,7 @@ import { TreeNodeType, type TreePathParam } from './treeNodeValue'
 import { resolve } from 'pathe'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import { getPascalCaseRouteName } from './utils'
+import { EditableTreeNode } from './extendRoutes'
 
 describe('Tree', () => {
   const RESOLVED_OPTIONS = resolveOptions({
@@ -2268,6 +2269,16 @@ describe('Tree', () => {
       tree
         .insert('bar', 'bar.vue')
         .setCustomRouteBlock('bar.vue', { path: '/foo' })
+
+      expect(collectReplacedFiles(tree)).toEqual([])
+    })
+
+    it('does not report routes deleted by extendRoute()', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      tree.insert('foo', 'foo.vue')
+      new EditableTreeNode(
+        tree.insert('foo@default', 'foo@default.vue')
+      ).delete()
 
       expect(collectReplacedFiles(tree)).toEqual([])
     })

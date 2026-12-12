@@ -849,7 +849,10 @@ export function collectReplacedFiles(tree: RouteTree): ReplacedRouteFiles[] {
   }
 
   const result: ReplacedRouteFiles[] = []
-  for (const [node, files] of filesByNode) {
+  // walk the tree because routes deleted by extendRoute() stay in `tree.files`
+  for (const node of tree.getChildrenDeepSorted()) {
+    const files = filesByNode.get(node)
+    if (!files) continue
     const used = [...node.value.components.values()]
     const replaced = files.filter(file => !used.includes(file))
     if (replaced.length) {
