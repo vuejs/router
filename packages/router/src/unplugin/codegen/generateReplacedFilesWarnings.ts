@@ -120,8 +120,8 @@ export function warnReplacedFiles(tree: RouteTree): void {
 
 /**
  * Reports page files that end up at the same URL, usually because they are in
- * different route groups. Layouts and `path` overrides are skipped: they can
- * share a URL on purpose.
+ * different route groups. Layouts and `path` overrides (also on an ancestor)
+ * are skipped: they can share a URL on purpose.
  *
  * @param tree - route tree to scan
  *
@@ -131,11 +131,7 @@ export function warnSameUrlPages(tree: RouteTree): void {
   // keyed by regexp: params with different patterns match different URLs
   const pagesByUrl = new Map<string, TreeNode[]>()
   for (const node of tree.getChildrenDeepSorted()) {
-    if (
-      node.children.size ||
-      !node.isMatchable() ||
-      node.value.overrides.path != null
-    )
+    if (node.children.size || !node.isMatchable() || hasPathOverride(node))
       continue
     pagesByUrl.set(node.regexp, [...(pagesByUrl.get(node.regexp) || []), node])
   }
@@ -149,6 +145,17 @@ export function warnSameUrlPages(tree: RouteTree): void {
       ),
     })
   }
+}
+
+/**
+ * Whether the node or one of its ancestors sets its `path`, which makes the URL
+ * intentional.
+ */
+function hasPathOverride(node: TreeNode | undefined): boolean {
+  for (; node; node = node.parent) {
+    if (node.value.overrides.path != null) return true
+  }
+  return false
 }
 
 /**

@@ -176,6 +176,14 @@ describe('warnSameUrlPages', () => {
     tree
       .insert('settings-modal', 'settings-modal.vue')
       .setCustomRouteBlock('settings-modal.vue', { path: '/settings' })
+    // the override of a layout applies to its children
+    tree.insert('settings/general', 'settings/general.vue')
+    tree
+      .insert('settings-overlay/_parent', 'settings-overlay/_parent.vue')
+      .setCustomRouteBlock('settings-overlay/_parent.vue', {
+        path: '/settings',
+      })
+    tree.insert('settings-overlay/general', 'settings-overlay/general.vue')
 
     warnSameUrlPages(tree)
 
