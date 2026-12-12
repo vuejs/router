@@ -212,6 +212,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         [`Remove ${p.replaced}.`, p.hint].filter(Boolean).join(' '),
       docs: 'https://router.vuejs.org/errors/vue_router_b0032',
     },
+    VUE_ROUTER_B0036: {
+      why: (p: { files: string; path: string }) =>
+        `Files ${p.files} create pages at the same URL "${p.path}", so only one of them is matched.`,
+      fix: 'Rename or move one of the files, or give one of them a different path with definePage().',
+    },
     VUE_ROUTER_B0033: {
       why: (p: { file: string }) =>
         `The explicit "@default" view suffix in "${p.file}" is deprecated because the default view is already implied by the file name.`,

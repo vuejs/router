@@ -1,5 +1,9 @@
 import { parse } from 'pathe'
-import { collectReplacedFiles, type RouteTree } from '../core/tree'
+import {
+  collectReplacedFiles,
+  type RouteTree,
+  type TreeNode,
+} from '../core/tree'
 import { trimExtension } from '../core/utils'
 import { resolveOverridableOption, type ResolvedOptions } from '../options'
 import { diagnostics } from '../diagnostics'
@@ -110,6 +114,41 @@ export function warnReplacedFiles(tree: RouteTree): void {
       fullPath,
       replaced: quoteList(replaced),
       hint: replacedFileHint(used, replaced, getExtensions),
+    })
+  }
+}
+
+/**
+ * Reports page files that end up at the same URL, usually because they are in
+ * different route groups. Layouts and `path` overrides are skipped: they can
+ * share a URL on purpose.
+ *
+ * @param tree - route tree to scan
+ *
+ * @internal
+ */
+export function warnSameUrlPages(tree: RouteTree): void {
+  const pagesByUrl = new Map<string, TreeNode[]>()
+  for (const node of tree.getChildrenDeepSorted()) {
+    if (
+      node.children.size ||
+      !node.isMatchable() ||
+      node.value.overrides.path != null
+    )
+      continue
+    pagesByUrl.set(node.fullPath, [
+      ...(pagesByUrl.get(node.fullPath) || []),
+      node,
+    ])
+  }
+
+  for (const [path, nodes] of pagesByUrl) {
+    if (nodes.length < 2) continue
+    diagnostics.VUE_ROUTER_B0036({
+      path,
+      files: quoteList(
+        nodes.flatMap(node => [...node.value.components.values()])
+      ),
     })
   }
 }

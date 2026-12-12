@@ -14,7 +14,7 @@ Level: warn
 
 More than one page file resolves to the same route and view. The generated route only uses one file per view, so the other files are never used. The warning lists the files that were replaced.
 
-Files that create different routes for the same URL, for example `foo.vue` and `(group)/foo.vue`, do not cause this warning. Route ranking decides which route matches.
+Pages at the same URL in different files, for example `foo.vue` and `(group)/foo.vue`, cause `VUE_ROUTER_B0036` instead.
 
 ## Why this happens
 

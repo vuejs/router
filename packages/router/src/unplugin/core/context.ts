@@ -25,6 +25,7 @@ import {
   generateReplacedFilesWarnings,
   warnDeprecatedDefaultViews,
   warnReplacedFiles,
+  warnSameUrlPages,
 } from '../codegen/generateReplacedFilesWarnings'
 import { generateAliasWarnings } from '../codegen/generateAliasWarnings'
 import { type FSWatcher, watch as fsWatch } from 'chokidar'
@@ -355,6 +356,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     }
 
     warnReplacedFiles(routeTree)
+    warnSameUrlPages(routeTree)
     warnDeprecatedDefaultViews(routeTree)
     const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
     const aliasWarns = generateAliasWarnings(routeTree.root)
@@ -468,6 +470,7 @@ if (import.meta.hot) {
     }
 
     warnReplacedFiles(routeTree)
+    warnSameUrlPages(routeTree)
     warnDeprecatedDefaultViews(routeTree)
     const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
 

@@ -3,6 +3,7 @@ import {
   generateReplacedFilesWarnings,
   warnDeprecatedDefaultViews,
   warnReplacedFiles,
+  warnSameUrlPages,
 } from './generateReplacedFilesWarnings'
 import { RouteTree } from '../core/tree'
 import { resolveOptions } from '../options'
@@ -116,6 +117,51 @@ describe('warnReplacedFiles', () => {
 
     expect('VUE_ROUTER_B0032').not.toHaveBeenWarned()
     expect(generateReplacedFilesWarnings(tree)).toBe('')
+  })
+})
+
+describe('warnSameUrlPages', () => {
+  it.each([
+    [['foo.vue', '(group)/foo.vue']],
+    [['(a)/index.vue', '(b)/index.vue']],
+    [['(group)/foo/index.vue', 'foo.vue']],
+  ])('warns about pages at the same URL in %j', files => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    for (const file of files) tree.insert(file.slice(0, -4), file)
+
+    warnSameUrlPages(tree)
+
+    expect(
+      `Files ${files.map(file => `"${file}"`).join(', ')} create pages at the same URL`
+    ).toHaveBeenWarned()
+  })
+
+  it('does not warn about layouts or named views', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    // https://github.com/vuejs/router/issues/3018
+    tree.insert('(app)', '(app).vue')
+    tree.insert('(app)/home', '(app)/home.vue')
+    tree.insert('(landing)/index', '(landing)/index.vue')
+    tree.insert('users', 'users.vue')
+    tree.insert('users/index', 'users/index.vue')
+    tree.insert('users/index@aside', 'users/index@aside.vue')
+
+    warnSameUrlPages(tree)
+
+    expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
+  })
+
+  // https://github.com/vuejs/router/issues/2791
+  it('does not warn about a path override', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    tree.insert('settings', 'settings.vue')
+    tree
+      .insert('settings-modal', 'settings-modal.vue')
+      .setCustomRouteBlock('settings-modal.vue', { path: '/settings' })
+
+    warnSameUrlPages(tree)
+
+    expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
   })
 })
 
