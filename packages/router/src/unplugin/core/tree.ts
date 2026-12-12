@@ -225,7 +225,23 @@ export class TreeNode {
     // https://stackoverflow.com/questions/77246375/why-localecompare-can-be-faster-than-collator-compare
     return (
       a.path.localeCompare(b.path, 'en') ||
+      // same path (e.g. sibling groups): the node with a page at that path
+      // goes first, so a layout without one does not shadow it
+      Number(b.hasPageAtOwnPath()) - Number(a.hasPageAtOwnPath()) ||
       a.value.rawSegment.localeCompare(b.value.rawSegment, 'en')
+    )
+  }
+
+  /**
+   * Whether a page renders at this node's full path: a leaf with components,
+   * or a child at the same path that has one.
+   *
+   * @internal
+   */
+  hasPageAtOwnPath(): boolean {
+    if (!this.children.size) return this.value.components.size > 0
+    return Array.from(this.children.values()).some(
+      child => child.fullPath === this.fullPath && child.hasPageAtOwnPath()
     )
   }
 
@@ -870,12 +886,16 @@ export function collectDuplicatedRoutes(tree: RouteTree): DuplicatedRoute[] {
 
   const duplicates: DuplicatedRoute[] = []
   for (const nodes of nodesByUrlPattern.values()) {
-    // a node that is an ancestor of another node with the same URL (e.g.
-    // `users.vue` or `users/_parent.vue` with `users/index.vue`) is a layout
-    // for that child: the child record is the one matched, so they don't
-    // conflict
+    // layouts don't conflict: an ancestor of another node with the same URL
+    // (e.g. `users.vue` with `users/index.vue`) or, next to a page, a node
+    // without one (e.g. `(app).vue` with `(app)/home.vue`), sorted after it
+    const hasPage = nodes.some(node => node.hasPageAtOwnPath())
     const layoutNodes = new Set(
-      nodes.filter(node => nodes.some(other => isAncestor(node, other)))
+      nodes.filter(
+        node =>
+          nodes.some(other => isAncestor(node, other)) ||
+          (hasPage && !node.hasPageAtOwnPath())
+      )
     )
     // files of a single node are views of the same record, they don't conflict
     const hasConflict = nodes.length - layoutNodes.size > 1

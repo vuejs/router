@@ -2284,6 +2284,17 @@ describe('Tree', () => {
       ])
     })
 
+    // https://github.com/vuejs/router/issues/3018
+    it('does not report a group layout without a page at the URL of a sibling group page', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      tree.insert('(app)/_parent', '(app)/_parent.vue')
+      tree.insert('(app)/home', '(app)/home.vue')
+      tree.insert('(landing)/_parent', '(landing)/_parent.vue')
+      tree.insert('(landing)/index', '(landing)/index.vue')
+
+      expect(collectDuplicatedRoutes(tree)).toEqual([])
+    })
+
     it('reports files with the same path override', () => {
       const tree = new RouteTree(RESOLVED_OPTIONS)
       tree.insert('a', 'a.vue').setCustomRouteBlock('a.vue', { path: '/x' })

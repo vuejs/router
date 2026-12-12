@@ -471,6 +471,47 @@ describe('generated dynamic resolver', () => {
     expect(resolver.resolve('/Users/new/').name).not.toBe('new-user')
   })
 
+  // https://github.com/vuejs/router/issues/3018
+  it.each([
+    ['(app)/_parent.vue', '(landing)/_parent.vue'],
+    ['(app).vue', '(landing).vue'],
+  ])(
+    'matches the group index page before a sibling group layout (%s, %s)',
+    (appLayout, landingLayout) => {
+      const options = resolveOptions({ resolver: 'dynamic' })
+      const tree = createRootTreeNode(options)
+      for (const file of [
+        appLayout,
+        '(app)/home.vue',
+        landingLayout,
+        '(landing)/index.vue',
+      ]) {
+        tree.insert(file.slice(0, -4), file)
+      }
+      const code = generateRouteResolver(
+        tree,
+        options,
+        new ImportsMap(),
+        new Map()
+      ).replace('export const resolver =', 'return')
+      const resolver = new Function(
+        'createDynamicResolver',
+        'normalizeRouteRecord',
+        'MatcherPatternPathDynamic',
+        'MatcherPatternPathStatic',
+        code
+      )(
+        createDynamicResolver,
+        normalizeRouteRecord,
+        MatcherPatternPathDynamic,
+        MatcherPatternPathStatic
+      ) as ReturnType<typeof createDynamicResolver>
+
+      expect(resolver.resolve('/').name).toBe('/(landing)/')
+      expect(resolver.resolve('/home').name).toBe('/(app)/home')
+    }
+  )
+
   it('keeps the query and hash param parsers of definePage()', () => {
     const options = resolveOptions({ resolver: 'dynamic' })
     const tree = createRootTreeNode(options)
