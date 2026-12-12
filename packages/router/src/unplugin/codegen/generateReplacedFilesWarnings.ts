@@ -128,6 +128,7 @@ export function warnReplacedFiles(tree: RouteTree): void {
  * @internal
  */
 export function warnSameUrlPages(tree: RouteTree): void {
+  // keyed by regexp: params with different patterns match different URLs
   const pagesByUrl = new Map<string, TreeNode[]>()
   for (const node of tree.getChildrenDeepSorted()) {
     if (
@@ -136,16 +137,13 @@ export function warnSameUrlPages(tree: RouteTree): void {
       node.value.overrides.path != null
     )
       continue
-    pagesByUrl.set(node.fullPath, [
-      ...(pagesByUrl.get(node.fullPath) || []),
-      node,
-    ])
+    pagesByUrl.set(node.regexp, [...(pagesByUrl.get(node.regexp) || []), node])
   }
 
-  for (const [path, nodes] of pagesByUrl) {
+  for (const nodes of pagesByUrl.values()) {
     if (nodes.length < 2) continue
     diagnostics.VUE_ROUTER_B0036({
-      path,
+      path: nodes[0]!.fullPath,
       files: quoteList(
         nodes.flatMap(node => [...node.value.components.values()])
       ),

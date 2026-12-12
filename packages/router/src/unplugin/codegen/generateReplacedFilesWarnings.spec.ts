@@ -151,6 +151,24 @@ describe('warnSameUrlPages', () => {
     expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
   })
 
+  it('does not warn about params with different regexps', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    tree
+      .insert('(a)/users/[id]', '(a)/users/[id].vue')
+      .setCustomRouteBlock('(a)/users/[id].vue', {
+        params: { path: { id: { re: '\\d+' } } },
+      })
+    tree
+      .insert('(b)/users/[id]', '(b)/users/[id].vue')
+      .setCustomRouteBlock('(b)/users/[id].vue', {
+        params: { path: { id: { re: '[a-z]+' } } },
+      })
+
+    warnSameUrlPages(tree)
+
+    expect('VUE_ROUTER_B0036').not.toHaveBeenWarned()
+  })
+
   // https://github.com/vuejs/router/issues/2791
   it('does not warn about a path override', () => {
     const tree = new RouteTree(DEFAULT_OPTIONS)
