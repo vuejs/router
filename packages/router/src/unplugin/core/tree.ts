@@ -225,7 +225,23 @@ export class TreeNode {
     // https://stackoverflow.com/questions/77246375/why-localecompare-can-be-faster-than-collator-compare
     return (
       a.path.localeCompare(b.path, 'en') ||
+      // same path (e.g. sibling groups): the node with a page at that path
+      // goes first, so a layout without one does not shadow it
+      Number(b.hasPageAtOwnPath()) - Number(a.hasPageAtOwnPath()) ||
       a.value.rawSegment.localeCompare(b.value.rawSegment, 'en')
+    )
+  }
+
+  /**
+   * Whether a page renders at this node's full path: a matchable leaf, or a
+   * child at the same path that has one.
+   *
+   * @internal
+   */
+  hasPageAtOwnPath(): boolean {
+    if (!this.children.size) return this.isMatchable()
+    return Array.from(this.children.values()).some(
+      child => child.fullPath === this.fullPath && child.hasPageAtOwnPath()
     )
   }
 

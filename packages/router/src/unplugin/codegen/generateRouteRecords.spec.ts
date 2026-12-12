@@ -5,6 +5,7 @@ import { createRootTreeNode } from '../core/tree'
 import { resolveOptions } from '../options'
 import { generateRouteRecords } from './generateRouteRecords'
 import { ImportsMap } from '../core/utils'
+import { createMemoryHistory, createRouter } from '../../index'
 
 const DEFAULT_OPTIONS = resolveOptions({})
 
@@ -70,6 +71,44 @@ describe('generateRouteRecord', () => {
     leaf.delete()
 
     expect(generateRouteRecordSimple(tree)).toMatchSnapshot()
+  })
+
+  // https://github.com/vuejs/router/issues/3018
+  it.each([
+    ['(app)/_parent.vue', '(landing)/_parent.vue'],
+    ['(app).vue', '(landing).vue'],
+  ])(
+    'matches the group index page before a sibling group layout (%s, %s)',
+    (appLayout, landingLayout) => {
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
+      for (const file of [
+        appLayout,
+        '(app)/home.vue',
+        landingLayout,
+        '(landing)/index.vue',
+      ]) {
+        tree.insert(file.slice(0, -4), file)
+      }
+      const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
+      const router = createRouter({ history: createMemoryHistory(), routes })
+
+      expect(router.resolve('/').name).toBe('/(landing)/')
+      expect(router.resolve('/home').name).toBe('/(app)/home')
+    }
+  )
+
+  it('does not sort a group first for an index page with name: false', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('(a)', '(a).vue')
+    tree.insert('(a)/home', '(a)/home.vue')
+    tree.insert('(z)', '(z).vue')
+    tree
+      .insert('(z)/index', '(z)/index.vue')
+      .setCustomRouteBlock('(z)/index.vue', { name: false })
+    const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+
+    expect(router.resolve('/').name).toBe('/(a)')
   })
 
   it('works with some paths at root', () => {
