@@ -1,6 +1,6 @@
 ---
 title: 'VUE_ROUTER_B0032: Conflicting files for the same route'
-description: More than one page file resolves to the same route and view.
+description: More than one page file resolves to the same route and view, so some files are never used.
 code: VUE_ROUTER_B0032
 level: warn
 ---
@@ -12,7 +12,9 @@ Level: warn
 
 ## What this error means
 
-More than one page file resolves to the same route. The generated route only uses one file per view. When the files create different records for the same URL, some records may never be matched. The warning lists the conflicting files and identifies the files that were replaced.
+More than one page file resolves to the same route and view. The generated route only uses one file per view, so the other files are never used. The warning lists the files that were replaced.
+
+Files that create different routes for the same URL, for example `foo.vue` and `(group)/foo.vue`, do not cause this warning. Route ranking decides which route matches.
 
 ## Why this happens
 
@@ -35,8 +37,6 @@ src/pages/
     ├── index.vue
     └── [id].vue
 ```
-
-A parent component does not conflict with its own `index.vue` child, so `users.vue` with `users/index.vue` does not cause this warning. But `users/_parent.vue` is the recommended layout, see [Nested Routes](/file-based-routing/file-based-routing#Nested-Routes).
 
 For the default view, keep the plain file name and remove the `@default` suffix:
 

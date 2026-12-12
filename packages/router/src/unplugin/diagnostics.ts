@@ -206,24 +206,10 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
 
     // --- codegen/warnDuplicatedRoutes.ts ---
     VUE_ROUTER_B0032: {
-      why: (p: { fullPath: string; files: string; replaced: string }) =>
-        [
-          p.files
-            ? `Conflicting files found for route "${p.fullPath}": ${p.files}. They all create this route, so some of them may never be matched.`
-            : `Conflicting files found for route "${p.fullPath}".`,
-          p.replaced &&
-            `Another file replaces ${p.replaced} in the same route, so it is never used.`,
-        ]
-          .filter(Boolean)
-          .join(' '),
-      fix: (p: { files: string; replaced: string; hint?: string }) =>
-        [
-          p.files && `Remove one of ${p.files} or give it a different path.`,
-          p.replaced && `Remove ${p.replaced}.`,
-          p.hint,
-        ]
-          .filter(Boolean)
-          .join(' '),
+      why: (p: { fullPath: string; replaced: string }) =>
+        `Conflicting files found for route "${p.fullPath}". Another file replaces ${p.replaced} in the same route, so it is never used.`,
+      fix: (p: { replaced: string; hint?: string }) =>
+        [`Remove ${p.replaced}.`, p.hint].filter(Boolean).join(' '),
       docs: 'https://router.vuejs.org/errors/vue_router_b0032',
     },
     VUE_ROUTER_B0033: {

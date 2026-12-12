@@ -1,5 +1,5 @@
 import { parse } from 'pathe'
-import { collectDuplicatedRoutes, type RouteTree } from '../core/tree'
+import { collectReplacedFiles, type RouteTree } from '../core/tree'
 import { trimExtension } from '../core/utils'
 import { resolveOverridableOption, type ResolvedOptions } from '../options'
 import { diagnostics } from '../diagnostics'
@@ -97,7 +97,7 @@ function duplicateHint(
 }
 
 /**
- * Reports files that create the same route at build time.
+ * Reports files replaced by another file in the same route at build time.
  *
  * @param tree - route tree to scan
  *
@@ -105,21 +105,11 @@ function duplicateHint(
  */
 export function warnDuplicatedRoutes(tree: RouteTree): void {
   const getExtensions = createRouteExtensionsResolver(tree.options)
-  for (const { fullPath, files, replaced } of collectDuplicatedRoutes(tree)) {
-    // files that are actually used by the route, including the ones that
-    // replaced a sibling file in the same node
-    const selected = new Set(files)
-    for (const filePath of replaced) {
-      tree.getChild(filePath)?.value.components.forEach(component => {
-        selected.add(component)
-      })
-    }
-
+  for (const { fullPath, used, replaced } of collectReplacedFiles(tree)) {
     diagnostics.VUE_ROUTER_B0032({
       fullPath,
-      files: quoteList(files),
       replaced: quoteList(replaced),
-      hint: duplicateHint([...selected], replaced, getExtensions),
+      hint: duplicateHint(used, replaced, getExtensions),
     })
   }
 }
@@ -148,11 +138,10 @@ export function warnDeprecatedDefaultViews(tree: RouteTree): void {
  * @internal
  */
 export function generateDuplicatedRoutesWarnings(tree: RouteTree): string {
-  return collectDuplicatedRoutes(tree)
-    .map(({ fullPath, files, replaced }) =>
+  return collectReplacedFiles(tree)
+    .map(({ fullPath, replaced }) =>
       [
         `[vue-router] Conflicting files found for route "${fullPath}":`,
-        ...files.map(file => `- ${file}`),
         ...replaced.map(file => `- ${file} (replaced, never used)`),
       ]
         .map(toStringLiteral)
