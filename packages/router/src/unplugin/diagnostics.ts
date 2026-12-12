@@ -204,7 +204,7 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Rename the group file to "${p.group}/_parent.vue" so only its children are matched.`,
     },
 
-    // --- codegen/warnDuplicatedRoutes.ts ---
+    // --- codegen/generateReplacedFilesWarnings.ts ---
     VUE_ROUTER_B0032: {
       why: (p: { fullPath: string; replaced: string }) =>
         `Conflicting files found for route "${p.fullPath}". Another file replaces ${p.replaced} in the same route, so it is never used.`,

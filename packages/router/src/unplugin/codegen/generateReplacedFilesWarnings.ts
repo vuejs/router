@@ -76,7 +76,7 @@ const isExplicitDefaultFile = (
  * Explains the preferred syntax when a file is replaced by a `_parent` file or
  * by a plain file.
  */
-function duplicateHint(
+function replacedFileHint(
   selected: string[],
   replaced: string[],
   getExtensions: RouteExtensionsResolver
@@ -103,13 +103,13 @@ function duplicateHint(
  *
  * @internal
  */
-export function warnDuplicatedRoutes(tree: RouteTree): void {
+export function warnReplacedFiles(tree: RouteTree): void {
   const getExtensions = createRouteExtensionsResolver(tree.options)
   for (const { fullPath, used, replaced } of collectReplacedFiles(tree)) {
     diagnostics.VUE_ROUTER_B0032({
       fullPath,
       replaced: quoteList(replaced),
-      hint: duplicateHint(used, replaced, getExtensions),
+      hint: replacedFileHint(used, replaced, getExtensions),
     })
   }
 }
@@ -137,7 +137,7 @@ export function warnDeprecatedDefaultViews(tree: RouteTree): void {
  *
  * @internal
  */
-export function generateDuplicatedRoutesWarnings(tree: RouteTree): string {
+export function generateReplacedFilesWarnings(tree: RouteTree): string {
   return collectReplacedFiles(tree)
     .map(({ fullPath, replaced }) =>
       [

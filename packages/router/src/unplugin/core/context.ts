@@ -22,10 +22,10 @@ import { EditableTreeNode } from './extendRoutes'
 import { toStringLiteral, ts } from '../utils'
 import { generateRouteResolver } from '../codegen/generateRouteResolver'
 import {
-  generateDuplicatedRoutesWarnings,
+  generateReplacedFilesWarnings,
   warnDeprecatedDefaultViews,
-  warnDuplicatedRoutes,
-} from '../codegen/generateDuplicateRoutesWarnings'
+  warnReplacedFiles,
+} from '../codegen/generateReplacedFilesWarnings'
 import { generateAliasWarnings } from '../codegen/generateAliasWarnings'
 import { type FSWatcher, watch as fsWatch } from 'chokidar'
 import type { ParamParsersMap } from '../codegen/generateParamParsers'
@@ -354,9 +354,9 @@ export function createRoutesContext(options: ResolvedOptions) {
         '\n'
     }
 
-    warnDuplicatedRoutes(routeTree)
+    warnReplacedFiles(routeTree)
     warnDeprecatedDefaultViews(routeTree)
-    const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
+    const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
     const aliasWarns = generateAliasWarnings(routeTree.root)
 
     const dynamicResolver = options.resolver === 'dynamic'
@@ -410,7 +410,7 @@ if (import.meta.hot) {${
   })
 }`
 
-    const newAutoResolver = `${imports}${routeDupsWarns}\n${aliasWarns}\n${missingParserErrors}${resolverCode}\n${hmr}`
+    const newAutoResolver = `${imports}${replacedFilesWarns}\n${aliasWarns}\n${missingParserErrors}${resolverCode}\n${hmr}`
 
     // prepend it to the code
     return newAutoResolver
@@ -467,11 +467,11 @@ if (import.meta.hot) {
       imports += '\n'
     }
 
-    warnDuplicatedRoutes(routeTree)
+    warnReplacedFiles(routeTree)
     warnDeprecatedDefaultViews(routeTree)
-    const routeDupsWarns = generateDuplicatedRoutesWarnings(routeTree)
+    const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
 
-    const newAutoRoutes = `${imports}${routeDupsWarns}\n${routeList}${hmr}\n`
+    const newAutoRoutes = `${imports}${replacedFilesWarns}\n${routeList}${hmr}\n`
 
     // prepend it to the code
     return newAutoRoutes
