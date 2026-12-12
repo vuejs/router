@@ -72,9 +72,16 @@ export function AutoExportLoaders({
   root = process.cwd(),
 }: AutoExportLoadersOptions): Plugin {
   const filterPaths = createFilter(loadersPathsGlobs)
+  // sourcemaps are only needed for builds that emit them, vite plugins can
+  // return a `null` map in dev (vite core transforms do the same)
+  let needsSourcemap = true
 
   return {
     name: PLUGIN_NAME,
+    configResolved(config) {
+      needsSourcemap = config.command === 'build' && !!config.build.sourcemap
+    },
+
     transform: {
       order: 'post',
       filter: {
@@ -93,7 +100,7 @@ export function AutoExportLoaders({
 
         return {
           code: s.toString(),
-          map: s.generateMap(),
+          map: needsSourcemap ? s.generateMap() : null,
         }
       },
     },
