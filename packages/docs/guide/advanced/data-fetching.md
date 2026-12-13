@@ -46,17 +46,23 @@ const error = ref(null)
 // watch the params of the route to fetch the data again
 watch(() => route.params.id, fetchData, { immediate: true })
 
-async function fetchData(id) {
+async function fetchData(id, _oldId, onCleanup) {
+  let stale = false
+  onCleanup(() => {
+    stale = true
+  })
+
   error.value = post.value = null
   loading.value = true
 
   try {
     // replace `getPost` with your data fetching util / API wrapper
-    post.value = await getPost(id)
+    const data = await getPost(id)
+    if (!stale) post.value = data
   } catch (err) {
-    error.value = err.toString()
+    if (!stale) error.value = err.toString()
   } finally {
-    loading.value = false
+    if (!stale) loading.value = false
   }
 }
 </script>
@@ -98,17 +104,23 @@ export default {
     )
   },
   methods: {
-    async fetchData(id) {
+    async fetchData(id, _oldId, onCleanup) {
+      let stale = false
+      onCleanup(() => {
+        stale = true
+      })
+
       this.error = this.post = null
       this.loading = true
 
       try {
         // replace `getPost` with your data fetching util / API wrapper
-        this.post = await getPost(id)
+        const data = await getPost(id)
+        if (!stale) this.post = data
       } catch (err) {
-        this.error = err.toString()
+        if (!stale) this.error = err.toString()
       } finally {
-        this.loading = false
+        if (!stale) this.loading = false
       }
     },
   },
@@ -117,6 +129,8 @@ export default {
 ```
 
 :::
+
+If the user navigates to another post before the first request finishes, the [watcher's cleanup callback](https://vuejs.org/guide/essentials/watchers.html#side-effect-cleanup) marks the previous request as stale. Its result or error won't replace the current post or hide its loading indicator.
 
 ## Fetching Before Navigation
 
