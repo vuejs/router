@@ -82,6 +82,10 @@
       "types": "./dist/experimental/pinia-colada.d.ts",
       "import": "./dist/experimental/pinia-colada.js"
     },
+    "./options-api": {
+      "types": "./dist/options-api.d.ts",
+      "import": "./dist/options-api.js"
+    },
     "./auto-resolver": {
       "types": "./vue-router-auto-resolver.d.mts"
     },

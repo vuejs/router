@@ -19,6 +19,7 @@ import {
 } from 'vue'
 import type { RouteLocationNormalizedLoaded } from '../../typed-routes'
 import {
+  callEnterCallbacks,
   routerViewProps,
   useRouterViewState,
   type RouterViewDevtoolsContext,
@@ -36,7 +37,12 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
 
   setup(props, { attrs, slots }) {
     const [routeToDisplay, matchedRouteRef, viewRef, settle, depth] =
-      useRouterViewState(props)
+      useRouterViewState(
+        props,
+        // TODO: remove in v6, only for the classic router
+        __FEATURE_OPTIONS_API__ ? callEnterCallbacks : undefined
+      )
+    // TODO: remove in v6, only for the classic router
     if (__FEATURE_OPTIONS_API__) {
       // option guards are only called on VDOM components
       watch(
@@ -45,6 +51,8 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
           // only VDOM instances have `$`, Vapor refs are the exposed values
           if (
             record &&
+            // records of the experimental router have no instances
+            record.instances &&
             instance &&
             instance.$ &&
             record.instances[name] !== instance

@@ -22,7 +22,10 @@ import { isESModule, isRouteComponent } from './utils'
 import { diagnostics } from './diagnostics'
 import { isSameRouteRecord } from './location'
 
-function registerGuard(
+/**
+ * @internal
+ */
+export function registerGuard(
   activeRecordRef: ComputedRef<RouteRecordNormalized | undefined>,
   name: 'leaveGuards' | 'updateGuards',
   guard: NavigationGuard
@@ -228,7 +231,8 @@ export function guardToPromiseFn(
  *
  * @internal
  */
-function withDeprecationWarning(
+// TODO: in v6, move to experimental/navigation-guards.ts with canOnlyBeCalledOnce()
+export function withDeprecationWarning(
   next: NavigationGuardNext
 ): NavigationGuardNext {
   let warned = false
@@ -241,7 +245,10 @@ function withDeprecationWarning(
   }
 }
 
-function canOnlyBeCalledOnce(
+/**
+ * @internal
+ */
+export function canOnlyBeCalledOnce(
   next: NavigationGuardNext,
   to: RouteLocationNormalized,
   from: RouteLocationNormalized
@@ -256,13 +263,18 @@ function canOnlyBeCalledOnce(
   }
 }
 
-type GuardType = 'beforeRouteEnter' | 'beforeRouteUpdate' | 'beforeRouteLeave'
+export type GuardType =
+  | 'beforeRouteEnter'
+  | 'beforeRouteUpdate'
+  | 'beforeRouteLeave'
 
 /**
  * Returns the guard defined in the options of a route component. Vapor
  * components have no Options API.
+ *
+ * @internal
  */
-function getOptionGuard(
+export function getOptionGuard(
   component: RouteComponent,
   guardType: GuardType
 ): NavigationGuard | undefined {

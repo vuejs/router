@@ -393,6 +393,13 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Use a string path, a MatcherPatternPathStatic, or a MatcherPatternPathDynamic. To control the order yourself, use createFixedResolver().',
     },
 
+    // --- experimental/options-api.ts ---
+    VUE_ROUTER_R0134: {
+      why: 'The OptionsApiPlugin is installed but the Options API is disabled (__VUE_OPTIONS_API__ is false). The plugin does nothing.',
+      fix: 'Remove the plugin, or enable the Options API in your bundler config.',
+      docs: 'https://router.vuejs.org/experimental/router-resolver.html#Options-API',
+    },
+
     // --- history/hash.ts ---
     VUE_ROUTER_R0110: {
       why: `A hash base must end with a "#"`,

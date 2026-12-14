@@ -1,0 +1,274 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { defineComponent, h, KeepAlive, nextTick } from 'vue'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory } from '../history/memory'
+import type { NavigationGuardWithThis } from '../typed-routes'
+import { mockWarn } from '../../__tests__/vitest-mock-warn'
+import {
+  createFixedResolver,
+  experimental_createRouter,
+  MatcherPatternPathDynamic,
+  MatcherPatternPathStatic,
+  normalizeRouteRecord,
+  RouterView,
+} from './index'
+import { OptionsApiPlugin } from './options-api'
+import type { RouteComponent } from '../types'
+
+const userPath = new MatcherPatternPathDynamic(/^\/u\/([^/]+)$/, { id: [{}] }, [
+  'u',
+  1,
+])
+
+function setup(
+  User: RouteComponent | (() => Promise<RouteComponent>),
+  {
+    plugin = true,
+    keepAlive = false,
+    home = { render: () => h('p', 'home') } as RouteComponent,
+  } = {}
+) {
+  const router = experimental_createRouter({
+    history: createMemoryHistory(),
+    resolver: createFixedResolver([
+      normalizeRouteRecord({
+        name: 'home',
+        path: new MatcherPatternPathStatic('/'),
+        components: { default: home },
+      }),
+      normalizeRouteRecord({
+        name: 'user',
+        path: userPath,
+        components: { default: User },
+      }),
+    ]),
+  })
+  const App = defineComponent({
+    render: () =>
+      keepAlive
+        ? h(RouterView, null, {
+            default: ({ Component }: any) => h(KeepAlive, null, [Component]),
+          })
+        : h(RouterView),
+  })
+  const plugins: any[] = [router]
+  if (plugin) plugins.push([OptionsApiPlugin, { router }])
+  const wrapper = mount(App, { global: { plugins } })
+  return { router, wrapper }
+}
+
+describe('OptionsApiPlugin', () => {
+  mockWarn()
+
+  it('adds $router and $route', async () => {
+    const User = defineComponent({
+      render(this: any) {
+        return h('p', `${this.$route.fullPath} ${!!this.$router.push}`)
+      },
+    })
+    const { router, wrapper } = setup(User)
+    await router.push('/u/1')
+    expect(wrapper.text()).toBe('/u/1 true')
+  })
+
+  it('does not call option guards without the plugin', async () => {
+    const enter = vi.fn()
+    const leave = vi.fn()
+    const User = defineComponent({
+      beforeRouteEnter: enter,
+      beforeRouteLeave: leave,
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User, { plugin: false })
+    await router.push('/u/1')
+    await router.push('/')
+    expect(enter).not.toHaveBeenCalled()
+    expect(leave).not.toHaveBeenCalled()
+  })
+
+  it('calls beforeRouteEnter before beforeResolve guards', async () => {
+    const calls: string[] = []
+    const User = defineComponent({
+      beforeRouteEnter: () => {
+        calls.push('enter')
+      },
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User)
+    router.beforeResolve(() => {
+      calls.push('resolve')
+    })
+    await router.push('/u/1')
+    // reused view
+    await router.push('/u/2')
+    expect(calls).toEqual(['enter', 'resolve', 'resolve'])
+  })
+
+  it('calls beforeRouteEnter of lazy components', async () => {
+    const enter = vi.fn()
+    const User = defineComponent({
+      beforeRouteEnter: enter,
+      render: () => h('p', 'user'),
+    })
+    const { router, wrapper } = setup(() => Promise.resolve(User))
+    await router.push('/u/1')
+    expect(enter).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toBe('user')
+  })
+
+  it('can redirect from beforeRouteEnter', async () => {
+    const User = defineComponent({
+      beforeRouteEnter: to => (to.params.id === '1' ? '/u/2' : undefined),
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User)
+    await router.push('/u/1')
+    expect(router.currentRoute.value.fullPath).toBe('/u/2')
+  })
+
+  it('calls the callback of next() with the mounted instance', async () => {
+    const callback = vi.fn()
+    const User = defineComponent({
+      beforeRouteEnter(_to, _from, next) {
+        next(vm => callback((vm as any).msg))
+      },
+      data: () => ({ msg: 'hi' }),
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User)
+    await router.push('/u/1')
+    await nextTick()
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback).toHaveBeenCalledWith('hi')
+    expect('next()').toHaveBeenWarned()
+  })
+
+  it('calls the callback of next() for kept alive views', async () => {
+    const callback = vi.fn()
+    const User = defineComponent({
+      beforeRouteEnter(_to, _from, next) {
+        next(callback)
+      },
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User, { keepAlive: true })
+    await router.push('/u/1')
+    await nextTick()
+    await router.push('/')
+    await router.push('/u/1')
+    await nextTick()
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect('next()').toHaveBeenWarned()
+  })
+
+  it('calls the callback of next() for views reused by another record', async () => {
+    const callback = vi.fn()
+    const Shared = defineComponent({
+      beforeRouteEnter(_to, _from, next) {
+        next(callback)
+      },
+      render: () => h('p', 'shared'),
+    })
+    const { router } = setup(Shared, { home: Shared })
+    await router.push('/')
+    await nextTick()
+    await router.push('/u/1')
+    await nextTick()
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect('next()').toHaveBeenWarned()
+  })
+
+  it('keeps the beforeRouteEnter callback of a newer navigation when an older one resumes', async () => {
+    const callback = vi.fn()
+    const User = defineComponent({
+      beforeRouteEnter(_to, _from, next) {
+        next(callback)
+      },
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User)
+    await router.push('/')
+    const authA = Promise.withResolvers<void>()
+    const authAStarted = Promise.withResolvers<void>()
+    const beforeResolveB = Promise.withResolvers<void>()
+    const beforeResolveBStarted = Promise.withResolvers<void>()
+    // navigation A waits before beforeRouteEnter
+    router.beforeEach(async to => {
+      if (to.fullPath !== '/u/a') return
+      authAStarted.resolve()
+      await authA.promise
+    })
+    // navigation B waits after beforeRouteEnter
+    router.beforeResolve(async to => {
+      if (to.fullPath !== '/u/b') return
+      beforeResolveBStarted.resolve()
+      await beforeResolveB.promise
+    })
+
+    const navigationA = router.push('/u/a')
+    await authAStarted.promise
+    const navigationB = router.push('/u/b')
+    await beforeResolveBStarted.promise
+    authA.resolve()
+    await navigationA
+    beforeResolveB.resolve()
+    await navigationB
+    await nextTick()
+
+    expect(router.currentRoute.value.fullPath).toBe('/u/b')
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect('next()').toHaveBeenWarned()
+  })
+
+  it('calls beforeRouteUpdate and beforeRouteLeave with the instance', async () => {
+    const update = vi.fn<NavigationGuardWithThis<{ msg: string }>>()
+    const leave = vi.fn<NavigationGuardWithThis<{ msg: string }>>()
+    const User = defineComponent({
+      beforeRouteUpdate: update,
+      beforeRouteLeave: leave,
+      data: () => ({ msg: 'hi' }),
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User)
+    await router.push('/u/1')
+    await router.push('/u/2')
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.contexts[0]).toMatchObject({ msg: 'hi' })
+    expect(leave).not.toHaveBeenCalled()
+    await router.push('/')
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(leave.mock.contexts[0]).toMatchObject({ msg: 'hi' })
+    // removed once unmounted
+    await router.push('/u/3')
+    await router.push('/u/4')
+    expect(update).toHaveBeenCalledTimes(2)
+  })
+
+  it('can cancel a navigation from beforeRouteLeave', async () => {
+    const User = defineComponent({
+      beforeRouteLeave: () => false,
+      render: () => h('p', 'user'),
+    })
+    const { router, wrapper } = setup(User)
+    await router.push('/u/1')
+    await router.push('/')
+    expect(router.currentRoute.value.fullPath).toBe('/u/1')
+    expect(wrapper.text()).toBe('user')
+  })
+
+  it('ignores option guards of components that are not route components', async () => {
+    const leave = vi.fn()
+    const Child = defineComponent({
+      beforeRouteLeave: leave,
+      render: () => h('span', 'child'),
+    })
+    const User = defineComponent({ render: () => h(Child) })
+    const { router } = setup(User)
+    await router.push('/u/1')
+    await router.push('/')
+    expect(leave).not.toHaveBeenCalled()
+  })
+})

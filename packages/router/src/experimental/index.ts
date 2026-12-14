@@ -39,6 +39,9 @@ export type {
   UseLinkReturn,
 } from './RouterLink'
 
+export { RouterView } from './RouterView'
+export type { RouterViewProps } from './RouterView'
+
 export { onRouteRendered } from './on-route-rendered'
 export type { OnRouteRenderedCallback } from './on-route-rendered'
 

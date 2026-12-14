@@ -18,7 +18,7 @@ import { MatcherPatternQueryParam } from './route-resolver/matchers/matcher-patt
 import { PARAM_PARSER_INT } from './route-resolver/matchers/param-parsers'
 import { mergeRouteRecordViews } from './runtime'
 import { createMemoryHistory } from '../history/memory'
-import { RouterView } from '../RouterView'
+import { RouterView } from './RouterView'
 
 enableAutoUnmount(afterEach)
 

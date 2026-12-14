@@ -8,7 +8,7 @@ import {
   type NavigationFailure,
 } from '../errors'
 import type { ShallowRef } from 'vue'
-import { nextTick, shallowRef, unref, warn, type App } from 'vue'
+import { nextTick, shallowRef, warn, type App } from 'vue'
 import {
   NavigationType,
   type HistoryState,
@@ -57,11 +57,8 @@ import {
   START_LOCATION_NORMALIZED,
 } from '../location'
 import { assign, isArray, isBrowser, noop } from '../utils'
-import {
-  extractChangingRecords,
-  extractComponentsGuards,
-  guardToPromiseFn,
-} from '../navigationGuards'
+import { extractChangingRecords } from '../navigationGuards'
+import { guardToPromiseFn, loadRecordsComponents } from './navigation-guards'
 import { addDevtools } from '../devtools'
 import {
   routeLocationKey,
@@ -292,10 +289,6 @@ export interface EXPERIMENTAL_RouteRecordNormalized_Base {
    * @internal
    */
   updateGuards: Set<NavigationGuard>
-
-  // FIXME: remove the need for this, it's only needed if using options API
-  // for in-options navigation guards (beforeRouteLeave, beforeRouteUpdate's this)
-  instances: Record<string, unknown>
 }
 
 export interface EXPERIMENTAL_RouteRecordNormalized_Group
@@ -421,8 +414,6 @@ export function normalizeRouteRecord(
     // parent: null,
     // aliasOf: null,
     ...(record as EXPERIMENTAL_RouteRecordRaw),
-    // FIXME: to be removed
-    instances: {},
     leaveGuards: new Set(),
     updateGuards: new Set(),
   }
@@ -658,6 +649,18 @@ export interface EXPERIMENTAL_Router
    * @internal
    */
   _hmrReplaceResolver?: (newResolver: EXPERIMENTAL_RouterResolver) => void
+
+  /**
+   * Runs the `beforeRouteEnter()` guards after the lazy components of the
+   * entering records are loaded. Set by the Options API plugin.
+   *
+   * @internal
+   */
+  _enterGuards?: (
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalizedLoaded,
+    enteringRecords: EXPERIMENTAL_RouteRecordNormalized[]
+  ) => Promise<unknown>
 }
 
 /**
@@ -978,16 +981,8 @@ export function experimental_createRouter(
     const [leavingRecords, updatingRecords, enteringRecords] =
       extractChangingRecords(to, from)
 
-    // all components here have been resolved once because we are leaving
-    guards = extractComponentsGuards(
-      leavingRecords.reverse(),
-      'beforeRouteLeave',
-      to,
-      from
-    )
-
-    // leavingRecords is already reversed
-    for (const record of leavingRecords) {
+    guards = []
+    for (const record of leavingRecords.reverse()) {
       record.leaveGuards.forEach(guard => {
         guards.push(guardToPromiseFn(guard, to, from))
       })
@@ -1015,14 +1010,7 @@ export function experimental_createRouter(
           return runGuardQueue(guards)
         })
         .then(() => {
-          // check in components beforeRouteUpdate
-          guards = extractComponentsGuards(
-            updatingRecords,
-            'beforeRouteUpdate',
-            to,
-            from
-          )
-
+          guards = []
           for (const record of updatingRecords) {
             record.updateGuards.forEach(guard => {
               guards.push(guardToPromiseFn(guard, to, from))
@@ -1053,24 +1041,19 @@ export function experimental_createRouter(
           return runGuardQueue(guards)
         })
         .then(() => {
-          // NOTE: at this point to.matched is normalized and does not contain any () => Promise<Component>
-
-          // clear existing enterCallbacks, these are added by extractComponentsGuards
-          if (__FEATURE_OPTIONS_API__) {
-            to.matched.forEach(record => (record.enterCallbacks = {}))
+          guards = loadRecordsComponents(enteringRecords)
+          // after the components are loaded
+          if (router._enterGuards) {
+            guards.push(() =>
+              router._enterGuards!(
+                to,
+                from,
+                enteringRecords as unknown as EXPERIMENTAL_RouteRecordNormalized[]
+              )
+            )
           }
-
-          // check in-component beforeRouteEnter
-          guards = extractComponentsGuards(
-            enteringRecords,
-            'beforeRouteEnter',
-            to,
-            from,
-            runWithContext
-          )
           guards.push(canceledNavigationCheck)
 
-          // run the queue of per route beforeEnter guards
           return runGuardQueue(guards)
         })
         .then(() => {
@@ -1412,13 +1395,6 @@ export function experimental_createRouter(
       // Must be done by user for vapor variants
       // app.component('RouterLink', RouterLink)
       // app.component('RouterView', RouterView)
-
-      // @ts-expect-error: FIXME: refactor with new types once it's possible
-      app.config.globalProperties.$router = router
-      Object.defineProperty(app.config.globalProperties, '$route', {
-        enumerable: true,
-        get: () => unref(currentRoute),
-      })
 
       // this initial navigation is only necessary on client, on server it doesn't
       // make sense because it will create an extra unnecessary navigation and could
