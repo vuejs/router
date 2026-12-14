@@ -155,11 +155,6 @@ describe('generateRouteTypes', () => {
     expect(dts).toContain(`'my-slug': { type: Param_mySlug }`)
   })
 
-  it('warns about missing param parsers', () => {
-    generateRouteTypes(createTree(), { paramParsers: new Map() })
-    expect('VUE_ROUTER_B0019').toHaveBeenWarnedTimes(1)
-  })
-
   it('adds the dynamic resolver', () => {
     expect(generateRouteTypes(createTree(), { resolver: 'dynamic' })).toContain(
       `_AutoResolver: import('vue-router/experimental').EXPERIMENTAL_ResolverDynamic`

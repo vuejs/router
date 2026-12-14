@@ -7,7 +7,6 @@ import { generateRouteFileInfoMap } from './generateRouteFileInfoMap'
 import {
   generateCustomParamParsersList,
   generateParamParsersTypesDeclarations,
-  warnMissingParamParsers,
   type ParamParserRegistry,
 } from './generateParamParsers'
 
@@ -171,9 +170,6 @@ export function generateRouteTypes(
   }: GenerateRouteTypesOptions = {}
 ): string {
   const rootNode = tree instanceof RouteTree ? tree.root : tree
-  if (paramParsers) {
-    warnMissingParamParsers(rootNode, paramParsers)
-  }
 
   return generateDTS({
     routesModule: MODULE_ROUTES_PATH,

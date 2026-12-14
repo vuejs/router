@@ -31,6 +31,7 @@ import {
   scanParamParserFiles,
   collectMissingParamParsers,
   addParamParserToMap,
+  warnMissingParamParsers,
 } from '../codegen/generateParamParsers'
 import picomatch from 'picomatch'
 
@@ -475,6 +476,10 @@ if (import.meta.hot) {
   }
 
   function generateDTS() {
+    if (options.experimental.paramParsers) {
+      warnMissingParamParsers(routeTree.root, paramParsersMap)
+    }
+
     return generateRouteTypes(routeTree, {
       root,
       dtsDir,
