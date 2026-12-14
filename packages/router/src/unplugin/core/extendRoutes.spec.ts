@@ -431,6 +431,18 @@ describe('EditableTreeNode', () => {
     ])
   })
 
+  it('replaces the hash param', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('docs', 'docs.vue')
+    node.setCustomRouteBlock('docs.vue', {
+      params: { hash: { section: {} } },
+    })
+
+    new EditableTreeNode(node).addParams({ hash: { tab: 'int' } })
+
+    expect(node.hashParams).toMatchObject([{ paramName: 'tab', parser: 'int' }])
+  })
+
   it('serializes JSON default values in addParams', () => {
     const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const node = tree.insert('search', 'search.vue')

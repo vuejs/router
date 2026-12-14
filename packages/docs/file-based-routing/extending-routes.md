@@ -51,7 +51,7 @@ Do not call both with equivalent paths in different formats, like `/admin/:id` a
 
 `beforeWriteFiles()` runs each time the routes are written. Inserting the same path again replaces its default component and keeps its children, which makes the callback idempotent. Inserted routes cannot use `definePage()` and are not watched.
 
-`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges by param name, so it does not remove the params of the file or of `definePage()`. Default values must be JSON serializable because they are inlined into the generated code:
+`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges path and query params by name, so it does not remove the params of the file or of `definePage()`. A route has only one hash param, so `hash` replaces the hash param of the route. Default values must be JSON serializable because they are inlined into the generated code:
 
 ```ts
 extendRoute(route) {

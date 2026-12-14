@@ -244,9 +244,9 @@ export class EditableTreeNode {
   /**
    * Merges `params` into the params of the route. Same shape as
    * `definePage({ params })`, except that `default` values must be JSON
-   * serializable: they are serialized into the generated code. `path`, `query`
-   * and `hash` merge by param name: a new param is added, a param with the
-   * same name is replaced.
+   * serializable: they are serialized into the generated code. `path` and
+   * `query` merge by param name: a new param is added, a param with the same
+   * name is replaced. `hash` replaces the hash param of the route.
    *
    * @param params - params to merge
    */
