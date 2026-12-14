@@ -270,22 +270,32 @@ describe('experimental RouterLink', () => {
     expect(classes('#other')).toContain('router-link-exact-active')
   })
 
-  it('uses the class props, then the router options', async () => {
+  it('uses the class props', async () => {
     const { classes } = await factory(
+      `<RouterLink to="/about" active-class="on" exact-active-class="exact">a</RouterLink>`,
+      { initial: '/about' }
+    )
+    expect(classes()).toEqual(['on', 'exact'])
+  })
+
+  it('uses the linkClass option of the router', async () => {
+    const { classes, go } = await factory(
       `
       <RouterLink id="a" to="/about">a</RouterLink>
-      <RouterLink id="b" to="/about" active-class="on" exact-active-class="exact">b</RouterLink>
+      <RouterLink id="b" to="/about" active-class="mine">b</RouterLink>
     `,
       {
-        initial: '/about',
         router: createTestRouter({
-          linkActiveClass: 'global-on',
-          linkExactActiveClass: 'global-exact',
+          linkClass: (state, props) =>
+            state ? (props.activeClass ?? 'on') : 'off',
         }),
       }
     )
-    expect(classes('#a')).toEqual(['global-on', 'global-exact'])
-    expect(classes('#b')).toEqual(['on', 'exact'])
+    expect(classes('#a')).toEqual(['off'])
+    expect(classes('#b')).toEqual(['off'])
+    await go('/about')
+    expect(classes('#a')).toEqual(['on'])
+    expect(classes('#b')).toEqual(['mine'])
   })
 
   it('uses the isLinkActive option of the router', async () => {

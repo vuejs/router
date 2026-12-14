@@ -51,7 +51,7 @@ import type {
   RouteMeta,
 } from '../types'
 import { useCallbacks } from '../utils/callbacks'
-import type { IsLinkActive } from './RouterLink'
+import type { IsLinkActive, LinkClass } from './RouterLink'
 import {
   createReactiveRoute,
   isSameRouteLocation,
@@ -155,24 +155,6 @@ export interface EXPERIMENTAL_RouterOptions_Base extends PathParserOptions {
    */
 
   stringifyQuery?: typeof originalStringifyQuery
-
-  /**
-   * Default class applied to active {@link RouterLink}. If none is provided,
-   * `router-link-active` will be applied.
-   */
-  linkActiveClass?: string
-
-  /**
-   * Default class applied to exact active {@link RouterLink}. If none is provided,
-   * `router-link-exact-active` will be applied.
-   */
-  linkExactActiveClass?: string
-
-  /**
-   * Default class applied to non-active {@link RouterLink}. If none is provided,
-   * `router-link-inactive` will be applied.
-   */
-  // linkInactiveClass?: string
 }
 
 /**
@@ -481,6 +463,20 @@ export interface EXPERIMENTAL_RouterOptions extends EXPERIMENTAL_RouterOptions_B
    * ```
    */
   isLinkActive?: IsLinkActive
+
+  /**
+   * Computes the class of {@link RouterLink} from its active state (see
+   * {@link EXPERIMENTAL_RouterOptions.isLinkActive}) and its props. Defaults
+   * to {@link defaultLinkClass}.
+   *
+   * @example
+   * ```js
+   * createRouter({
+   *   linkClass: state => (state ? 'text-indigo-600' : 'text-gray-500'),
+   * })
+   * ```
+   */
+  linkClass?: LinkClass
 }
 
 // TODO: Make the Router extends the resolver so that it automatically exposes

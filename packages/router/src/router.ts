@@ -83,6 +83,24 @@ export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
    */
   routes: Readonly<RouteRecordRaw[]>
 
+  /**
+   * Default class applied to active {@link RouterLink}. If none is provided,
+   * `router-link-active` will be applied.
+   */
+  linkActiveClass?: string
+
+  /**
+   * Default class applied to exact active {@link RouterLink}. If none is provided,
+   * `router-link-exact-active` will be applied.
+   */
+  linkExactActiveClass?: string
+
+  /**
+   * Default class applied to non-active {@link RouterLink}. If none is provided,
+   * `router-link-inactive` will be applied.
+   */
+  // linkInactiveClass?: string
+
   history: RouterHistory
 
   /**

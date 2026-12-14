@@ -5,6 +5,7 @@ import {
   h,
   inject,
   type VNode,
+  type HTMLAttributes,
   toValue,
   watchEffect,
   type MaybeRefOrGetter,
@@ -106,6 +107,25 @@ export const isLinkActiveByRecords: IsLinkActive = (target, current) => {
       ? 2
       : 1
 }
+
+/**
+ * Returns the class of a {@link RouterLink} from its active state and its
+ * props.
+ */
+export type LinkClass = (
+  state: LinkActiveState,
+  props: Pick<RouterLinkProps, 'activeClass' | 'exactActiveClass'>
+) => HTMLAttributes['class']
+
+/**
+ * Default {@link LinkClass}. Adds `router-link-active` and
+ * `router-link-exact-active`, or the `activeClass` and `exactActiveClass`
+ * props of the link.
+ */
+export const defaultLinkClass: LinkClass = (state, props) => ({
+  [props.activeClass ?? 'router-link-active']: state > 0,
+  [props.exactActiveClass ?? 'router-link-exact-active']: state > 1,
+})
 
 /**
  * Returns the behavior of a {@link RouterLink} without the rendering part.
@@ -212,7 +232,7 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
     const { route, isActive, isExactActive, navigate } = useLink(
       props as UseLinkOptions
     )
-    const { options } = inject(routerKey)!
+    const { options } = inject(routerKey) as unknown as EXPERIMENTAL_Router
 
     return () => {
       const r = route.value
@@ -237,14 +257,10 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
               'aria-current': exact ? props.ariaCurrentValue : null,
               href: r.href,
               onClick: navigate,
-              class: {
-                [props.activeClass ??
-                options.linkActiveClass ??
-                'router-link-active']: active,
-                [props.exactActiveClass ??
-                options.linkExactActiveClass ??
-                'router-link-exact-active']: exact,
-              },
+              class: (options.linkClass || defaultLinkClass)(
+                (+active + +exact) as LinkActiveState,
+                props
+              ),
             },
             children
           )

@@ -237,7 +237,7 @@ With `props: true`, the plugin also adds the params of the route to the type of 
 
 ## Active links
 
-`<RouterLink>` and `useLink()` compare the target of the link with the current route. The result is one of three states: inactive, active (`router-link-active`), or exact active (`router-link-active` and `router-link-exact-active`). See [Active links](../guide/essentials/active-links.md) for the classes and how to style them.
+`<RouterLink>` and `useLink()` compare the target of the link with the current route. The result is one of three states: inactive, active (`router-link-active`), or exact active (`router-link-active` and `router-link-exact-active`). See [Active links](../guide/essentials/active-links.md) for how to style them, and [Classes](#Classes) to change the classes.
 
 ### Default behavior
 
@@ -304,6 +304,33 @@ const router = experimental_createRouter({
 ```
 
 With this function, a link to `/about?tab=info` is not active on `/about?tab=team`. A link to `/about` has no query, so it stays active on both. `JSON.stringify()` compares the [query arrays](#Query-values-are-arrays) by value, so `['a', 'b']` does not match `['a,b']`.
+
+### Classes
+
+The experimental router replaces the `linkActiveClass` and `linkExactActiveClass` options with one `linkClass` function. It receives the state of the link (`0`, `1`, or `2`) and its props, and returns any [class value](https://vuejs.org/guide/essentials/class-and-style.html). For example, to also style inactive links:
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkClass: state =>
+    state ? 'text-indigo-600 font-bold' : 'text-gray-500 hover:text-gray-700',
+})
+```
+
+The function replaces the default classes, and it decides how to use the `active-class` and `exact-active-class` props of each link. The default function, `defaultLinkClass()`, uses the props, or `router-link-active` and `router-link-exact-active`. To change the default class names, like `linkActiveClass` and `linkExactActiveClass` did:
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkActiveClass: 'active', // [!code --]
+  linkExactActiveClass: 'exact-active', // [!code --]
+  linkClass: (state, props) => ({
+    // [!code ++]
+    [props.activeClass ?? 'active']: state > 0, // [!code ++]
+    [props.exactActiveClass ?? 'exact-active']: state > 1, // [!code ++]
+  }), // [!code ++]
+})
+```
 
 ### Performance
 

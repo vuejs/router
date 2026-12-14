@@ -17,7 +17,13 @@ import {
   type RouterLinkPropsTyped,
   type RouterLinkSlotScope,
 } from '../../RouterLink'
-import { useLink, type UseLinkOptions } from '../RouterLink'
+import {
+  useLink,
+  defaultLinkClass,
+  type LinkActiveState,
+  type UseLinkOptions,
+} from '../RouterLink'
+import type { EXPERIMENTAL_Router } from '../router'
 import { diagnostics } from '../../diagnostics'
 
 const t0 = /*#__PURE__*/ template('<a>', 1)
@@ -49,7 +55,7 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
     }
     // props are reactive: toValue() reads them lazily
     const link = reactive(useLink(props as UseLinkOptions))
-    const { options } = inject(routerKey)!
+    const { options } = inject(routerKey) as unknown as EXPERIMENTAL_Router
 
     const a = t0() as HTMLAnchorElement
     renderEffect(() =>
@@ -59,14 +65,10 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
           href: link.href,
           // a user `onClick` is merged: both are called
           onClick: link.navigate,
-          class: {
-            [props.activeClass ??
-            options.linkActiveClass ??
-            'router-link-active']: link.isActive,
-            [props.exactActiveClass ??
-            options.linkExactActiveClass ??
-            'router-link-exact-active']: link.isExactActive,
-          },
+          class: (options.linkClass || defaultLinkClass)(
+            (+link.isActive + +link.isExactActive) as LinkActiveState,
+            props
+          ),
         },
         attrs,
       ])
