@@ -479,7 +479,7 @@ describe('EditableTreeNode', () => {
         },
       })
     ).toThrow(/default value of the query param "page".*JSON serializable/)
-    expect('VUE_ROUTER_B0036').toHaveBeenWarned()
+    expect('VUE_ROUTER_B0037').toHaveBeenWarned()
   })
 
   it('keeps the serialization error as the diagnostic cause', () => {
@@ -503,10 +503,10 @@ describe('EditableTreeNode', () => {
     }
 
     expect(thrown).toMatchObject({
-      name: 'VUE_ROUTER_B0036',
+      name: 'VUE_ROUTER_B0037',
       cause: expect.any(Error),
     })
-    expect('VUE_ROUTER_B0036').toHaveBeenWarned()
+    expect('VUE_ROUTER_B0037').toHaveBeenWarned()
   })
 
   it('keeps param renames after other edits', () => {

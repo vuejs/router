@@ -335,7 +335,7 @@ export class EditableTreeNode {
 
 /**
  * Serializes the JSON `default` values of query or hash params into source
- * code. Throws `VUE_ROUTER_B0036` when a value is not JSON serializable.
+ * code. Throws `VUE_ROUTER_B0037` when a value is not JSON serializable.
  */
 function serializeParamDefaults(
   params: NonNullable<EditableTreeNodeParams['query']>,
@@ -356,7 +356,7 @@ function serializeParamDefaults(
       try {
         source = JSON.stringify(value)
       } catch (cause) {
-        throw diagnostics.VUE_ROUTER_B0036({
+        throw diagnostics.VUE_ROUTER_B0037({
           paramName,
           paramType,
           fullPath,
@@ -364,7 +364,7 @@ function serializeParamDefaults(
         })
       }
       if (source === undefined) {
-        throw diagnostics.VUE_ROUTER_B0036({ paramName, paramType, fullPath })
+        throw diagnostics.VUE_ROUTER_B0037({ paramName, paramType, fullPath })
       }
     }
     serialized[paramName] = { ...options, default: source }
