@@ -85,6 +85,15 @@ describe('createRouter', () => {
       linkClass: () => 'active',
     })
   })
+
+  it('rejects isLinkActive', () => {
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [],
+      // @ts-expect-error: only for the experimental router
+      isLinkActive: () => 0,
+    })
+  })
 })
 
 describe('experimental_createRouter', () => {
