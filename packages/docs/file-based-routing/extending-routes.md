@@ -51,12 +51,12 @@ Do not call both with equivalent paths in different formats, like `/admin/:id` a
 
 `beforeWriteFiles()` runs each time the routes are written. Inserting the same path again replaces its default component and keeps its children, which makes the callback idempotent. Inserted routes cannot use `definePage()` and are not watched.
 
-`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges by param name, so it does not remove the params of the file or of `definePage()`:
+`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges by param name, so it does not remove the params of the file or of `definePage()`. Default values must be JSON serializable because they are inlined into the generated code:
 
 ```ts
 extendRoute(route) {
   if (route.name === '/search') {
-    route.addParams({ query: { page: { parser: 'int', default: '1' } } })
+    route.addParams({ query: { page: { parser: 'int', default: 1 } } })
   }
 }
 ```
@@ -255,6 +255,6 @@ const dts = generateRouteTypes(tree, {
 - `isRawParamParserSource(source, filename)` returns `true` when the `parser` export uses `defineParamParserRaw()`. It does not read the file.
 - A registry entry replaces a native parser with the same name, e.g. `int`.
 - With the `paramParsers` option, `compileTreeNodeMatcher()` refers to each custom parser with a variable. `paramParsers` of the result lists the parsers it uses. `imports` stays a list of names from `vue-router/experimental`.
-- `compileQueryMatcher(node, { paramParsers })` and `compileHashMatcher(node, { paramParsers })` compile the query params and the hash param of a node, e.g. declared with `addParams()`, into the `query` and `hash` matchers of its record. They only include the params of the node: the resolver merges the params of the parent records. They return `undefined` when the node has no such params. `default` values are copied as source code: they cannot refer to bindings of the page file.
+- `compileQueryMatcher(node, { paramParsers })` and `compileHashMatcher(node, { paramParsers })` compile the query params and the hash param of a node, e.g. declared with `addParams()`, into the `query` and `hash` matchers of its record. They only include the params of the node: the resolver merges the params of the parent records. They return `undefined` when the node has no such params. `default` values are copied as source code: `addParams()` serializes JSON values into code, so defaults cannot refer to bindings of the page file.
 - `generateParamParserDeclarations()` returns the imports as data (`{ from, name, as }`) to write in your own format, and the code that declares the variables. It ignores names that are not in the registry.
 - `generateRouteTypes()` returns the content of `typed-router.d.ts` and does not write it. `root` is the base of the file paths read by the `sfc-typed-router` Volar plugin. `dtsDir` is the folder of the `.d.ts` file. `resolver: 'dynamic'` adds the types of the dynamic resolver. Always pass `paramParsers`, even an empty `Map`: without it, the types ignore parsers, query params and hash params, e.g. `[id=int]` is a `string`.

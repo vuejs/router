@@ -1,8 +1,38 @@
 import { type RouteMeta } from '../../types'
 import { isAbsolutePath } from '../utils'
-import { type CustomRouteBlock } from './customBlock'
+import {
+  type CustomRouteBlock,
+  type CustomRouteBlockHashParamOptions,
+  type CustomRouteBlockQueryParamOptions,
+} from './customBlock'
 import type { TreeNode } from './tree'
 import { diagnostics } from '../diagnostics'
+
+type JSONValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JSONValue[]
+  | { [key: string]: JSONValue }
+
+type WithJSONDefault<T> = Omit<T, 'default'> & { default?: JSONValue }
+
+/**
+ * Params accepted by {@link EditableTreeNode.addParams}. Unlike `definePage()`,
+ * query and hash `default` values are JSON values serialized at build time.
+ */
+export interface EditableTreeNodeParams {
+  path?: NonNullable<CustomRouteBlock['params']>['path']
+  query?: Record<
+    string,
+    string | WithJSONDefault<CustomRouteBlockQueryParamOptions>
+  >
+  hash?: Record<
+    string,
+    string | WithJSONDefault<CustomRouteBlockHashParamOptions>
+  >
+}
 
 /**
  * A route node that can be modified by the user. The tree can be iterated to be traversed.
@@ -213,13 +243,25 @@ export class EditableTreeNode {
 
   /**
    * Merges `params` into the params of the route. Same shape as
-   * `definePage({ params })`. `path`, `query` and `hash` merge by param name:
-   * a new param is added, a param with the same name is replaced.
+   * `definePage({ params })`, except that `default` values must be JSON
+   * serializable: they are serialized into the generated code. `path`, `query`
+   * and `hash` merge by param name: a new param is added, a param with the
+   * same name is replaced.
    *
    * @param params - params to merge
    */
-  addParams(params: NonNullable<CustomRouteBlock['params']>) {
-    this.node.value.addEditOverride({ params })
+  addParams(params: EditableTreeNodeParams) {
+    this.node.value.addEditOverride({
+      params: {
+        ...params,
+        query:
+          params.query &&
+          serializeParamDefaults(params.query, 'query', this.node.fullPath),
+        hash:
+          params.hash &&
+          serializeParamDefaults(params.hash, 'hash', this.node.fullPath),
+      },
+    })
   }
 
   /**
@@ -289,4 +331,43 @@ export class EditableTreeNode {
       yield* new EditableTreeNode(child).traverseBFS()
     }
   }
+}
+
+/**
+ * Serializes the JSON `default` values of query or hash params into source
+ * code. Throws `VUE_ROUTER_B0036` when a value is not JSON serializable.
+ */
+function serializeParamDefaults(
+  params: NonNullable<EditableTreeNodeParams['query']>,
+  paramType: 'query' | 'hash',
+  fullPath: string
+): Record<string, string | CustomRouteBlockQueryParamOptions> {
+  const serialized: Record<string, string | CustomRouteBlockQueryParamOptions> =
+    {}
+  for (const [paramName, config] of Object.entries(params)) {
+    if (typeof config === 'string') {
+      serialized[paramName] = config
+      continue
+    }
+
+    const { default: value, ...options } = config
+    let source: string | undefined
+    if (value !== undefined) {
+      try {
+        source = JSON.stringify(value)
+      } catch (cause) {
+        throw diagnostics.VUE_ROUTER_B0036({
+          paramName,
+          paramType,
+          fullPath,
+          cause,
+        })
+      }
+      if (source === undefined) {
+        throw diagnostics.VUE_ROUTER_B0036({ paramName, paramType, fullPath })
+      }
+    }
+    serialized[paramName] = { ...options, default: source }
+  }
+  return serialized
 }

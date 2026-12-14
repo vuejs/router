@@ -80,6 +80,15 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Cannot use "${p.routePath}" at the root of the routes folder: the root is not a route and cannot have a parent component.`,
       fix: 'Move the file into a route folder (e.g. "admin/_parent.vue") or a group folder (e.g. "(group)/_parent.vue").',
     },
+    VUE_ROUTER_B0036: {
+      why: (p: {
+        paramName: string
+        paramType: 'query' | 'hash'
+        fullPath: string
+      }) =>
+        `The default value of the ${p.paramType} param "${p.paramName}" in route "${p.fullPath}" must be JSON serializable.`,
+      fix: 'Use a string, number, boolean, null, array, or plain object as the default value.',
+    },
 
     // --- core/treeNodeValue.ts ---
     VUE_ROUTER_B0010: {

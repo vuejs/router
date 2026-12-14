@@ -117,7 +117,7 @@ describe('compileQueryMatcher', () => {
     const node = tree.insert('users/list', 'users/list.vue')
     new EditableTreeNode(node).addParams({
       query: {
-        page: { parser: 'int', default: '1' },
+        page: { parser: 'int', default: 1 },
         tags: 'my-set',
         from: { parser: 'my-set', format: 'value' },
       },

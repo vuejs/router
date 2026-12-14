@@ -472,7 +472,7 @@ describe('compiled matchers', () => {
     const tree = createRouteTree()
     const node = tree.insert('users/[id=my-int]', '/app/pages/users/[id].vue')
     new EditableTreeNode(node).addParams({
-      query: { page: { parser: 'int', default: '1' }, tags: 'my-set' },
+      query: { page: { parser: 'int', default: 1 }, tags: 'my-set' },
       hash: { section: 'my-int' },
     })
 
