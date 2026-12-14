@@ -3,24 +3,9 @@ import { PARAM_PARSER_BOOL } from './booleans'
 
 describe('PARAM_PARSER_BOOL', () => {
   describe('get() - Single Values', () => {
-    it('parses true values', () => {
+    it('parses true and false', () => {
       expect(PARAM_PARSER_BOOL.get('true')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('TRUE')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('True')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('TrUe')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('tRUE')).toBe(true)
-    })
-
-    it('parses false values', () => {
       expect(PARAM_PARSER_BOOL.get('false')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('FALSE')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('False')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('FaLsE')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('fALSE')).toBe(false)
-    })
-
-    it('returns true for empty values (`?flag` or `?flag=`)', () => {
-      expect(PARAM_PARSER_BOOL.get('')).toBe(true)
     })
 
     it('returns null for nullish values (absent optional path param)', () => {
@@ -29,6 +14,9 @@ describe('PARAM_PARSER_BOOL', () => {
     })
 
     it('throws for invalid string values', () => {
+      expect(() => PARAM_PARSER_BOOL.get('')).toThrow()
+      expect(() => PARAM_PARSER_BOOL.get('TRUE')).toThrow()
+      expect(() => PARAM_PARSER_BOOL.get('False')).toThrow()
       expect(() => PARAM_PARSER_BOOL.get('yes')).toThrow()
       expect(() => PARAM_PARSER_BOOL.get('no')).toThrow()
       expect(() => PARAM_PARSER_BOOL.get('1')).toThrow()
@@ -45,23 +33,10 @@ describe('PARAM_PARSER_BOOL', () => {
   describe('get() - Array Values', () => {
     it('parses arrays of valid boolean values', () => {
       expect(PARAM_PARSER_BOOL.get(['true', 'false'])).toEqual([true, false])
-      expect(PARAM_PARSER_BOOL.get(['TRUE', 'FALSE'])).toEqual([true, false])
-      expect(PARAM_PARSER_BOOL.get(['True', 'False'])).toEqual([true, false])
-      expect(PARAM_PARSER_BOOL.get(['true', 'false', 'TRUE', 'FALSE'])).toEqual(
-        [true, false, true, false]
-      )
     })
 
     it('handles empty arrays', () => {
       expect(PARAM_PARSER_BOOL.get([])).toEqual([])
-    })
-
-    it('parses empty values in arrays as true', () => {
-      expect(PARAM_PARSER_BOOL.get(['true', '', 'false'])).toEqual([
-        true,
-        true,
-        false,
-      ])
     })
 
     it('throws for arrays with invalid values', () => {

@@ -394,9 +394,11 @@ describe('MatcherPatternQueryParam', () => {
     })
 
     it('lets the parser give it a meaning', () => {
-      expect(match('value', PARAM_PARSER_BOOL, false as any)).toEqual({
-        page: true,
+      const parser = defineParamParserRaw<number>({
+        get: value => (value === '' ? 1 : Number(value)),
+        set: String,
       })
+      expect(match('value', parser, 2)).toEqual({ page: 1 })
     })
   })
 
