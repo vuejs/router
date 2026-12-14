@@ -293,20 +293,17 @@ import {
 
 const router = experimental_createRouter({
   // ...
-  isLinkActive: (target, current) => {
-    const state = isLinkActiveByRecords(target, current)
-    return state &&
-      Object.keys(target.query).every(
-        key =>
-          String(current.query[key] ?? '') === String(target.query[key] ?? '')
-      )
-      ? state
-      : 0
-  },
+  isLinkActive: (target, current) =>
+    Object.keys(target.query).every(
+      key =>
+        JSON.stringify(target.query[key]) === JSON.stringify(current.query[key])
+    )
+      ? isLinkActiveByRecords(target, current)
+      : 0,
 })
 ```
 
-With this function, a link to `/about?tab=info` is not active on `/about?tab=team`. The [`String()` conversion](#Query-values-are-arrays) compares array values like `['info']`.
+With this function, a link to `/about?tab=info` is not active on `/about?tab=team`. A link to `/about` has no query, so it stays active on both. `JSON.stringify()` compares the [query arrays](#Query-values-are-arrays) by value, so `['a', 'b']` does not match `['a,b']`.
 
 ### Performance
 
