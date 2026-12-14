@@ -57,20 +57,20 @@ declare module 'vue-router' {
 
 ## Query values are arrays
 
-In the experimental router, every key in `route.query` has an array value. A key without a value gives `[null]`, and a missing key is `undefined`:
+In the experimental router, every key in `route.query` has an array value. A key without a value gives `['']`, like a key with an empty value: `?debug` and `?debug=` are the same. A missing key is `undefined`:
 
 ```ts
 // /search?q=vue&tag=a&tag=b&debug
 route.query.q // ['vue']
 route.query.tag // ['a', 'b']
-route.query.debug // [null]
+route.query.debug // ['']
 route.query.page // undefined
 ```
 
-When you [register the router on `TypesConfig`](#Opt-in-to-typed-useRouter-useRoute-), `route.query` has this type too: each value is `(string | null)[] | undefined`.
+When you [register the router on `TypesConfig`](#Opt-in-to-typed-useRouter-useRoute-), `route.query` has this type too: each value is `string[] | undefined`.
 
 ::: tip Migrate code that reads one value
-Use `String()` to get a single string. It converts `['vue']` to `'vue'` and `[null]` to `''`. Add `?? ''` for missing keys, because `String(undefined)` is `'undefined'`:
+Use `String()` to get a single string. It converts `['vue']` to `'vue'` and `['']` to `''`. Add `?? ''` for missing keys, because `String(undefined)` is `'undefined'`:
 
 ```ts
 // /search?q=vue&debug
@@ -89,7 +89,7 @@ router.push({ query: { q: ['vue'] } }) // [!code ++]
 router.push({ query: { q: 'vue' } }) // [!code --]
 ```
 
-An empty array is the same as a missing key: `{ tag: [] }` and `{}` give the same location.
+An empty array is the same as a missing key: `{ tag: [] }` and `{}` give the same location. An empty string gives a key with an empty value: `{ debug: [''] }` gives `?debug=`.
 
 ## Navigation and redirects
 

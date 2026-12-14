@@ -179,7 +179,11 @@ export function EXPERIMENTAL_generateRouteParams(
               ? `${type} /* raw param parser */`
               : isRepeatable
                 ? `Extract<${type}, unknown[]>`
-                : `Exclude<${type}, unknown[] | null>`
+                : !isTreePathParam(param) &&
+                    !param.required &&
+                    !hasTreeParamDefault(param)
+                  ? `Exclude<${type}, unknown[]>`
+                  : `Exclude<${type}, unknown[] | null>`
           } else {
             extractedType = `${type ?? 'string'}${isRepeatable ? '[]' : ''}`
           }
@@ -192,25 +196,14 @@ export function EXPERIMENTAL_generateRouteParams(
             return `${paramName}: ${extractedType}`
           }
 
-          // a null result (e.g. `?key`) uses the default or misses if required,
-          // otherwise it stays null
-          const hasFallback = param.required || hasTreeParamDefault(param)
-          if (isRawParser) {
-            if (hasFallback) {
-              const excluded =
-                hasTreeParamDefault(param) &&
-                mayDefaultBeNull(param.defaultValue!)
-                  ? 'undefined'
-                  : 'null | undefined'
-              extractedType = `Exclude<${type}, ${excluded}> /* raw param parser */`
-            }
-          } else if (!isRepeatable && !hasFallback) {
-            if (type?.startsWith('Param_')) {
-              extractedType = `Exclude<${type}, unknown[]>`
-            } else if (type !== 'boolean') {
-              // bool turns `?key` into true
-              extractedType += ' | null'
-            }
+          // A nullish result uses the default or misses if required.
+          if (isRawParser && (param.required || hasTreeParamDefault(param))) {
+            const excluded =
+              hasTreeParamDefault(param) &&
+              mayDefaultBeNull(param.defaultValue!)
+                ? 'undefined'
+                : 'null | undefined'
+            extractedType = `Exclude<${type}, ${excluded}> /* raw param parser */`
           }
 
           // Array params (raw parsers are always arrays at runtime) fall back

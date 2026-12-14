@@ -3,32 +3,20 @@ import { PARAM_PARSER_BOOL } from './booleans'
 
 describe('PARAM_PARSER_BOOL', () => {
   describe('get() - Single Values', () => {
-    it('parses true values', () => {
+    it('parses true and false', () => {
       expect(PARAM_PARSER_BOOL.get('true')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('TRUE')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('True')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('TrUe')).toBe(true)
-      expect(PARAM_PARSER_BOOL.get('tRUE')).toBe(true)
-    })
-
-    it('parses false values', () => {
       expect(PARAM_PARSER_BOOL.get('false')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('FALSE')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('False')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('FaLsE')).toBe(false)
-      expect(PARAM_PARSER_BOOL.get('fALSE')).toBe(false)
     })
 
-    it('returns true for null values (param present without value)', () => {
-      expect(PARAM_PARSER_BOOL.get(null)).toBe(true)
-    })
-
-    it('returns undefined for undefined values (param missing)', () => {
-      expect(PARAM_PARSER_BOOL.get(undefined)).toBe(undefined)
+    it('returns null for nullish values (absent optional path param)', () => {
+      expect(PARAM_PARSER_BOOL.get(null)).toBe(null)
+      expect(PARAM_PARSER_BOOL.get(undefined)).toBe(null)
     })
 
     it('throws for invalid string values', () => {
       expect(() => PARAM_PARSER_BOOL.get('')).toThrow()
+      expect(() => PARAM_PARSER_BOOL.get('TRUE')).toThrow()
+      expect(() => PARAM_PARSER_BOOL.get('False')).toThrow()
       expect(() => PARAM_PARSER_BOOL.get('yes')).toThrow()
       expect(() => PARAM_PARSER_BOOL.get('no')).toThrow()
       expect(() => PARAM_PARSER_BOOL.get('1')).toThrow()
@@ -45,50 +33,15 @@ describe('PARAM_PARSER_BOOL', () => {
   describe('get() - Array Values', () => {
     it('parses arrays of valid boolean values', () => {
       expect(PARAM_PARSER_BOOL.get(['true', 'false'])).toEqual([true, false])
-      expect(PARAM_PARSER_BOOL.get(['TRUE', 'FALSE'])).toEqual([true, false])
-      expect(PARAM_PARSER_BOOL.get(['True', 'False'])).toEqual([true, false])
-      expect(PARAM_PARSER_BOOL.get(['true', 'false', 'TRUE', 'FALSE'])).toEqual(
-        [true, false, true, false]
-      )
     })
 
     it('handles empty arrays', () => {
       expect(PARAM_PARSER_BOOL.get([])).toEqual([])
     })
 
-    it('handles arrays with null values (converts null to true)', () => {
-      expect(PARAM_PARSER_BOOL.get([null])).toEqual([true])
-      expect(PARAM_PARSER_BOOL.get(['true', null, 'false'])).toEqual([
-        true,
-        true,
-        false,
-      ])
-      expect(PARAM_PARSER_BOOL.get([null, null])).toEqual([true, true])
-    })
-
-    it('handles mixed arrays with null values correctly', () => {
-      expect(PARAM_PARSER_BOOL.get([null, 'true', null])).toEqual([
-        true,
-        true,
-        true,
-      ])
-      expect(PARAM_PARSER_BOOL.get(['false', null, 'TRUE'])).toEqual([
-        false,
-        true,
-        true,
-      ])
-      expect(PARAM_PARSER_BOOL.get([null, 'false', null, 'true'])).toEqual([
-        true,
-        false,
-        true,
-        true,
-      ])
-    })
-
     it('throws for arrays with invalid values', () => {
       expect(() => PARAM_PARSER_BOOL.get(['true', 'invalid'])).toThrow()
       expect(() => PARAM_PARSER_BOOL.get(['invalid'])).toThrow()
-      expect(() => PARAM_PARSER_BOOL.get(['true', ''])).toThrow()
       expect(() => PARAM_PARSER_BOOL.get(['yes', 'no'])).toThrow()
     })
   })

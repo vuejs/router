@@ -498,7 +498,7 @@ describe('fixed resolver', () => {
         })
       })
 
-      describe('removes a query param set to undefined', () => {
+      describe('removes a query param set to nullish', () => {
         const resolver = createFixedResolver([
           {
             name: 'list',
@@ -533,6 +533,15 @@ describe('fixed resolver', () => {
           ).toMatchObject({
             fullPath: '/?page=5&other=x#h',
             params: { page: 5, q: undefined },
+          })
+        })
+
+        it('with null', () => {
+          expect(
+            resolver.resolve({ params: { page: null, q: null } }, current)
+          ).toMatchObject({
+            fullPath: '/?other=x#h',
+            params: { page: 1, q: undefined },
           })
         })
 

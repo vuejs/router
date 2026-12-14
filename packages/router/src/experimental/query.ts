@@ -3,12 +3,12 @@ import { isArray } from '../utils'
 import { diagnostics } from '../diagnostics'
 
 /**
- * Possible values in normalized {@link LocationQuery}. `null` renders the query
- * param but without an `=`.
+ * Possible values in normalized {@link LocationQuery}. A key without a value
+ * (`?a`) gives an empty string, like `?a=`.
  *
  * @internal
  */
-export type LocationQueryValue = string | null
+export type LocationQueryValue = string
 
 /**
  * Possible values when defining a query. `undefined` allows to remove a value.
@@ -19,7 +19,8 @@ export type LocationQueryValueRaw = LocationQueryValue | number | undefined
 
 /**
  * Normalized query object that appears in {@link RouteLocationNormalized}.
- * Every present key has an array value. `?a` gives `{ a: [null] }`.
+ * Every present key has a non empty array value. `?a` and `?a=` give
+ * `{ a: [''] }`.
  *
  * @public
  */
@@ -55,7 +56,7 @@ export function experimental_parseQuery(search: string): LocationQuery {
     const searchParam = searchParams[i].replace(PLUS_RE, ' ')
     const eqPos = searchParam.indexOf('=')
     const key = decode(eqPos < 0 ? searchParam : searchParam.slice(0, eqPos))
-    const value = eqPos < 0 ? null : decode(searchParam.slice(eqPos + 1))
+    const value = eqPos < 0 ? '' : decode(searchParam.slice(eqPos + 1))
 
     query[key] ??= []
     query[key].push(value)
@@ -65,12 +66,12 @@ export function experimental_parseQuery(search: string): LocationQuery {
 
 /**
  * Transforms a {@link LocationQueryRaw} into a {@link LocationQuery} by casting
- * numbers into strings, wrapping non array values in an array, removing keys
- * with an undefined value or an empty array and replacing undefined with null in arrays. Uses `Object.create(null)` so the returned
- * object cannot be exploited via prototype pollution.
+ * numbers into strings, wrapping non array values in an array, and removing
+ * nullish values. A key without values is removed. Uses `Object.create(null)`
+ * so the returned object cannot be exploited via prototype pollution.
  *
- * FIXME: remove once only arrays are accepted in {@link LocationQueryRaw}.
- * Normalization will then only cast numbers and remove undefined or empty array keys.
+ * FIXME: remove the wrapping once only arrays are accepted in
+ * {@link LocationQueryRaw}.
  *
  * @param query - query object to normalize
  * @returns a normalized query object
@@ -82,11 +83,11 @@ export function experimental_normalizeQuery(
 
   for (const key in query) {
     const value = query[key]
-    if (value !== undefined && (!isArray(value) || value.length > 0)) {
-      normalizedQuery[key] = (isArray(value) ? value : [value]).map(v =>
-        v == null ? null : '' + v
-      )
-    }
+    // param parsers can return null
+    const values = (isArray(value) ? value : [value])
+      .filter(v => v != null)
+      .map(String)
+    if (values.length) normalizedQuery[key] = values
   }
 
   return normalizedQuery
@@ -102,7 +103,7 @@ export function experimental_normalizeQuery(
 export function warnNonArrayQueryValues(query: LocationQueryRaw | undefined) {
   for (const key in query) {
     const value = query[key]
-    if (value !== undefined && !isArray(value)) {
+    if (value != null && !isArray(value)) {
       diagnostics.VUE_ROUTER_D0002({ key, value: JSON.stringify(value) })
     }
   }

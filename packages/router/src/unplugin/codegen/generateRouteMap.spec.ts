@@ -960,8 +960,8 @@ describe('generateRouteNamedMap', () => {
           '/search': RouteRecordInfo<
             '/search',
             '/search',
-            { 'q'?: string | null | undefined },
-            { 'q': string | null | undefined },
+            { 'q'?: string | undefined },
+            { 'q': string | undefined },
             | never
           >,
         }"
@@ -1020,8 +1020,8 @@ describe('generateRouteNamedMap', () => {
           '/search': RouteRecordInfo<
             '/search',
             '/search',
-            { 'q'?: string | null | undefined },
-            { 'q': string | null | undefined },
+            { 'q'?: string | undefined },
+            { 'q': string | undefined },
             | never
           >,
         }"
@@ -1045,8 +1045,8 @@ describe('generateRouteNamedMap', () => {
           '/search': RouteRecordInfo<
             '/search',
             '/search',
-            { 'filter'?: number | null | undefined, 'page'?: number | undefined, 'q': string, 'sort'?: string | null | undefined },
-            { 'filter': number | null | undefined, 'page': number, 'q': string, 'sort': string | null | undefined },
+            { 'filter'?: number | undefined, 'page'?: number | undefined, 'q': string, 'sort'?: string | undefined },
+            { 'filter': number | undefined, 'page': number, 'q': string, 'sort': string | undefined },
             | never
           >,
         }"
@@ -1091,15 +1091,15 @@ describe('generateRouteNamedMap', () => {
           '/org': RouteRecordInfo<
             '/org',
             '/org',
-            { 'q'?: string | null | undefined },
-            { 'q': string | null | undefined },
+            { 'q'?: string | undefined },
+            { 'q': string | undefined },
             | '/org/list'
           >,
           '/org/list': RouteRecordInfo<
             '/org/list',
             '/org/list',
-            { 'q'?: number | null | undefined },
-            { 'q': number | null | undefined },
+            { 'q'?: number | undefined },
+            { 'q': number | undefined },
             | never
           >,
         }"

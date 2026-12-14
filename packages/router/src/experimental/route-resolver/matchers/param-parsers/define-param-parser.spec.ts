@@ -76,25 +76,6 @@ describe('defineParamParser', () => {
       // so we can't use toHaveBeenNthCalledWith
       expect(get.mock.calls.map(args => args[0])).toEqual(['a', 'bb', 'ccc'])
     })
-
-    it('filters out null entries before calling inner get', () => {
-      const get = vi.fn((v: string) => v.length)
-      const set = vi.fn((v: number) => String(v))
-      const parser = defineParamParser<number>({ get, set })
-
-      expect(parser.get(['a', null, 'bb', null])).toEqual([1, 2])
-      expect(get).toHaveBeenCalledTimes(2)
-      expect(get.mock.calls.map(args => args[0])).toEqual(['a', 'bb'])
-    })
-
-    it('returns empty array when every entry is null without calling inner get', () => {
-      const get = vi.fn((v: string) => v.length)
-      const set = vi.fn((v: number) => String(v))
-      const parser = defineParamParser<number>({ get, set })
-
-      expect(parser.get([null, null])).toEqual([])
-      expect(get).not.toHaveBeenCalled()
-    })
   })
 
   describe('set() - Single Values', () => {
@@ -169,7 +150,6 @@ describe('defineParamParser', () => {
 
     expect(parser.get('1')).toBe(1)
     expect(parser.get(['1', '2'])).toEqual([1, 2])
-    expect(parser.get(['1', null, '2'])).toEqual([1, 2])
     expect(parser.get(null)).toBe(null)
     expect(parser.get(undefined)).toBe(null)
 

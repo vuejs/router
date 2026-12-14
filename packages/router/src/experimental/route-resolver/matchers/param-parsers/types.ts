@@ -11,10 +11,8 @@ import type {
  * `route.params`
  *
  * @param TUrlParam - this is the most permissive type that can be passed to
- * get and returned by set. By default it's the type of query path params
- * (stricter as they do not allow `null` within an array or `undefined`). By
- * default it allows undefined because that represents a value that can be
- * omitted and is different from null in query params
+ * get and returned by set. By default it's the type of query params. A nullish
+ * value returned by set omits the param
  *
  * @param TParamRaw - the type that can be passed as a location when
  * navigating: `router.push({ params: {}})` it's sometimes more permissive than
