@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RouterView } from '../RouterView'
-import { RouterLink } from './RouterLink'
+import { RouterLink, isLinkActiveByRecords } from './RouterLink'
 import { mockWarn } from '../tests/vitest-mock-warn'
 import {
   createLinkTestRouter,
@@ -286,6 +286,35 @@ describe('experimental RouterLink', () => {
     )
     expect(classes('#a')).toEqual(['global-on', 'global-exact'])
     expect(classes('#b')).toEqual(['on', 'exact'])
+  })
+
+  it('uses the isLinkActive option of the router', async () => {
+    const { classes, go } = await factory(
+      `<RouterLink to="/about?tab=info">info</RouterLink>`,
+      {
+        initial: '/about?tab=info',
+        router: createTestRouter({
+          // also compare the query
+          isLinkActive: (target, current) => {
+            const state = isLinkActiveByRecords(target, current)
+            return state &&
+              Object.keys(target.query).every(
+                key =>
+                  String(current.query[key] ?? '') ===
+                  String(target.query[key] ?? '')
+              )
+              ? state
+              : 0
+          },
+        }),
+      }
+    )
+    expect(classes()).toEqual([
+      'router-link-active',
+      'router-link-exact-active',
+    ])
+    await go('/about?tab=team')
+    expect(classes()).toEqual([])
   })
 
   it('navigates on click', async () => {

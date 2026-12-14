@@ -26,7 +26,11 @@ import {
   type UseLinkReturn,
 } from '../RouterLink'
 import type { NavigationFailure } from '../errors'
-import type { RouteLocationRaw } from '../typed-routes'
+import type {
+  RouteLocation,
+  RouteLocationNormalizedLoaded,
+  RouteLocationRaw,
+} from '../typed-routes'
 import type {
   EXPERIMENTAL_Router,
   EXPERIMENTAL_RouteRecordNormalized,
@@ -60,8 +64,53 @@ const indexOfRecord = (matched: Record_[], record: Record_) =>
   matched.findIndex(r => orig(r) === orig(record))
 
 /**
+ * Active state of a link: `0` is inactive, `1` is active, `2` is exact active.
+ */
+export type LinkActiveState = 0 | 1 | 2
+
+/**
+ * Compares the `target` of a link to the `current` route.
+ */
+export type IsLinkActive = (
+  target: RouteLocation,
+  current: RouteLocationNormalizedLoaded
+) => LinkActiveState
+
+/**
+ * Default {@link IsLinkActive}. The link is active if its last route record
+ * is in the current matched records and the current params include its
+ * params. It is exact active if that record is the last one and the params
+ * are the same. A link to an index child is active through its parent.
+ */
+export const isLinkActiveByRecords: IsLinkActive = (target, current) => {
+  const matched = target.matched as unknown as Record_[]
+  const currentMatched = current.matched as unknown as Record_[]
+  const record = matched.at(-1)
+  if (!record) return 0
+  let i = indexOfRecord(currentMatched, record)
+  const parent = matched.at(-2)
+  // an index child shares the path matcher of its parent: on a sibling of
+  // the index child, the link is active through the parent
+  if (
+    i < 0 &&
+    parent &&
+    orig(record)!.path === orig(parent)!.path &&
+    orig(currentMatched.at(-1))?.path !== orig(parent)!.path
+  ) {
+    i = indexOfRecord(currentMatched, parent)
+  }
+  return i < 0 || !includesParams(current.params, target.params)
+    ? 0
+    : i === currentMatched.length - 1 &&
+        isSameRouteLocationParams(current.params, target.params)
+      ? 2
+      : 1
+}
+
+/**
  * Returns the behavior of a {@link RouterLink} without the rendering part.
- * Active states compare against the route of the closest `RouterView`.
+ * Active states compare against the route of the closest `RouterView` with
+ * the `isLinkActive` option of the router.
  */
 export function useLink(options: UseLinkOptions): UseLinkReturn {
   const router = inject(routerKey) as unknown as EXPERIMENTAL_Router
@@ -75,33 +124,12 @@ export function useLink(options: UseLinkOptions): UseLinkReturn {
     return router.resolve(to)
   })
 
-  // 0: inactive, 1: active, 2: exact active
-  const state = computed<number>(() => {
-    const target = route.value
-    const matched = target.matched as unknown as Record_[]
-    const current = currentRoute.value
-    const currentMatched = current.matched as unknown as Record_[]
-    const record = matched.at(-1)
-    if (!record) return 0
-    let i = indexOfRecord(currentMatched, record)
-    const parent = matched.at(-2)
-    // an index child shares the path matcher of its parent: on a sibling of
-    // the index child, the link is active through the parent
-    if (
-      i < 0 &&
-      parent &&
-      orig(record)!.path === orig(parent)!.path &&
-      orig(currentMatched.at(-1))?.path !== orig(parent)!.path
-    ) {
-      i = indexOfRecord(currentMatched, parent)
-    }
-    return i < 0 || !includesParams(current.params, target.params)
-      ? 0
-      : i === currentMatched.length - 1 &&
-          isSameRouteLocationParams(current.params, target.params)
-        ? 2
-        : 1
-  })
+  const state = computed(() =>
+    (router.options.isLinkActive || isLinkActiveByRecords)(
+      route.value,
+      currentRoute.value
+    )
+  )
 
   const isActive = computed(() => state.value > 0)
   const isExactActive = computed(() => state.value > 1)
