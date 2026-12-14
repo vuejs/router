@@ -4,7 +4,7 @@ import type { TreeNode } from '../core/tree'
 import { createRootTreeNode } from '../core/tree'
 import { EXPERIMENTAL_generateRouteParams } from './generateRouteParams'
 import { generateParamsTypes } from './generateParamParsers'
-import type { ParamParsersMap } from './generateParamParsers'
+import type { ParamParserRegistry } from './generateParamParsers'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import { isTreeParamOptional } from '../core/treeNodeValue'
 import type { CustomRouteBlockHashParamOptions } from '../core/customBlock'
@@ -18,15 +18,12 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
     return tree.insert(segment, `${segment}.vue`)
   }
 
-  function makeParsersMap(name: string, isRaw: boolean): ParamParsersMap {
+  function makeParsersMap(name: string, isRaw: boolean): ParamParserRegistry {
     return new Map([
       [
         name,
         {
-          name,
-          typeName: `Param_${name}`,
-          relativePath: `parsers/${name}`,
-          absolutePath: `/abs/parsers/${name}`,
+          filePath: `/abs/parsers/${name}`,
           isRaw,
         },
       ],

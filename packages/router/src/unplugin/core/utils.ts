@@ -218,10 +218,8 @@ export function mergeRouteRecordOverride(
           ...a[key]?.query,
           ...b[key]?.query,
         },
-        hash: {
-          ...a[key]?.hash,
-          ...b[key]?.hash,
-        },
+        // a route has only one hash param: replace it instead of merging names
+        hash: b[key]?.hash ?? a[key]?.hash,
       }
     } else {
       // @ts-expect-error: TS cannot see it's the same key

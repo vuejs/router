@@ -412,6 +412,103 @@ describe('EditableTreeNode', () => {
     expect(nodeB.regexp).toBe('/^\\/(\\d+)$/')
   })
 
+  it('merges params by name', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('users/[id]', 'users/[id].vue')
+    node.setCustomRouteBlock('users/[id].vue', {
+      params: { query: { page: 'int', q: {} } },
+    })
+    const route = new EditableTreeNode(node)
+
+    route.addParams({ path: { id: 'int' }, query: { page: 'bool' } })
+    route.addParams({ hash: { section: {} } })
+
+    expect(node.params).toMatchObject([
+      { type: 'path', paramName: 'id', parser: 'int' },
+      { type: 'query', paramName: 'page', parser: 'bool' },
+      { type: 'query', paramName: 'q' },
+      { type: 'hash', paramName: 'section' },
+    ])
+  })
+
+  it('replaces the hash param', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('docs', 'docs.vue')
+    node.setCustomRouteBlock('docs.vue', {
+      params: { hash: { section: {} } },
+    })
+
+    new EditableTreeNode(node).addParams({ hash: { tab: 'int' } })
+
+    expect(node.hashParams).toMatchObject([{ paramName: 'tab', parser: 'int' }])
+  })
+
+  it('serializes JSON default values in addParams', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('search', 'search.vue')
+    new EditableTreeNode(node).addParams({
+      query: {
+        page: { parser: 'int', default: 1 },
+        sort: { default: 'popular' },
+        flags: { default: ['a', 'b'] },
+        filters: { default: { tab: 'all' } },
+      },
+      hash: { section: { default: 'intro' } },
+    })
+
+    expect(node.params).toMatchObject([
+      { type: 'query', paramName: 'page', defaultValue: '1' },
+      { type: 'query', paramName: 'sort', defaultValue: '"popular"' },
+      { type: 'query', paramName: 'flags', defaultValue: '["a","b"]' },
+      { type: 'query', paramName: 'filters', defaultValue: '{"tab":"all"}' },
+      { type: 'hash', paramName: 'section', defaultValue: '"intro"' },
+    ])
+  })
+
+  it('throws a diagnostic when an addParams default is not JSON serializable', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('search', 'search.vue')
+
+    expect(() =>
+      new EditableTreeNode(node).addParams({
+        query: {
+          page: {
+            parser: 'int',
+            default: (() => 1) as never,
+          },
+        },
+      })
+    ).toThrow(/default value of the query param "page".*JSON serializable/)
+    expect('VUE_ROUTER_B0037').toHaveBeenWarned()
+  })
+
+  it('keeps the serialization error as the diagnostic cause', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('search', 'search.vue')
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+
+    let thrown: unknown
+    try {
+      new EditableTreeNode(node).addParams({
+        query: {
+          page: {
+            parser: 'int',
+            default: circular as never,
+          },
+        },
+      })
+    } catch (error) {
+      thrown = error
+    }
+
+    expect(thrown).toMatchObject({
+      name: 'VUE_ROUTER_B0037',
+      cause: expect.any(Error),
+    })
+    expect('VUE_ROUTER_B0037').toHaveBeenWarned()
+  })
+
   it('keeps param renames after other edits', () => {
     const tree = createRootTreeNode(RESOLVED_OPTIONS)
     const root = new EditableTreeNode(tree)
