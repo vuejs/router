@@ -64,16 +64,19 @@ describe('sfc-typed-router content mapper plugin', () => {
     expect(plugin.templateContext()).toEqual([`{ $route: ${routeType} }`])
   })
 
-  it('exposes route params as component props with props: true', () => {
-    const { code, props } = transform(
-      'defineProps()\ndefinePage({ props: true })'
-    )
-    expect(code).toContain(`defineProps<${routeProps}>()`)
-    expect(code).toContain(
-      `definePage<${filePath}, typeof import('./[id].vue').default>`
-    )
-    expect(props).toEqual([{ type: routeProps }])
-  })
+  it.each(['props', "'props'"])(
+    'exposes route params as component props with %s: true',
+    key => {
+      const { code, props } = transform(
+        `defineProps()\ndefinePage({ ${key}: true })`
+      )
+      expect(code).toContain(`defineProps<${routeProps}>()`)
+      expect(code).toContain(
+        `definePage<${filePath}, typeof import('./[id].vue').default>`
+      )
+      expect(props).toEqual([{ type: routeProps }])
+    }
+  )
 
   it('keeps declared props without adding the route params twice', () => {
     const { code, props } = transform(

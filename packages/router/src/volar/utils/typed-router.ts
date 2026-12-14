@@ -121,7 +121,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
     for (const prop of arg.properties) {
       if (
         ts.isPropertyAssignment(prop) &&
-        ts.isIdentifier(prop.name) &&
+        (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
         prop.name.text === 'props'
       ) {
         return prop.initializer
