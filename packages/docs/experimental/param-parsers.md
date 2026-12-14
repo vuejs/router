@@ -285,7 +285,7 @@ Options per query field:
 - `default`: value or `() => value` used when the param is missing, when `get` throws (e.g. `int` with `?page`, a key without a value), or when `get` returns `undefined` or `null`.
 - `required`: rejects the match in these same cases instead. You cannot use it with `default`.
 
-Without `default` or `required`, a missing or invalid `format: 'value'` param is `undefined` (e.g. `route.params.page` is `number | undefined`). `get` receives `''` for a key without a value, so the parser can give it a meaning: `bool` turns `?active` into `true`.
+Without `default` or `required`, a missing or invalid `format: 'value'` param is `undefined` (e.g. `route.params.page` is `number | undefined`). For a key without a value, `get` receives `''`. The built-in parsers reject `''`, so with `bool`, `?active=true` gives `true` but `?active` gives `undefined`. Set a `default` to get a value instead (e.g. `default: false` makes `?active` and a missing key `false`), or write a [custom parser](#defineParamParser) that accepts `''`.
 
 A `format: 'array'` param is never `undefined`. When `get` throws:
 
