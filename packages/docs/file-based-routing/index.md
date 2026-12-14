@@ -146,6 +146,26 @@ To get the best TypeScript experience in Single File Components, add the followi
 - `vue-router/volar/sfc-route-blocks` — enables `<route>` blocks in SFCs for defining per-page route metadata
 - `vue-router/volar/sfc-typed-router` — makes `useRoute()` return a typed route based on the current page component, so `route.params` is correctly typed
 
+### TypeScript 7.1 content mapper
+
+If you use [`@vue/content-mapper`](https://www.npmjs.com/package/@vue/content-mapper) 4.0.0-alpha.4 or later with TypeScript 7.1, add `vue-router/content-mapper/sfc-typed-router` to the mapper's plugins. This gives `useRoute()` and `$route` the types of the current page when you run `tsc --runExternalCode --noEmit`.
+
+```jsonc [tsconfig.json]
+{
+  "contentMappers": [
+    {
+      "package": "@vue/content-mapper",
+      "extensions": [".vue"],
+      "options": {
+        "plugins": ["vue-router/content-mapper/sfc-typed-router"],
+      },
+    },
+  ],
+}
+```
+
+The plugin uses the directory of your `tsconfig.json` as the project root. If the `root` you pass to `VueRouter()` is different, set `rootDir` relative to the tsconfig. For example, if the root is one directory up, replace the plugin string with `{ "name": "vue-router/content-mapper/sfc-typed-router", "options": { "rootDir": ".." } }`.
+
 ### Migrating an existing project
 
 Move your page components to `src/pages` and rename them accordingly. Here is an example of migration.
