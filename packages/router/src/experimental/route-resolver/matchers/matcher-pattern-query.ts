@@ -80,7 +80,7 @@ export class MatcherPatternQueryParam<
     return {
       // nullish removes the key from the current query
       [this.queryKey]:
-        paramValue === undefined
+        paramValue == null
           ? undefined
           : ((this.parser.set || identityFn)(
               paramValue

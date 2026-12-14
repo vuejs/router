@@ -105,7 +105,10 @@ describe('parseQuery', () => {
 
 describe('normalizeQuery', () => {
   it('removes keys with undefined values', () => {
-    expect(normalizeQuery({ a: undefined, b: 'x' })).toEqual({ b: ['x'] })
+    // spread drops the null prototype so toStrictEqual sees undefined keys
+    expect({ ...normalizeQuery({ a: undefined, b: 'x' }) }).toStrictEqual({
+      b: ['x'],
+    })
   })
 
   it('coerces numbers to strings', () => {
@@ -125,7 +128,7 @@ describe('normalizeQuery', () => {
   it('removes nullish values', () => {
     // param parsers can return null
     const query = { a: null, b: [null, 'x', undefined], c: [null] } as any
-    expect(normalizeQuery(query)).toEqual({ b: ['x'] })
+    expect({ ...normalizeQuery(query) }).toStrictEqual({ b: ['x'] })
   })
 
   it('removes empty arrays and keeps nonempty arrays', () => {

@@ -315,7 +315,7 @@ export function createResolve<
       )
       let matched = buildMatched(record)
       // parser.set() can return non array values
-      // raw `to.query` so an `undefined` value removes the inherited key
+      // raw `to.query` so a nullish value removes the inherited key
       const query = normalizeQuery(
         assign(
           {
