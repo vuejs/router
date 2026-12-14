@@ -51,7 +51,7 @@ import type {
   RouteMeta,
 } from '../types'
 import { useCallbacks } from '../utils/callbacks'
-import type { LinkClass } from './RouterLink'
+import type { IsLinkActive, LinkClass } from './RouterLink'
 import {
   createReactiveRoute,
   isSameRouteLocation,
@@ -450,6 +450,26 @@ export interface EXPERIMENTAL_RouterOptions extends EXPERIMENTAL_RouterOptions_B
    * ```
    */
   linkClass?: LinkClass
+
+  /**
+   * Computes the active state of {@link RouterLink} and `useLink()`: `0` is
+   * inactive, `1` is active, `2` is exact active. Defaults to
+   * {@link isLinkActiveByRecords}.
+   *
+   * @example
+   * ```js
+   * createRouter({
+   *   // compare the paths
+   *   isLinkActive: (target, current) =>
+   *     current.path === target.path
+   *       ? 2
+   *       : current.path.startsWith(target.path + '/')
+   *         ? 1
+   *         : 0,
+   * })
+   * ```
+   */
+  isLinkActive?: IsLinkActive
 }
 
 // TODO: Make the Router extends the resolver so that it automatically exposes

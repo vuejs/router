@@ -94,15 +94,20 @@ const indexOfRecord = (matched: Record_[], record: Record_) =>
 export type LinkActiveState = 0 | 1 | 2
 
 /**
- * The link is active if its last route record is in the current matched
- * records and the current params include its params. It is exact active if
- * that record is the last one and the params are the same. A link to an index
- * child is active through its parent.
+ * Compares the `target` of a link to the `current` route.
  */
-const getLinkActiveState = (
+export type IsLinkActive = (
   target: RouteLocation,
   current: RouteLocationNormalizedLoaded
-): LinkActiveState => {
+) => LinkActiveState
+
+/**
+ * Default {@link IsLinkActive}. The link is active if its last route record
+ * is in the current matched records and the current params include its
+ * params. It is exact active if that record is the last one and the params
+ * are the same. A link to an index child is active through its parent.
+ */
+export const isLinkActiveByRecords: IsLinkActive = (target, current) => {
   const matched = target.matched as unknown as Record_[]
   const currentMatched = current.matched as unknown as Record_[]
   const record = matched.at(-1)
@@ -161,7 +166,8 @@ const defaultLinkClass = /*#__PURE__*/ createLinkClass()
 
 /**
  * Returns the behavior of a {@link RouterLink} without the rendering part.
- * Active states compare against the route of the closest `RouterView`.
+ * Active states compare against the route of the closest `RouterView` with
+ * the `isLinkActive` option of the router.
  */
 export function useLink(options: UseLinkOptions): UseLinkReturn {
   const router = inject(routerKey) as unknown as EXPERIMENTAL_Router
@@ -176,7 +182,10 @@ export function useLink(options: UseLinkOptions): UseLinkReturn {
   })
 
   const state = computed(() =>
-    getLinkActiveState(route.value, currentRoute.value)
+    (router.options.isLinkActive || isLinkActiveByRecords)(
+      route.value,
+      currentRoute.value
+    )
   )
 
   const isActive = computed(() => state.value > 0)
