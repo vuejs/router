@@ -169,26 +169,6 @@ export interface EXPERIMENTAL_RouterOptions_Base extends PathParserOptions {
   linkExactActiveClass?: string
 
   /**
-   * Computes the active state of {@link RouterLink} and `useLink()`: `0` is
-   * inactive, `1` is active, `2` is exact active. Defaults to
-   * {@link isLinkActiveByRecords}.
-   *
-   * @example
-   * ```js
-   * createRouter({
-   *   // compare the paths
-   *   isLinkActive: (target, current) =>
-   *     current.path === target.path
-   *       ? 2
-   *       : current.path.startsWith(target.path + '/')
-   *         ? 1
-   *         : 0,
-   * })
-   * ```
-   */
-  isLinkActive?: IsLinkActive
-
-  /**
    * Default class applied to non-active {@link RouterLink}. If none is provided,
    * `router-link-inactive` will be applied.
    */
@@ -481,6 +461,26 @@ export interface EXPERIMENTAL_RouterOptions extends EXPERIMENTAL_RouterOptions_B
    * the [TODO: migration guide](https://router.vuejs.org/experimental/query-parsing.html#migrating-from-parsequery-and-stringifyquery).
    */
   parseQuery?: typeof experimental_parseQuery
+
+  /**
+   * Computes the active state of {@link RouterLink} and `useLink()`: `0` is
+   * inactive, `1` is active, `2` is exact active. Defaults to
+   * {@link isLinkActiveByRecords}.
+   *
+   * @example
+   * ```js
+   * createRouter({
+   *   // compare the paths
+   *   isLinkActive: (target, current) =>
+   *     current.path === target.path
+   *       ? 2
+   *       : current.path.startsWith(target.path + '/')
+   *         ? 1
+   *         : 0,
+   * })
+   * ```
+   */
+  isLinkActive?: IsLinkActive
 }
 
 // TODO: Make the Router extends the resolver so that it automatically exposes
