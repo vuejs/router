@@ -95,12 +95,6 @@ export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
    */
   linkExactActiveClass?: string
 
-  /**
-   * Default class applied to non-active {@link RouterLink}. If none is provided,
-   * `router-link-inactive` will be applied.
-   */
-  // linkInactiveClass?: string
-
   history: RouterHistory
 
   /**
