@@ -210,11 +210,11 @@ import { extractDefinePageInfo } from 'vue-router/unplugin'
 const filePath = '/app/pages/users/[id=int].vue'
 const node = tree.insert('users/[id=int]', filePath)
 const info = extractDefinePageInfo(await readFile(filePath, 'utf8'), filePath)
-// `undefined` (no `definePage()`) removes the previous info of the file
+// `undefined` (no `definePage()` or a parse error) removes the previous info of the file
 node.setCustomRouteBlock(filePath, info)
 ```
 
-`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. `meta`. These only exist at runtime and are not part of the info.
+`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. It returns `undefined` if the file has no `definePage()` call or if it cannot parse the file. Only a parse error warns (`VUE_ROUTER_B0003`). `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. `meta`. These only exist at runtime and are not part of the info.
 
 The page component must not keep the `definePage()` call. Remove it with `removeDefinePage()` in a transform that runs before Vue compiles the file:
 
@@ -232,7 +232,7 @@ const plugin = {
 }
 ```
 
-`removeDefinePage(code, filename)` returns `{ code, map }`, or `undefined` if the file has no `definePage()` call. It removes the whole call, including the properties that only exist at runtime. `sourcemap: false` skips the sourcemap (`map` is `null`).
+`removeDefinePage(code, filename)` returns `{ code, map }`, or `undefined` if the file has no `definePage()` call or if it cannot parse the file. A parse error warns (`VUE_ROUTER_B0001`) and leaves the code unchanged, so `undefined` does not mean that the call was removed. It removes the whole call, including the properties that only exist at runtime. `sourcemap: false` skips the sourcemap (`map` is `null`).
 
 ### Compiling the matchers
 

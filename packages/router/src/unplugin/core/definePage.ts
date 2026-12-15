@@ -296,7 +296,9 @@ export interface RemoveDefinePageOptions {
  * @param filename - path of the file, its extension gives the language
  * @param options - see {@link RemoveDefinePageOptions}
  * @returns the transformed code and its sourcemap, or `undefined` if the
- * file has no `definePage()` call
+ * file has no `definePage()` call or cannot be parsed. A parse failure warns
+ * with `VUE_ROUTER_B0001` and leaves the code unchanged, so `undefined` does
+ * not mean that the call was removed
  */
 export function removeDefinePage(
   code: string,
@@ -465,6 +467,7 @@ export interface DefinePageInfo {
  * @param code - source of the page file: an SFC or a JS/TS file
  * @param filename - path of the file, its extension gives the language
  * @returns the info, or `undefined` if the file has no `definePage()` call
+ * or cannot be parsed. A parse failure warns with `VUE_ROUTER_B0003`
  * @throws SyntaxError if the argument of `definePage()` is not an object
  * literal
  */
