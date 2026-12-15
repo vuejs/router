@@ -37,6 +37,12 @@ type EnterCallbacks = Map<
   Record<string, NavigationGuardNextCallback[]>
 >
 
+// callbacks passed to next() in beforeRouteEnter(), per navigation
+const enterCallbacks = new WeakMap<RouteLocationNormalized, EnterCallbacks>()
+// apps that installed the plugin, per router. Apps can share a router, e.g.
+// micro frontends
+const routerApps = new WeakMap<EXPERIMENTAL_Router, Set<App>>()
+
 /**
  * Adds the Options API of the router to an app that uses the experimental
  * router: `$router`, `$route`, and the `beforeRouteEnter()`,
@@ -61,9 +67,6 @@ export function OptionsApiPlugin(
     return
   }
 
-  // callbacks passed to next() in beforeRouteEnter(), per navigation
-  const enterCallbacks = new WeakMap<RouteLocationNormalized, EnterCallbacks>()
-
   // @ts-expect-error: $router is typed with the classic router
   app.config.globalProperties.$router = router
   Object.defineProperty(app.config.globalProperties, '$route', {
@@ -71,29 +74,44 @@ export function OptionsApiPlugin(
     get: () => router.currentRoute.value,
   })
 
-  router._enterGuards = (to, from, records) => {
-    const callbacks: EnterCallbacks = new Map()
-    enterCallbacks.set(to, callbacks)
-    let promise = Promise.resolve()
-    for (const record of records) {
-      for (const name in record.components) {
-        const guard = getOptionGuard(
-          // lazy components are loaded
-          record.components[name] as RouteComponent,
-          'beforeRouteEnter'
-        )
-        if (guard) {
-          const run = guardToPromiseFn(guard, to, from, callback => {
-            const recordCallbacks = callbacks.get(record) || {}
-            callbacks.set(record, recordCallbacks)
-            ;(recordCallbacks[name] ||= []).push(callback)
-          })
-          promise = promise.then(() => app.runWithContext(run))
+  let apps = routerApps.get(router)
+  if (!apps) {
+    const sharedApps = new Set<App>()
+    routerApps.set(router, (apps = sharedApps))
+    router._enterGuards = (to, from, records) => {
+      const callbacks: EnterCallbacks = new Map()
+      enterCallbacks.set(to, callbacks)
+      let promise = Promise.resolve()
+      for (const record of records) {
+        for (const name in record.components) {
+          const guard = getOptionGuard(
+            // lazy components are loaded
+            record.components[name] as RouteComponent,
+            'beforeRouteEnter'
+          )
+          if (guard) {
+            const run = guardToPromiseFn(guard, to, from, callback => {
+              const recordCallbacks = callbacks.get(record) || {}
+              callbacks.set(record, recordCallbacks)
+              ;(recordCallbacks[name] ||= []).push(callback)
+            })
+            promise = promise.then(() =>
+              sharedApps.values().next().value!.runWithContext(run)
+            )
+          }
         }
       }
+      return promise
     }
-    return promise
   }
+  apps.add(app)
+  app.onUnmount(() => {
+    apps.delete(app)
+    if (!apps.size) {
+      routerApps.delete(router)
+      router._enterGuards = undefined
+    }
+  })
 
   app.mixin({
     created(this: ComponentPublicInstance) {
@@ -104,7 +122,6 @@ export function OptionsApiPlugin(
       const matchedRouteRef = inject(matchedRouteKey, null) as ComputedRef<
         EXPERIMENTAL_RouteRecordNormalized | undefined
       > | null
-      // only route components, not their children
       const isView = (
         record: EXPERIMENTAL_RouteRecordNormalized | undefined,
         name: string
@@ -115,11 +132,17 @@ export function OptionsApiPlugin(
         )
       }
       const record = matchedRouteRef?.value
-      if (
-        !record ||
-        !Object.keys(record.components || {}).some(name => isView(record, name))
-      )
-        return
+      if (!record) return
+
+      // find the RouterView that renders this instance: ancestors up to it
+      // share its matched record (provides is internal)
+      let view: any = this.$
+      while (view.parent?.provides[matchedRouteKey] === matchedRouteRef) {
+        view = view.parent
+      }
+      // the same component can be in multiple named views
+      const getName = () => view.props.name as string
+      if (!isView(record, getName())) return
 
       const guardsRecordRef = matchedRouteRef as unknown as ComputedRef<
         RouteRecordNormalized | undefined
@@ -142,15 +165,14 @@ export function OptionsApiPlugin(
       if (beforeRouteEnter) {
         const callEnterCallbacks = () => {
           const record = matchedRouteRef.value
+          const name = getName()
           const recordCallbacks =
             record && enterCallbacks.get(router.currentRoute.value)?.get(record)
-          for (const name in recordCallbacks) {
-            if (isView(record, name)) {
-              const callbacks = recordCallbacks[name]
-              // only once per navigation
-              delete recordCallbacks[name]
-              callbacks.forEach(callback => callback(this))
-            }
+          const callbacks = recordCallbacks?.[name]
+          if (callbacks && isView(record, name)) {
+            // only once per navigation
+            delete recordCallbacks[name]
+            callbacks.forEach(callback => callback(this))
           }
         }
         onMounted(callEnterCallbacks)
@@ -160,9 +182,5 @@ export function OptionsApiPlugin(
         watch(matchedRouteRef, callEnterCallbacks, { flush: 'post' })
       }
     },
-  })
-
-  app.onUnmount(() => {
-    router._enterGuards = undefined
   })
 }

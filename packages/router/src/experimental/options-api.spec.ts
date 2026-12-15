@@ -29,6 +29,8 @@ function setup(
     plugin = true,
     keepAlive = false,
     home = { render: () => h('p', 'home') } as RouteComponent,
+    sidebar = undefined as RouteComponent | undefined,
+    render = undefined as (() => any) | undefined,
   } = {}
 ) {
   const router = experimental_createRouter({
@@ -42,22 +44,22 @@ function setup(
       normalizeRouteRecord({
         name: 'user',
         path: userPath,
-        components: { default: User },
+        components: sidebar ? { default: User, sidebar } : { default: User },
       }),
     ]),
   })
-  const App = defineComponent({
-    render: () =>
+  const plugins: any[] = [router]
+  if (plugin) plugins.push([OptionsApiPlugin, { router }])
+  // apps can share the router, e.g. micro frontends
+  const mountApp = (
+    render = () =>
       keepAlive
         ? h(RouterView, null, {
             default: ({ Component }: any) => h(KeepAlive, null, [Component]),
           })
-        : h(RouterView),
-  })
-  const plugins: any[] = [router]
-  if (plugin) plugins.push([OptionsApiPlugin, { router }])
-  const wrapper = mount(App, { global: { plugins } })
-  return { router, wrapper }
+        : h(RouterView)
+  ) => mount(defineComponent({ render }), { global: { plugins } })
+  return { router, wrapper: mountApp(render), mountApp }
 }
 
 describe('OptionsApiPlugin', () => {
@@ -179,6 +181,57 @@ describe('OptionsApiPlugin', () => {
     await nextTick()
     expect(callback).toHaveBeenCalledTimes(2)
     expect('next()').toHaveBeenWarned()
+  })
+
+  it('calls the callback of next() for each named view of the same component', async () => {
+    const instances: unknown[] = []
+    const Shared = defineComponent({
+      beforeRouteEnter(_to, _from, next) {
+        next(vm => instances.push(vm))
+      },
+      render: () => h('p', 'shared'),
+    })
+    const { router } = setup(Shared, {
+      sidebar: Shared,
+      render: () => [h(RouterView), h(RouterView, { name: 'sidebar' })],
+    })
+    await router.push('/u/1')
+    await nextTick()
+    expect(instances).toHaveLength(2)
+    expect(new Set(instances).size).toBe(2)
+    expect('next()').toHaveBeenWarned()
+  })
+
+  it('calls the callback of next() in every app that shares the router', async () => {
+    const entered: string[] = []
+    const view = (name: string) =>
+      defineComponent({
+        beforeRouteEnter(_to, _from, next) {
+          next(() => entered.push(name))
+        },
+        render: () => h('p', name),
+      })
+    const { router, mountApp } = setup(view('default'), {
+      sidebar: view('sidebar'),
+    })
+    mountApp(() => h(RouterView, { name: 'sidebar' }))
+    await router.push('/u/1')
+    await nextTick()
+    expect(entered.sort()).toEqual(['default', 'sidebar'])
+    expect('next()').toHaveBeenWarned()
+  })
+
+  it('keeps calling beforeRouteEnter after another app that shares the router unmounts', async () => {
+    const User = defineComponent({
+      beforeRouteEnter: () => false,
+      render: () => h('p', 'user'),
+    })
+    const { router, wrapper, mountApp } = setup(User)
+    await router.push('/')
+    mountApp()
+    wrapper.unmount()
+    await router.push('/u/1')
+    expect(router.currentRoute.value.fullPath).toBe('/')
   })
 
   it('keeps the beforeRouteEnter callback of a newer navigation when an older one resumes', async () => {
