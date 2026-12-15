@@ -258,11 +258,11 @@ With `props: true`, the plugin also adds the params of the route to the type of 
 - `1`: **active**. The link gets `router-link-active`.
 - `2`: **exact active**. The link gets `router-link-active`, `router-link-exact-active`, and `aria-current="page"`.
 
-You can change the [classes](#Classes) and [`aria-current`](#aria-current) of each state, or replace the comparison with the [`isLinkActive`](#Custom-comparison) option of the router.
+You can change the [classes](#Classes) and [`aria-current`](#aria-current) of each state, or replace the states with your own rules.
 
 ### Default behavior
 
-By default, links compare the matched route records, not the paths. Consider these pages:
+Links compare the matched route records, not the paths. Consider these pages:
 
 ```text
 src/pages/
@@ -285,46 +285,6 @@ A link is **active** when the last record it matches is in the matched records o
 A link is **exact active** when it matches the last record of the current route and the params are the same.
 
 The params include the query and hash params that the route declares with [param parsers](./param-parsers.md). Other query values and the hash are not compared. An alias and its original record are the same record, and a `redirect` is not followed.
-
-### Custom comparison
-
-Use the `isLinkActive` option to change how all links compare. It receives the resolved target of the link and the current route, and returns `0` (inactive), `1` (active), or `2` (exact active). For example, to compare the paths:
-
-```ts
-const router = experimental_createRouter({
-  // ...
-  isLinkActive: (target, current) =>
-    current.path === target.path
-      ? 2
-      : current.path.startsWith(target.path + '/')
-        ? 1
-        : 0,
-})
-```
-
-With this function, a link to `/users` is also active on `/users/create`.
-
-The default function is exported as `isLinkActiveByRecords()`. Call it to add rules to the default behavior. For example, to also compare the query values of the link:
-
-```ts
-import {
-  experimental_createRouter,
-  isLinkActiveByRecords,
-} from 'vue-router/experimental'
-
-const router = experimental_createRouter({
-  // ...
-  isLinkActive: (target, current) =>
-    Object.keys(target.query).every(
-      key =>
-        JSON.stringify(target.query[key]) === JSON.stringify(current.query[key])
-    )
-      ? isLinkActiveByRecords(target, current)
-      : 0,
-})
-```
-
-With this function, a link to `/about?tab=info` is not active on `/about?tab=team`. A link to `/about` has no query, so it stays active on both. `JSON.stringify()` compares the [query arrays](#Query-values-are-arrays) by value, so `['a', 'b']` does not match `['a,b']`.
 
 ### Classes
 
@@ -394,7 +354,7 @@ const { isActive, isExactActive } = useLink({ to: '/users' })
 
 ### Performance
 
-On each navigation, every link calls `isLinkActive` and `linkClass` again. A custom function only needs to avoid expensive work, like calling `router.resolve()`. Compare the properties of `target` and `current` instead. For example, to style the links of the current section with a `section` [meta field](../guide/advanced/meta.md):
+On each navigation, every link calls `linkClass` again. A custom function only needs to avoid expensive work, like calling `router.resolve()`. Compare the properties of `target` and `current` instead. For example, to style the links of the current section with a `section` [meta field](../guide/advanced/meta.md):
 
 ```ts
 const router = experimental_createRouter({
