@@ -128,9 +128,10 @@ const getLinkActiveState = (
 }
 
 // TODO: clean up and simplify when the experimental types are adopted everywhere
-type WithExperimentalMatched<T> = Omit<T, 'matched'> & {
-  matched: Record_[]
-}
+// distributive: keeps each typed route variant for name-based narrowing
+type WithExperimentalMatched<T> = T extends unknown
+  ? Omit<T, 'matched'> & { matched: Record_[] }
+  : never
 
 /**
  * Returns the class of a {@link RouterLink}. `state` is the active state of
