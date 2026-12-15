@@ -2569,5 +2569,11 @@ describe('createRouteTree', () => {
       expect(tree.getPropParamNames('[org]@aside.vue')).toEqual([])
       expect(tree.getPropParamNames('[org]/[repo].vue')).toEqual([])
     })
+
+    it('ignores Object.prototype keys as view names', () => {
+      const tree = createRouteTree()
+      tree.insert('[id]@constructor', '[id]@constructor.vue')
+      expect(tree.getPropParamNames('[id]@constructor.vue')).toEqual([])
+    })
   })
 })

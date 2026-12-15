@@ -380,7 +380,8 @@ class _TreeNodeValueBase {
    */
   get viewProps(): Record<string, boolean> {
     const edit = this._overrides.get(EDITS_OVERRIDE_NAME)?.props
-    const props: Record<string, boolean> = {}
+    // view names come from file names, e.g. `@constructor`
+    const props: Record<string, boolean> = Object.create(null)
     for (const [view, filePath] of this.components) {
       const value = edit ?? this._overrides.get(filePath)?.props
       if (typeof value === 'boolean') props[view] = value
