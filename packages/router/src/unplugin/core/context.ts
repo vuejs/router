@@ -190,7 +190,7 @@ export function createRoutesContext(options: ResolvedOptions) {
    */
   function invalidateStaleRouteProps() {
     for (const [filePath, declaredNames] of declaredRoutePropNames) {
-      const names = routeTree.getRoutePropNames(filePath).join()
+      const names = routeTree.getPropParamNames(filePath).join()
       if (names !== declaredNames) {
         declaredRoutePropNames.set(filePath, names)
         server?.invalidatePage(filePath)
@@ -531,7 +531,7 @@ if (import.meta.hot) {
     ) {
       let routeProps: string[] | undefined
       if (!MACRO_DEFINE_PAGE_QUERY.test(id) && routeTree.getChild(id)) {
-        routeProps = routeTree.getRoutePropNames(id)
+        routeProps = routeTree.getPropParamNames(id)
         declaredRoutePropNames.set(id, routeProps.join())
       }
       return definePageTransform({

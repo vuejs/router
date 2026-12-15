@@ -796,7 +796,7 @@ export class RouteTree {
    *
    * @param filePath - file path of the page
    */
-  getRoutePropNames(filePath: string): string[] {
+  getPropParamNames(filePath: string): string[] {
     const names = new Set<string>()
     // extendRoute() can render the same file in other routes
     for (const node of this.root.getChildrenDeep()) {

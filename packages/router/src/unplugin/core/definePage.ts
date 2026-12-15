@@ -287,7 +287,7 @@ export function definePageTransform({
 export interface TransformDefinePageToRuntimeOptions {
   /**
    * Names of the params passed as props to the page component, e.g. from
-   * `tree.getRoutePropNames(filename)`. They are declared in `defineProps()`
+   * `tree.getPropParamNames(filename)`. They are declared in `defineProps()`
    * so Vue passes them as props instead of attrs. Applies even if the file
    * has no `definePage()` call, e.g. with `props` in a `<route>` block.
    */
