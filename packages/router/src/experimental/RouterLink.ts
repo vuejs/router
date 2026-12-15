@@ -32,6 +32,7 @@ import type {
   RouteLocation,
   RouteLocationNormalizedLoaded,
   RouteLocationRaw,
+  RouteLocationResolved,
 } from '../typed-routes'
 import type {
   EXPERIMENTAL_Router,
@@ -133,7 +134,7 @@ const getLinkActiveState = (
  */
 export type LinkClass = (
   state: LinkActiveState,
-  target: RouteLocation,
+  target: RouteLocationResolved,
   current: RouteLocationNormalizedLoaded
 ) => HTMLAttributes['class']
 
