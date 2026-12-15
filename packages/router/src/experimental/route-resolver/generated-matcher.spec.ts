@@ -27,6 +27,7 @@ import * as experimental from '../index'
 import type { createFixedResolver } from './resolver-fixed'
 import { createRouteTree } from '../../unplugin/core/tree'
 import { EditableTreeNode } from '../../unplugin/core/extendRoutes'
+import { extractDefinePageInfo } from '../../unplugin/core/definePage'
 import {
   compileHashMatcher,
   compileQueryMatcher,
@@ -468,14 +469,11 @@ describe('compiled matchers', () => {
     ['my-set', { filePath: '/app/params/my-set.ts', isRaw: true }],
   ])
 
-  it('creates a resolver like a framework with its own route tree', () => {
-    const tree = createRouteTree()
-    const node = tree.insert('users/[id=my-int]', '/app/pages/users/[id].vue')
-    new EditableTreeNode(node).addParams({
-      query: { page: { parser: 'int', default: 1 }, tags: 'my-set' },
-      hash: { section: 'my-int' },
-    })
-
+  /**
+   * Compiles the matchers of a node and evaluates them in a resolver with a
+   * single `user` record.
+   */
+  function createResolver(node: TreeNode) {
     const path = compileTreeNodeMatcher(node, { paramParsers })
     const query = compileQueryMatcher(node, { paramParsers })!
     const hash = compileHashMatcher(node, { paramParsers })!
@@ -502,7 +500,7 @@ describe('compiled matchers', () => {
           ? experimental[name as keyof typeof experimental]
           : parserModules[from]
     }
-    const resolver = new Function(
+    return new Function(
       ...Object.keys(scope),
       `${declarations.code}
 return createFixedResolver([
@@ -515,7 +513,17 @@ return createFixedResolver([
   }),
 ])`
     )(...Object.values(scope)) as ReturnType<typeof createFixedResolver>
+  }
 
+  it('creates a resolver like a framework with its own route tree', () => {
+    const tree = createRouteTree()
+    const node = tree.insert('users/[id=my-int]', '/app/pages/users/[id].vue')
+    new EditableTreeNode(node).addParams({
+      query: { page: { parser: 'int', default: 1 }, tags: 'my-set' },
+      hash: { section: 'my-int' },
+    })
+
+    const resolver = createResolver(node)
     const route = resolver.resolve('/users/42?tags=a&tags=b#3')
     expect(route.name).toBe('user')
     expect(route.params).toEqual({
@@ -530,6 +538,29 @@ return createFixedResolver([
         params: { id: 7, page: 2, tags: new Set(['x']), section: 1 },
       }).fullPath
     ).toBe('/users/7?page=2&tags=x#1')
+  })
+
+  it('applies the definePage() params of a page file', () => {
+    const filePath = '/app/pages/users/[id].vue'
+    const code = `<script setup lang="ts">
+definePage({
+  params: {
+    query: { page: { parser: 'int', default: () => 1 }, tags: 'my-set' },
+    hash: { section: 'my-int' },
+  },
+})
+</script>`
+    const tree = createRouteTree()
+    const node = tree.insert('users/[id=my-int]', filePath)
+    node.setCustomRouteBlock(filePath, extractDefinePageInfo(code, filePath))
+
+    const resolver = createResolver(node)
+    expect(resolver.resolve('/users/42?tags=a#3').params).toEqual({
+      id: 42,
+      page: 1,
+      tags: new Set(['a']),
+      section: 3,
+    })
   })
 })
 

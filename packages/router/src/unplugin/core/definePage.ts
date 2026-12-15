@@ -8,6 +8,7 @@ import {
   getLang,
 } from '@vue-macros/common'
 import type { Thenable, TransformResult } from 'unplugin'
+import type { SourceMap } from 'magic-string'
 import type {
   CallExpression,
   Node,
@@ -88,6 +89,10 @@ function getNodeSource(
   return source.slice(offset + node.start, offset + node.end)
 }
 
+/**
+ * Transforms a page file: removes `definePage()` from the component, or keeps
+ * only its runtime properties for `?definePage` imports.
+ */
 export function definePageTransform({
   code,
   id,
@@ -107,13 +112,14 @@ export function definePageTransform({
    */
   sourcemap?: boolean
 }): Thenable<TransformResult> {
-  // are we extracting only the definePage object
-  const isExtractingDefinePage = MACRO_DEFINE_PAGE_QUERY.test(id)
+  if (!MACRO_DEFINE_PAGE_QUERY.test(id)) {
+    return stripDefinePage(code, id, sourcemap, getRoutePropNames)
+  }
 
   if (!code.includes(MACRO_DEFINE_PAGE)) {
     // avoid having an invalid module that is just empty
     // https://github.com/posva/unplugin-vue-router/issues/338
-    return isExtractingDefinePage ? 'export default {}' : undefined
+    return 'export default {}'
   }
 
   let ast: Program | undefined
@@ -131,17 +137,14 @@ export function definePageTransform({
       filename: id,
       message: error instanceof Error ? error.message : 'Unknown error',
     })
-    return isExtractingDefinePage ? 'export default {}' : undefined
+    return 'export default {}'
   }
 
   if (!ast) return
 
   if (!definePageNodes.length) {
-    return isExtractingDefinePage
-      ? // e.g. index.vue?definePage that contains a commented `definePage()
-        'export default {}'
-      : // e.g. index.vue that contains a commented `definePage()
-        null
+    // e.g. index.vue?definePage that contains a commented `definePage()`
+    return 'export default {}'
   } else if (definePageNodes.length > 1) {
     // ignore the extra calls and keep only the first one instead of crashing
     diagnostics.VUE_ROUTER_B0020({ filename: id })
@@ -150,145 +153,212 @@ export function definePageTransform({
   const definePageNode = definePageNodes[0]!
 
   // we only want the page info
-  if (isExtractingDefinePage) {
-    const s = new MagicString(code)
-    // remove everything except the page info
+  const s = new MagicString(code)
+  // remove everything except the page info
 
-    const routeRecord = definePageNode.arguments[0]
+  const routeRecord = definePageNode.arguments[0]
 
-    if (!routeRecord) {
-      throw new SyntaxError(
-        `In file "${id}": definePage() expects an object expression as its only argument`
-      )
-    }
-
-    const scriptBindings = ast.body ? getIdentifiers(ast.body) : []
-
-    // this will throw if a property from the script setup is used in definePage
-    try {
-      checkInvalidScopeReference(routeRecord, MACRO_DEFINE_PAGE, scriptBindings)
-    } catch (error) {
-      diagnostics.VUE_ROUTER_B0002({
-        filename: id,
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Invalid scope reference in definePage',
-      })
-      return 'export default {}'
-    }
-
-    s.remove(offset + routeRecord.end!, code.length)
-    s.remove(0, offset + routeRecord.start!)
-    s.prepend(`export default `)
-
-    // extracted at build time (or invalid), so only dead weight in the bundle
-    const strippedProps = new Set<Node>()
-    if (routeRecord.type === 'ObjectExpression') {
-      const props = routeRecord.properties
-      props.forEach((prop, i) => {
-        if (
-          prop.type === 'ObjectProperty' &&
-          !prop.computed &&
-          STATIC_PROPERTIES.has(
-            prop.key.type === 'Identifier'
-              ? prop.key.name
-              : prop.key.type === 'StringLiteral'
-                ? prop.key.value
-                : ''
-          )
-        ) {
-          strippedProps.add(prop)
-          // up to the next property or `}` to also remove the comma
-          s.remove(
-            offset + prop.start!,
-            offset + (props[i + 1]?.start ?? routeRecord.end! - 1)
-          )
-        }
-      })
-    }
-
-    // find all static imports and filter out the ones that are not used
-    const staticImports = findStaticImports(code)
-
-    const usedIds = new Set<string>()
-    const localIds = new Set<string>()
-
-    walkAST(routeRecord, {
-      enter(node) {
-        if (strippedProps.has(node)) {
-          this.skip()
-          // skip literal keys from object properties
-        } else if (
-          this.parent?.type === 'ObjectProperty' &&
-          this.parent.key === node &&
-          // still track computed keys [a + b]: 1
-          !this.parent.computed &&
-          node.type === 'Identifier'
-        ) {
-          this.skip()
-        } else if (
-          // filter out things like 'log' in console.log
-          this.parent?.type === 'MemberExpression' &&
-          this.parent.property === node &&
-          !this.parent.computed &&
-          node.type === 'Identifier'
-        ) {
-          this.skip()
-          // types are stripped off so we can skip them
-        } else if (node.type === 'TSTypeAnnotation') {
-          this.skip()
-          // track everything else
-        } else if (node.type === 'Identifier' && !localIds.has(node.name)) {
-          usedIds.add(node.name)
-          // track local ids that could shadow an import
-        } else if ('scopeIds' in node && node.scopeIds instanceof Set) {
-          // avoid adding them to the usedIds list
-          for (const id of node.scopeIds as Set<string>) {
-            localIds.add(id)
-          }
-        }
-      },
-      leave(node) {
-        if ('scopeIds' in node && node.scopeIds instanceof Set) {
-          // clear out local ids
-          for (const id of node.scopeIds as Set<string>) {
-            localIds.delete(id)
-          }
-        }
-      },
-    })
-
-    for (const imp of staticImports) {
-      const importCode = generateFilteredImportStatement(
-        parseStaticImport(imp),
-        usedIds
-      )
-      if (importCode) {
-        s.prepend(importCode + '\n')
-      }
-    }
-
-    return toTransformResult(s, id, sourcemap)
-  } else {
-    // console.log('!!!', definePageNode)
-
-    const s = new MagicString(code)
-
-    // remove every definePage() call so duplicates don't leak into the component
-    for (const node of definePageNodes) {
-      s.remove(offset + node.start!, offset + node.end!)
-    }
-
-    if (getRoutePropNames && hasPropsTrue(definePageNode)) {
-      const propNames = getRoutePropNames(id)
-      if (propNames.length) {
-        declareRouteProps(s, ast, offset, propNames)
-      }
-    }
-
-    return toTransformResult(s, id, sourcemap)
+  if (!routeRecord) {
+    throw new SyntaxError(
+      `In file "${id}": definePage() expects an object expression as its only argument`
+    )
   }
+
+  const scriptBindings = ast.body ? getIdentifiers(ast.body) : []
+
+  // this will throw if a property from the script setup is used in definePage
+  try {
+    checkInvalidScopeReference(routeRecord, MACRO_DEFINE_PAGE, scriptBindings)
+  } catch (error) {
+    diagnostics.VUE_ROUTER_B0002({
+      filename: id,
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Invalid scope reference in definePage',
+    })
+    return 'export default {}'
+  }
+
+  s.remove(offset + routeRecord.end!, code.length)
+  s.remove(0, offset + routeRecord.start!)
+  s.prepend(`export default `)
+
+  // extracted at build time (or invalid), so only dead weight in the bundle
+  const strippedProps = new Set<Node>()
+  if (routeRecord.type === 'ObjectExpression') {
+    const props = routeRecord.properties
+    props.forEach((prop, i) => {
+      if (
+        prop.type === 'ObjectProperty' &&
+        !prop.computed &&
+        STATIC_PROPERTIES.has(
+          prop.key.type === 'Identifier'
+            ? prop.key.name
+            : prop.key.type === 'StringLiteral'
+              ? prop.key.value
+              : ''
+        )
+      ) {
+        strippedProps.add(prop)
+        // up to the next property or `}` to also remove the comma
+        s.remove(
+          offset + prop.start!,
+          offset + (props[i + 1]?.start ?? routeRecord.end! - 1)
+        )
+      }
+    })
+  }
+
+  // find all static imports and filter out the ones that are not used
+  const staticImports = findStaticImports(code)
+
+  const usedIds = new Set<string>()
+  const localIds = new Set<string>()
+
+  walkAST(routeRecord, {
+    enter(node) {
+      if (strippedProps.has(node)) {
+        this.skip()
+        // skip literal keys from object properties
+      } else if (
+        this.parent?.type === 'ObjectProperty' &&
+        this.parent.key === node &&
+        // still track computed keys [a + b]: 1
+        !this.parent.computed &&
+        node.type === 'Identifier'
+      ) {
+        this.skip()
+      } else if (
+        // filter out things like 'log' in console.log
+        this.parent?.type === 'MemberExpression' &&
+        this.parent.property === node &&
+        !this.parent.computed &&
+        node.type === 'Identifier'
+      ) {
+        this.skip()
+        // types are stripped off so we can skip them
+      } else if (node.type === 'TSTypeAnnotation') {
+        this.skip()
+        // track everything else
+      } else if (node.type === 'Identifier' && !localIds.has(node.name)) {
+        usedIds.add(node.name)
+        // track local ids that could shadow an import
+      } else if ('scopeIds' in node && node.scopeIds instanceof Set) {
+        // avoid adding them to the usedIds list
+        for (const id of node.scopeIds as Set<string>) {
+          localIds.add(id)
+        }
+      }
+    },
+    leave(node) {
+      if ('scopeIds' in node && node.scopeIds instanceof Set) {
+        // clear out local ids
+        for (const id of node.scopeIds as Set<string>) {
+          localIds.delete(id)
+        }
+      }
+    },
+  })
+
+  for (const imp of staticImports) {
+    const importCode = generateFilteredImportStatement(
+      parseStaticImport(imp),
+      usedIds
+    )
+    if (importCode) {
+      s.prepend(importCode + '\n')
+    }
+  }
+
+  return toTransformResult(s, id, sourcemap)
+}
+
+/**
+ * Options of {@link removeDefinePage}.
+ */
+export interface RemoveDefinePageOptions {
+  /**
+   * Whether to generate a sourcemap. Only needed in dev or in builds that
+   * emit sourcemaps.
+   *
+   * @default true
+   */
+  sourcemap?: boolean
+}
+
+/**
+ * Removes the `definePage()` calls from the code of a page file, e.g. in the
+ * `transform` hook of a Vite plugin with `enforce: 'pre'`. Pass the whole
+ * file before Vue compiles it. Does not read the file system.
+ *
+ * @param code - source of the page file: an SFC or a JS/TS file
+ * @param filename - path of the file, its extension gives the language
+ * @param options - see {@link RemoveDefinePageOptions}
+ * @returns the transformed code and its sourcemap, or `undefined` if the
+ * file has no `definePage()` call or cannot be parsed. A parse failure warns
+ * with `VUE_ROUTER_B0001` and leaves the code unchanged, so `undefined` does
+ * not mean that the call was removed
+ */
+export function removeDefinePage(
+  code: string,
+  filename: string,
+  { sourcemap = true }: RemoveDefinePageOptions = {}
+): RemoveDefinePageResult | undefined {
+  return stripDefinePage(code, filename, sourcemap)
+}
+
+/**
+ * Result of {@link removeDefinePage}.
+ */
+export interface RemoveDefinePageResult {
+  code: string
+  /**
+   * Sourcemap of the transform. `null` with `sourcemap: false`.
+   */
+  map: SourceMap | null
+}
+
+function stripDefinePage(
+  code: string,
+  id: string,
+  sourcemap: boolean,
+  getRoutePropNames?: (filePath: string) => string[]
+): RemoveDefinePageResult | undefined {
+  if (!code.includes(MACRO_DEFINE_PAGE)) return
+
+  let result: ReturnType<typeof getCodeAst>
+  try {
+    result = getCodeAst(code, id)
+  } catch (error) {
+    diagnostics.VUE_ROUTER_B0001({
+      filename: id,
+      message: error instanceof Error ? error.message : 'Unknown error',
+    })
+    return
+  }
+  const { ast, offset, definePageNodes } = result
+  // e.g. a commented `definePage()`
+  if (!ast || !definePageNodes.length) return
+  if (definePageNodes.length > 1) {
+    diagnostics.VUE_ROUTER_B0020({ filename: id })
+  }
+
+  const s = new MagicString(code)
+
+  // remove every definePage() call so duplicates don't leak into the component
+  for (const node of definePageNodes) {
+    s.remove(offset + node.start!, offset + node.end!)
+  }
+
+  if (getRoutePropNames && hasPropsTrue(definePageNodes[0]!)) {
+    const propNames = getRoutePropNames(id)
+    if (propNames.length) {
+      declareRouteProps(s, ast, offset, propNames)
+    }
+  }
+
+  return toTransformResult(s, id, sourcemap)
 }
 
 /**
@@ -299,9 +369,10 @@ function toTransformResult(
   s: MagicString,
   id: string,
   sourcemap: boolean
-): TransformResult {
-  return sourcemap || !s.hasChanged()
-    ? generateTransform(s, id)
+): RemoveDefinePageResult {
+  // `s` always changed: `generateTransform()` returns a result
+  return sourcemap
+    ? generateTransform(s, id)!
     : { code: s.toString(), map: null }
 }
 
@@ -369,41 +440,56 @@ function declareRouteProps(
 
 type DefinePageParamsInfo = NonNullable<CustomRouteBlock['params']>
 
+/**
+ * Properties of `definePage()` read by {@link extractDefinePageInfo}. Pass
+ * it to `node.setCustomRouteBlock(filePath, info)`.
+ */
 export interface DefinePageInfo {
   name?: string | false
   path?: string
   alias?: string[]
+  /**
+   * Params of the page. `default` values are source code.
+   */
   params?: CustomRouteBlock['params']
   /**
-   * Whether definePage has properties beyond the statically extracted ones
-   * (name, path, alias, params)
+   * Whether `definePage()` has properties that only exist at runtime, e.g.
+   * `meta` or `props`. {@link removeDefinePage} removes them too.
    */
   hasRemainingProperties: boolean
 }
 
 /**
- * Extracts name, path, and params from definePage(). Those do not require
- * extracting the whole definePage object as a different import
+ * Reads the `name`, `path`, `alias` and `params` of the `definePage()` call
+ * of a page file without running it. Does not read the file system. Invalid
+ * values are ignored with a warning.
+ *
+ * @param code - source of the page file: an SFC or a JS/TS file
+ * @param filename - path of the file, its extension gives the language
+ * @returns the info, or `undefined` if the file has no `definePage()` call
+ * or cannot be parsed. A parse failure warns with `VUE_ROUTER_B0003`
+ * @throws SyntaxError if the argument of `definePage()` is not an object
+ * literal
  */
 export function extractDefinePageInfo(
-  sfcCode: string,
-  id: string
-): DefinePageInfo | null | undefined {
-  if (!sfcCode.includes(MACRO_DEFINE_PAGE)) return
+  code: string,
+  filename: string
+): DefinePageInfo | undefined {
+  if (!code.includes(MACRO_DEFINE_PAGE)) return
 
   let ast: Program | undefined
   let offset: number
   let definePageNodes: CallExpression[]
 
   try {
-    const result = getCodeAst(sfcCode, id)
+    const result = getCodeAst(code, filename)
     ast = result.ast
     offset = result.offset
     definePageNodes = result.definePageNodes
   } catch (error) {
     // Handle any syntax errors or parsing errors gracefully
     diagnostics.VUE_ROUTER_B0003({
-      filename: id,
+      filename,
       message: error instanceof Error ? error.message : 'Unknown error',
     })
     return undefined
@@ -415,7 +501,7 @@ export function extractDefinePageInfo(
     return
   } else if (definePageNodes.length > 1) {
     // ignore the extra calls and keep only the first one instead of crashing
-    diagnostics.VUE_ROUTER_B0020({ filename: id })
+    diagnostics.VUE_ROUTER_B0020({ filename })
   }
 
   const definePageNode = definePageNodes[0]!
@@ -423,13 +509,13 @@ export function extractDefinePageInfo(
   const routeRecord = definePageNode.arguments[0]
   if (!routeRecord) {
     throw new SyntaxError(
-      `In file "${id}": definePage() expects an object expression as its only argument`
+      `In file "${filename}": definePage() expects an object expression as its only argument`
     )
   }
 
   if (routeRecord.type !== 'ObjectExpression') {
     throw new SyntaxError(
-      `In file "${id}": definePage() expects an object expression as its only argument`
+      `In file "${filename}": definePage() expects an object expression as its only argument`
     )
   }
 
@@ -444,22 +530,27 @@ export function extractDefinePageInfo(
           prop.value.type !== 'StringLiteral' &&
           (prop.value.type !== 'BooleanLiteral' || prop.value.value !== false)
         ) {
-          diagnostics.VUE_ROUTER_B0004({ filename: id })
+          diagnostics.VUE_ROUTER_B0004({ filename })
         } else {
           // TODO: why does TS not narrow down the type?
           routeInfo.name = prop.value.value as string | false
         }
       } else if (key === 'path') {
         if (prop.value.type !== 'StringLiteral') {
-          diagnostics.VUE_ROUTER_B0005({ filename: id })
+          diagnostics.VUE_ROUTER_B0005({ filename })
         } else {
           routeInfo.path = prop.value.value
         }
       } else if (key === 'alias') {
-        routeInfo.alias = extractRouteAlias(prop.value, id)
+        routeInfo.alias = extractRouteAlias(prop.value, filename)
       } else if (key === 'params') {
         if (prop.value.type === 'ObjectExpression') {
-          routeInfo.params = extractParamsInfo(prop.value, id, sfcCode, offset)
+          routeInfo.params = extractParamsInfo(
+            prop.value,
+            filename,
+            code,
+            offset
+          )
         }
       } else {
         routeInfo.hasRemainingProperties = true
