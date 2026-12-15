@@ -125,7 +125,8 @@ export function generateRouteRecord({
 
   // we want to skip adding routes that add no options (components, meta, props, etc)
   // that simplifies the generated tree
-  const shouldSkipNode = !isMatchable && !node.meta && !node.hasComponents
+  const shouldSkipNode =
+    !isMatchable && !Object.keys(node.meta).length && !node.hasComponents
 
   let varName: string | null = null
   let recordDeclaration = ''

@@ -180,7 +180,7 @@ export class EditableTreeNode {
    * Meta property of the route as an object. Note this property is readonly and will be serialized as JSON. It won't contain the meta properties defined with `definePage()` as it could contain expressions **but it does contain the meta properties defined with `<route>` blocks**.
    */
   get meta(): Readonly<RouteMeta> {
-    return this.node.metaAsObject
+    return this.node.meta
   }
 
   /**

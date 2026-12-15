@@ -401,24 +401,12 @@ export class TreeNode {
   }
 
   /**
-   * Returns the meta property as an object.
+   * Static `meta` of the route, from `<route>` blocks and `extendRoute()`.
+   * `meta` in `definePage()` only exists at runtime.
    */
-  get metaAsObject(): Readonly<RouteMeta> {
-    return {
-      ...this.value.overrides.meta,
-    }
-  }
-
-  /**
-   * Returns the JSON string of the meta object of the node. If the meta was overridden, it returns the override. If
-   * there is no override, it returns an empty string.
-   */
-  get meta() {
-    const overrideMeta = this.metaAsObject
-
-    return Object.keys(overrideMeta).length > 0
-      ? JSON.stringify(overrideMeta, null, 2)
-      : ''
+  get meta(): Readonly<RouteMeta> {
+    // copy so mutations do not leak into the cached overrides
+    return { ...this.value.overrides.meta }
   }
 
   /**
