@@ -6,12 +6,16 @@ import { diagnostics } from '../diagnostics'
  * Possible values in normalized {@link LocationQuery}. A key without a value
  * (`?a`) gives an empty string, like `?a=`.
  *
+ * Exported for framework integrations. Does not follow semver.
+ *
  * @internal
  */
 export type LocationQueryValue = string
 
 /**
  * Possible values when defining a query. `undefined` allows to remove a value.
+ *
+ * Exported for framework integrations. Does not follow semver.
  *
  * @internal
  */
@@ -22,7 +26,9 @@ export type LocationQueryValueRaw = LocationQueryValue | number | undefined
  * Every present key has a non empty array value. `?a` and `?a=` give
  * `{ a: [''] }`.
  *
- * @public
+ * Exported for framework integrations. Does not follow semver.
+ *
+ * @internal
  */
 export type LocationQuery = Record<string, LocationQueryValue[] | undefined>
 
@@ -31,7 +37,9 @@ export type LocationQuery = Record<string, LocationQueryValue[] | undefined>
  * {@link Router.push} and {@link Router.replace} or anywhere when creating a
  * {@link RouteLocationRaw}
  *
- * @public
+ * Exported for framework integrations. Does not follow semver.
+ *
+ * @internal
  */
 export type LocationQueryRaw = Record<
   string | number,
@@ -42,6 +50,8 @@ export type LocationQueryRaw = Record<
  * Transforms a queryString into a {@link LocationQuery} object. Accept both, a
  * version with the leading `?` and without. Uses `Object.create(null)` so the
  * returned object cannot be exploited via prototype pollution.
+ *
+ * Exported for framework integrations. Does not follow semver.
  *
  * @internal
  *
@@ -72,6 +82,10 @@ export function experimental_parseQuery(search: string): LocationQuery {
  *
  * FIXME: remove the wrapping once only arrays are accepted in
  * {@link LocationQueryRaw}.
+ *
+ * Exported for framework integrations. Does not follow semver.
+ *
+ * @internal
  *
  * @param query - query object to normalize
  * @returns a normalized query object

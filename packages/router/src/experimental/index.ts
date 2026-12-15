@@ -187,6 +187,16 @@ export {
   experimental_stringifyURL as _stringifyURL,
 } from './location'
 export {
+  experimental_parseQuery as _parseQuery,
+  experimental_normalizeQuery as _normalizeQuery,
+  type LocationQuery as _LocationQuery,
+  type LocationQueryRaw as _LocationQueryRaw,
+  type LocationQueryValue as _LocationQueryValue,
+  type LocationQueryValueRaw as _LocationQueryValueRaw,
+} from './query'
+// the classic stringifyQuery already handles experimental queries
+export { stringifyQuery as _stringifyQuery } from '../query'
+export {
   encodePath as _encodePath,
   encodeParam as _encodeParam,
   encodeQueryKey as _encodeQueryKey,
