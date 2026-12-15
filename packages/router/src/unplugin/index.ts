@@ -65,6 +65,12 @@ export type {
   ParamParserRegistry,
 } from './codegen/generateParamParsers'
 export { generateRouteTypes } from './codegen/generateDTS'
+export { extractDefinePageInfo, removeDefinePage } from './core/definePage'
+export type {
+  DefinePageInfo,
+  RemoveDefinePageOptions,
+  RemoveDefinePageResult,
+} from './core/definePage'
 export type { GenerateRouteTypesOptions } from './codegen/generateDTS'
 export { comparePathScore } from '../experimental/route-resolver/matchers/path-score'
 

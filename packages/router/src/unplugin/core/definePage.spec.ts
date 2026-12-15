@@ -1,6 +1,10 @@
 import type { TransformResult } from 'vite'
 import { expect, describe, it } from 'vitest'
-import { definePageTransform, extractDefinePageInfo } from './definePage'
+import {
+  definePageTransform,
+  extractDefinePageInfo,
+  removeDefinePage,
+} from './definePage'
 import { ts } from '../utils'
 import { TreeNodeValueStatic, isTreeParamOptional } from './treeNodeValue'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -25,35 +29,26 @@ const b = 1
 
 describe('definePage', () => {
   mockWarn()
-  it('removes definePage', async () => {
-    const result = (await definePageTransform({
-      code: sampleCode,
-      id: 'src/pages/basic.vue',
-    })) as Exclude<TransformResult, string>
+  it('removes definePage', () => {
+    const result = removeDefinePage(sampleCode, 'src/pages/basic.vue')
 
-    expect(result).toHaveProperty('code')
     expect(result?.code).toMatchSnapshot()
   })
 
   describe('sourcemap option', () => {
-    it('generates a sourcemap by default', async () => {
-      const result = (await definePageTransform({
-        code: sampleCode,
-        id: 'src/pages/basic.vue',
-      })) as Exclude<TransformResult, string>
+    it('generates a sourcemap by default', () => {
+      const result = removeDefinePage(sampleCode, 'src/pages/basic.vue')
 
-      expect(result.map).toBeTruthy()
+      expect(result?.map).toBeTruthy()
     })
 
-    it('skips the sourcemap when sourcemap is false', async () => {
-      const result = (await definePageTransform({
-        code: sampleCode,
-        id: 'src/pages/basic.vue',
+    it('skips the sourcemap when sourcemap is false', () => {
+      const result = removeDefinePage(sampleCode, 'src/pages/basic.vue', {
         sourcemap: false,
-      })) as Exclude<TransformResult, string>
+      })
 
-      expect(result.code).toBeTruthy()
-      expect(result.map).toBeNull()
+      expect(result?.code).toBeTruthy()
+      expect(result?.map).toBeNull()
     })
 
     it('skips the sourcemap when extracting definePage', async () => {
