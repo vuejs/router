@@ -212,6 +212,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: (p: { group: string }) =>
         `Rename the group file to "${p.group}/_parent.vue" so only its children are matched.`,
     },
+    VUE_ROUTER_B0038: {
+      why: (p: { path: string }) =>
+        `The route "${p.path}" has a \`props\` that is not \`true\` or \`false\`. It is ignored.`,
+      fix: 'Use a `props` function or object in definePage(), or set `props` to `true` or `false`.',
+    },
 
     // --- codegen/generateReplacedFilesWarnings.ts ---
     VUE_ROUTER_B0032: {

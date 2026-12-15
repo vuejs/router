@@ -366,6 +366,15 @@ export class TreeNode {
   }
 
   /**
+   * Static `props` of each view, e.g. `{ default: true }`. Set with `props`
+   * in `definePage()`, in a `<route>` block, or in `extendRoute()`. A value
+   * set in `extendRoute()` applies to all the views.
+   */
+  get props(): Record<string, boolean> {
+    return this.value.viewProps
+  }
+
+  /**
    * Object of components (filepaths) for this node.
    */
   get components() {
@@ -778,6 +787,29 @@ export class RouteTree {
         }
       }
     }
+  }
+
+  /**
+   * Names of the params passed as props to the page file `filePath`. Empty
+   * unless the view of the file has `props: true`. Includes the params of the
+   * children of the route because they render inside the page.
+   *
+   * @param filePath - file path of the page
+   */
+  getRoutePropNames(filePath: string): string[] {
+    const names = new Set<string>()
+    // extendRoute() can render the same file in other routes
+    for (const node of this.root.getChildrenDeep()) {
+      for (const [view, component] of node.value.components) {
+        if (component !== filePath || !node.props[view]) continue
+        for (const route of [node, ...node.getChildrenDeep()]) {
+          for (const param of route.params) {
+            names.add(param.paramName)
+          }
+        }
+      }
+    }
+    return Array.from(names)
   }
 
   /**

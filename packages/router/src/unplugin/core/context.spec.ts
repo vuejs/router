@@ -186,6 +186,7 @@ describe('createRoutesContext', () => {
       await setup({ 'users.vue': page(), 'users/index.vue': page('{}') })
       const parent = await loadPage('users.vue')
       await writePage('users.vue', page('{}'))
+      await emit('change', parent)
       await loadPage('users.vue')
 
       const child = await writePage('users/[id].vue', page('{}'))

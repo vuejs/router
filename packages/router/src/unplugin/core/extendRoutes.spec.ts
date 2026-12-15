@@ -1,5 +1,5 @@
 import { expect, describe, it } from 'vitest'
-import { createRootTreeNode, RouteTree } from './tree'
+import { createRootTreeNode, createRouteTree, RouteTree } from './tree'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import { EditableTreeNode } from './extendRoutes'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -219,6 +219,18 @@ describe('EditableTreeNode', () => {
         root.children.map(child => [child.fullPath, child.component])
       ).toEqual([['/home', 'pages/index.vue']])
     })
+  })
+
+  it('sets the props of all the views over the files', () => {
+    const tree = createRouteTree()
+    const node = tree.insert('users', 'users.vue')
+    tree.insert('users@aside', 'users@aside.vue')
+    node.setCustomRouteBlock('users.vue', { props: true })
+    const route = new EditableTreeNode(node)
+
+    route.props = false
+
+    expect(route.props).toEqual({ default: false, aside: false })
   })
 
   it('names an inserted index path like any static path', () => {

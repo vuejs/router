@@ -122,12 +122,13 @@ export function mergeRouteRecord(
 /**
  * Merges the `definePage()` data of each view into a route record of the
  * experimental router. The `meta` of all pages is merged and the `props` of a
- * page only apply to its view. Expects `name`, `path`, `alias`, and `params`
- * to be removed at build time.
+ * page only apply to its view. A static `props` of a view wins. Expects
+ * `name`, `path`, `alias`, `params`, and a literal `props` to be removed at
+ * build time.
  *
  * @internal
  *
- * @param record - route record generated from the file structure, without `props`
+ * @param record - route record generated from the file structure
  * @param pages - `definePage()` data, indexed by view name
  * @returns the merged route record
  */
@@ -137,12 +138,13 @@ export function mergeRouteRecordViews<TRecord extends object>(
 ): TRecord {
   const r = record as { meta?: object; props?: Record<string, unknown> }
   const meta = assign({}, r.meta)
-  const props: Record<string, unknown> = {}
+  // static props (e.g. set in extendRoute()) win
+  const props: Record<string, unknown> = assign({}, r.props)
   for (const view in pages) {
     const page = pages[view]!
     assign(r, page)
     assign(meta, page.meta)
-    props[view] = page.props
+    props[view] ??= page.props
   }
   r.meta = meta
   r.props = props

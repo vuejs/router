@@ -203,6 +203,22 @@ export class EditableTreeNode {
   }
 
   /**
+   * `props` of each view, e.g. `{ default: true }`.
+   */
+  get props(): Readonly<Record<string, boolean>> {
+    return this.node.props
+  }
+
+  /**
+   * Pass the params as props to all the views of the route (`true`), or no
+   * props (`false`). Takes precedence over `props` in `definePage()` and in
+   * `<route>` blocks.
+   */
+  set props(props: boolean) {
+    this.node.value.setEditOverride('props', props)
+  }
+
+  /**
    * Path of the route without parent paths.
    */
   get path() {

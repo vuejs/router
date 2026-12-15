@@ -688,3 +688,84 @@ describe('generated dynamic resolver', () => {
     })
   })
 })
+
+describe('generated route props', () => {
+  mockWarn()
+
+  function createResolver(
+    tree: TreeNode,
+    globals: Record<string, unknown> = {}
+  ) {
+    const options = resolveOptions({ resolver: 'dynamic' })
+    const code = generateRouteResolver(
+      tree,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const scope = {
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathDynamic,
+      MatcherPatternPathStatic,
+      _mergeRouteRecordViews: experimental._mergeRouteRecordViews,
+      ...globals,
+    }
+    return new Function(...Object.keys(scope), code)(
+      ...Object.values(scope)
+    ) as ReturnType<typeof createDynamicResolver>
+  }
+
+  it('passes the params as props with <route>{ "props": true }', () => {
+    const tree = createRootTreeNode(resolveOptions({ resolver: 'dynamic' }))
+    tree
+      .insert('users/[id]', 'users/[id].vue')
+      .setCustomRouteBlock('users/[id].vue', { props: true })
+
+    expect(createResolver(tree).resolve('/users/1').matched[0]!.props).toEqual({
+      default: true,
+    })
+  })
+
+  it('lets an extendRoute() edit win over a props function of definePage()', () => {
+    const tree = createRootTreeNode(resolveOptions({ resolver: 'dynamic' }))
+    const node = tree.insert('users/[id]', 'users/[id].vue')
+    // definePage({ props: to => to.params })
+    node.setDefinePageImport('users/[id].vue', true)
+    new EditableTreeNode(node).props = false
+
+    const resolver = createResolver(tree, {
+      _definePage_default_0: { props: (to: unknown) => to },
+    })
+
+    expect(resolver.resolve('/users/1').matched[0]!.props).toEqual({
+      default: false,
+    })
+  })
+
+  it('warns about a props that is not a boolean', () => {
+    const tree = createRootTreeNode(resolveOptions({ resolver: 'dynamic' }))
+    tree
+      .insert('users', 'users.vue')
+      .setCustomRouteBlock('users.vue', { props: { a: 1 } })
+
+    expect(createResolver(tree).resolve('/users').matched[0]!.props).toEqual({})
+    expect('VUE_ROUTER_B0038').toHaveBeenWarned()
+  })
+
+  it('keeps the props function of definePage() without static props', () => {
+    const tree = createRootTreeNode(resolveOptions({ resolver: 'dynamic' }))
+    tree
+      .insert('users/[id]', 'users/[id].vue')
+      .setDefinePageImport('users/[id].vue', true)
+    const props = (to: unknown) => to
+
+    const resolver = createResolver(tree, {
+      _definePage_default_0: { props },
+    })
+
+    expect(resolver.resolve('/users/1').matched[0]!.props).toEqual({
+      default: props,
+    })
+  })
+})
