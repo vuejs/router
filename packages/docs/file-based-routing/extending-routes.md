@@ -200,6 +200,40 @@ tree.clear()
 - `insert(routePath, filePath)` takes the path of the file relative to its pages folder, without the extension. Remove other suffixes, e.g. `.client`, before you insert the file. When files of different folders create the same route, insert only the one to use.
 - `getRouteName`, `pathParser`, `caseSensitive` and `trailingSlash` are the same as the plugin options.
 
+### Reading `definePage()`
+
+[`definePage()`](#definePage-) is read at build time. `extractDefinePageInfo()` reads its `name`, `path`, `alias` and `params` from the source of a page file, and `setCustomRouteBlock()` puts them on the node of the file. Call both again when the file changes:
+
+```ts
+import { extractDefinePageInfo } from 'vue-router/unplugin'
+
+const filePath = '/app/pages/users/[id=int].vue'
+const node = tree.insert('users/[id=int]', filePath)
+const info = extractDefinePageInfo(await readFile(filePath, 'utf8'), filePath)
+// `undefined` (no `definePage()`) removes the previous info of the file
+node.setCustomRouteBlock(filePath, info)
+```
+
+`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. `meta`. These only exist at runtime and are not part of the info.
+
+The page component must not keep the `definePage()` call. Remove it with `removeDefinePage()` in a transform that runs before Vue compiles the file:
+
+```ts
+import { removeDefinePage } from 'vue-router/unplugin'
+
+const plugin = {
+  name: 'remove-define-page',
+  enforce: 'pre',
+  transform(code, id) {
+    if (id.endsWith('.vue')) {
+      return removeDefinePage(code, id)
+    }
+  },
+}
+```
+
+`removeDefinePage(code, filename)` returns `{ code, map }`, or `undefined` if the file has no `definePage()` call. It removes the whole call, including the properties that only exist at runtime. `sourcemap: false` skips the sourcemap (`map` is `null`).
+
 ### Compiling the matchers
 
 Each matchable node gives the `path`, `query` and `hash` matchers of a record for `createFixedResolver()`:
@@ -222,7 +256,7 @@ for (const node of tree.getChildrenDeepSorted()) {
 ```
 
 - `compileTreeNodeMatcher(node)` compiles the path of a node, like `compileFilePathMatcher()`. It uses the `caseSensitive` and `trailingSlash` options of the tree and keeps the native param parsers of the file names, e.g. `[id=int]`.
-- `compileQueryMatcher(node)` and `compileHashMatcher(node)` compile the query params and the hash param of a node, e.g. declared with `addParams()`. They only include the params of the node: the resolver merges the params of the parent records. `default` values are copied as source code: `addParams()` serializes JSON values into code, so defaults cannot refer to bindings of the page file.
+- `compileQueryMatcher(node)` and `compileHashMatcher(node)` compile the query params and the hash param of a node, e.g. declared with `addParams()` or `definePage()`. They only include the params of the node: the resolver merges the params of the parent records. `default` values are copied as source code: `addParams()` serializes JSON values into code, so defaults cannot refer to bindings of the page file.
 - `imports` of each result lists the names to import from `vue-router/experimental`.
 
 ### Custom param parsers
