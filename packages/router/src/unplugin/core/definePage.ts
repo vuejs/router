@@ -282,9 +282,9 @@ export function definePageTransform({
 }
 
 /**
- * Options of {@link transformDefinePageToRuntime}.
+ * Options of {@link transformPageComponent}.
  */
-export interface TransformDefinePageToRuntimeOptions {
+export interface TransformPageComponentOptions {
   /**
    * Names of the params passed as props to the page component, e.g. from
    * `tree.getPropParamNames(filename)`. They are declared in `defineProps()`
@@ -310,24 +310,24 @@ export interface TransformDefinePageToRuntimeOptions {
  *
  * @param code - source of the page file: an SFC or a JS/TS file
  * @param filename - path of the file, its extension gives the language
- * @param options - see {@link TransformDefinePageToRuntimeOptions}
+ * @param options - see {@link TransformPageComponentOptions}
  * @returns the transformed code and its sourcemap, or `undefined` if there
  * is nothing to change or if the file cannot be parsed. A parse failure warns
  * with `VUE_ROUTER_B0001` and leaves the code unchanged, so `undefined` does
  * not mean that the call was removed
  */
-export function transformDefinePageToRuntime(
+export function transformPageComponent(
   code: string,
   filename: string,
-  { routeProps, sourcemap = true }: TransformDefinePageToRuntimeOptions = {}
-): TransformDefinePageToRuntimeResult | undefined {
+  { routeProps, sourcemap = true }: TransformPageComponentOptions = {}
+): TransformPageComponentResult | undefined {
   return stripDefinePage(code, filename, sourcemap, routeProps)
 }
 
 /**
- * Result of {@link transformDefinePageToRuntime}.
+ * Result of {@link transformPageComponent}.
  */
-export interface TransformDefinePageToRuntimeResult {
+export interface TransformPageComponentResult {
   code: string
   /**
    * Sourcemap of the transform. `null` with `sourcemap: false`.
@@ -340,7 +340,7 @@ function stripDefinePage(
   id: string,
   sourcemap: boolean,
   routeProps: string[] = []
-): TransformDefinePageToRuntimeResult | undefined {
+): TransformPageComponentResult | undefined {
   if (!routeProps.length && !code.includes(MACRO_DEFINE_PAGE)) return
 
   let result: ReturnType<typeof getCodeAst>
@@ -382,7 +382,7 @@ function toTransformResult(
   s: MagicString,
   id: string,
   sourcemap: boolean
-): TransformDefinePageToRuntimeResult {
+): TransformPageComponentResult {
   // `s` always changed: `generateTransform()` returns a result
   return sourcemap
     ? generateTransform(s, id)!
@@ -452,7 +452,7 @@ export interface DefinePageInfo {
   props?: boolean
   /**
    * Whether `definePage()` has properties that only exist at runtime, e.g.
-   * `meta` or a `props` function. {@link transformDefinePageToRuntime}
+   * `meta` or a `props` function. {@link transformPageComponent}
    * removes them too.
    */
   hasRemainingProperties: boolean

@@ -228,17 +228,17 @@ node.setCustomRouteBlock(filePath, info)
 
 `node.props` gives the `props` of each view, e.g. `{ default: true }`, to put in the [`props` of the record](../experimental/router-resolver.md#Passing-params-as-props). The `props` of a view comes from its file: `definePage()` or a `<route>` block. A [`props` set in `extendRoute()`](#Extending-routes-in-config) applies to all the views and takes precedence.
 
-The page component must not keep the `definePage()` call. With `props: true`, it must also declare the params as props, or Vue passes them as attrs. `transformDefinePageToRuntime()` does both in a transform that runs before Vue compiles the file:
+The page component must not keep the `definePage()` call. With `props: true`, it must also declare the params as props, or Vue passes them as attrs. `transformPageComponent()` does both in a transform that runs before Vue compiles the file:
 
 ```ts
-import { transformDefinePageToRuntime } from 'vue-router/unplugin'
+import { transformPageComponent } from 'vue-router/unplugin'
 
 const plugin = {
   name: 'define-page',
   enforce: 'pre',
   transform(code, id) {
     if (tree.getChild(id)) {
-      return transformDefinePageToRuntime(code, id, {
+      return transformPageComponent(code, id, {
         routeProps: tree.getPropParamNames(id),
       })
     }
@@ -248,7 +248,7 @@ const plugin = {
 
 `tree.getPropParamNames(filePath)` returns the names of the params of the routes that render the file and of their children. It returns `[]` if the view of the file does not have `props: true`. Params of other files change these names, e.g. a new child page `users/[id]/[tab].vue`. Compare them before and after each change, and reload the pages whose names changed.
 
-`transformDefinePageToRuntime(code, filename, options)` returns `{ code, map }`, or `undefined` if there is nothing to change or if it cannot parse the file. A parse error warns (`VUE_ROUTER_B0001`) and leaves the code unchanged, so `undefined` does not mean that the call was removed. It removes the whole call, including the properties that only exist at runtime. It adds `routeProps` to `defineProps()`, even if the file has no `definePage()` call, and does not change a runtime declaration like `defineProps(['id'])`. `sourcemap: false` skips the sourcemap (`map` is `null`).
+`transformPageComponent(code, filename, options)` returns `{ code, map }`, or `undefined` if there is nothing to change or if it cannot parse the file. A parse error warns (`VUE_ROUTER_B0001`) and leaves the code unchanged, so `undefined` does not mean that the call was removed. It removes the whole call, including the properties that only exist at runtime. It adds `routeProps` to `defineProps()`, even if the file has no `definePage()` call, and does not change a runtime declaration like `defineProps(['id'])`. `sourcemap: false` skips the sourcemap (`map` is `null`).
 
 ### Compiling the matchers
 

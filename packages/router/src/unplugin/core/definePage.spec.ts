@@ -3,7 +3,7 @@ import { expect, describe, it } from 'vitest'
 import {
   definePageTransform,
   extractDefinePageInfo,
-  transformDefinePageToRuntime,
+  transformPageComponent,
 } from './definePage'
 import { ts } from '../utils'
 import { TreeNodeValueStatic, isTreeParamOptional } from './treeNodeValue'
@@ -30,32 +30,22 @@ const b = 1
 describe('definePage', () => {
   mockWarn()
   it('removes definePage', () => {
-    const result = transformDefinePageToRuntime(
-      sampleCode,
-      'src/pages/basic.vue'
-    )
+    const result = transformPageComponent(sampleCode, 'src/pages/basic.vue')
 
     expect(result?.code).toMatchSnapshot()
   })
 
   describe('sourcemap option', () => {
     it('generates a sourcemap by default', () => {
-      const result = transformDefinePageToRuntime(
-        sampleCode,
-        'src/pages/basic.vue'
-      )
+      const result = transformPageComponent(sampleCode, 'src/pages/basic.vue')
 
       expect(result?.map).toBeTruthy()
     })
 
     it('skips the sourcemap when sourcemap is false', () => {
-      const result = transformDefinePageToRuntime(
-        sampleCode,
-        'src/pages/basic.vue',
-        {
-          sourcemap: false,
-        }
-      )
+      const result = transformPageComponent(sampleCode, 'src/pages/basic.vue', {
+        sourcemap: false,
+      })
 
       expect(result?.code).toBeTruthy()
       expect(result?.map).toBeNull()
@@ -303,7 +293,7 @@ definePage({
 
   describe('routeProps option', () => {
     function transformScript(script: string, lang = 'ts') {
-      return transformDefinePageToRuntime(
+      return transformPageComponent(
         `<script setup lang="${lang}">\n${script}\n</script>\n`,
         'src/pages/users/[userId].vue',
         { routeProps: ['userId', 'page'] }

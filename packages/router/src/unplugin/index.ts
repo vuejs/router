@@ -67,12 +67,12 @@ export type {
 export { generateRouteTypes } from './codegen/generateDTS'
 export {
   extractDefinePageInfo,
-  transformDefinePageToRuntime,
+  transformPageComponent,
 } from './core/definePage'
 export type {
   DefinePageInfo,
-  TransformDefinePageToRuntimeOptions,
-  TransformDefinePageToRuntimeResult,
+  TransformPageComponentOptions,
+  TransformPageComponentResult,
 } from './core/definePage'
 export type { GenerateRouteTypesOptions } from './codegen/generateDTS'
 export { comparePathScore } from '../experimental/route-resolver/matchers/path-score'
