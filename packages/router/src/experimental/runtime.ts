@@ -139,7 +139,8 @@ export function mergeRouteRecordViews<TRecord extends object>(
   const r = record as { meta?: object; props?: Record<string, unknown> }
   const meta = assign({}, r.meta)
   // static props (e.g. set in extendRoute()) win
-  const props: Record<string, unknown> = assign({}, r.props)
+  // no prototype: views like `constructor` must not read inherited values
+  const props: Record<string, unknown> = assign(Object.create(null), r.props)
   for (const view in pages) {
     const page = pages[view]!
     assign(r, page)
