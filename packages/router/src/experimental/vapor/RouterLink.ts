@@ -23,7 +23,8 @@ import {
   type LinkActiveState,
   type UseLinkOptions,
 } from '../RouterLink'
-import type { EXPERIMENTAL_Router } from '../router'
+import type { EXPERIMENTAL_RouterOptions } from '../router'
+import type { RouterOptions } from '../../router'
 import { diagnostics } from '../../diagnostics'
 
 const t0 = /*#__PURE__*/ template('<a>', 1)
@@ -55,7 +56,10 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
     }
     // props are reactive: toValue() reads them lazily
     const link = reactive(useLink(props as UseLinkOptions))
-    const { options } = inject(routerKey) as unknown as EXPERIMENTAL_Router
+    // classic or experimental router
+    const { options } = inject(routerKey) as unknown as {
+      options: Partial<RouterOptions & EXPERIMENTAL_RouterOptions>
+    }
 
     const a = t0() as HTMLAnchorElement
     renderEffect(() =>
@@ -67,7 +71,14 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
           onClick: link.navigate,
           class: (options.linkClass || defaultLinkClass)(
             (+link.isActive + +link.isExactActive) as LinkActiveState,
-            props
+            options.linkClass
+              ? props
+              : // classic router: its options are the fallback
+                {
+                  activeClass: props.activeClass ?? options.linkActiveClass,
+                  exactActiveClass:
+                    props.exactActiveClass ?? options.linkExactActiveClass,
+                }
           ),
         },
         attrs,

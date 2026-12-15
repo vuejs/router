@@ -12,6 +12,8 @@ import { RouterLink } from './RouterLink'
 import { RouterView } from './RouterView'
 import { useLink } from '../RouterLink'
 import { compileVapor } from '../../tests/vapor'
+import { createRouter } from '../../router'
+import { createMemoryHistory } from '../../history/memory'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import {
   createLinkTestRouter,
@@ -137,6 +139,27 @@ describe('Vapor RouterLink', () => {
     await go('/about')
     expect(classes('#a')).toEqual(['on'])
     expect(classes('#b')).toEqual(['mine'])
+  })
+
+  it('uses the class options of a classic router', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: Page },
+        { path: '/about', component: Page },
+      ],
+      linkActiveClass: 'on',
+      linkExactActiveClass: 'exact',
+    })
+    const { classes } = await factory(
+      `
+      <RouterLink id="a" to="/about">a</RouterLink>
+      <RouterLink id="b" to="/about" active-class="mine">b</RouterLink>
+    `,
+      { initial: '/about', router: router as any }
+    )
+    expect(classes('#a')).toEqual(['on', 'exact'])
+    expect(classes('#b')).toEqual(['mine', 'exact'])
   })
 
   it('merges the attrs with the rendered a', async () => {
