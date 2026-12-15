@@ -61,6 +61,16 @@ extendRoute(route) {
 }
 ```
 
+`props` passes the params as props to all the views of a route (`true`) or no props (`false`). It takes precedence over `props` in `definePage()` and in `<route>` blocks. Read it to get the `props` of each view, e.g. `{ default: true }`:
+
+```ts
+extendRoute(route) {
+  if (route.fullPath.startsWith('/users')) {
+    route.props = true
+  }
+}
+```
+
 `beforeWriteFiles()` also exposes pass-through route nodes created by folders that only contain child routes. This lets you [configure a parent route without adding a component](./file-based-routing#Configuring-parent-routes-without-a-component), including [route groups](./file-based-routing#Adding-options-to-a-route-group).
 
 ## In-Component Routing
@@ -202,7 +212,7 @@ tree.clear()
 
 ### Reading `definePage()`
 
-[`definePage()`](#definePage-) is read at build time. `extractDefinePageInfo()` reads its `name`, `path`, `alias` and `params` from the source of a page file, and `setCustomRouteBlock()` puts them on the node of the file. Call both again when the file changes:
+[`definePage()`](#definePage-) is read at build time. `extractDefinePageInfo()` reads its `name`, `path`, `alias`, `params` and a literal `props` (`true` or `false`) from the source of a page file, and `setCustomRouteBlock()` puts them on the node of the file. Call both again when the file changes:
 
 ```ts
 import { extractDefinePageInfo } from 'vue-router/unplugin'
@@ -214,25 +224,31 @@ const info = extractDefinePageInfo(await readFile(filePath, 'utf8'), filePath)
 node.setCustomRouteBlock(filePath, info)
 ```
 
-`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. It returns `undefined` if the file has no `definePage()` call or if it cannot parse the file. Only a parse error warns (`VUE_ROUTER_B0003`). `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. `meta`. These only exist at runtime and are not part of the info.
+`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. It returns `undefined` if the file has no `definePage()` call or if it cannot parse the file. Only a parse error warns (`VUE_ROUTER_B0003`). `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. `meta` or a `props` function. These only exist at runtime and are not part of the info.
 
-The page component must not keep the `definePage()` call. Remove it with `removeDefinePage()` in a transform that runs before Vue compiles the file:
+`node.props` gives the `props` of each view, e.g. `{ default: true }`, to put in the [`props` of the record](../experimental/router-resolver.md#Passing-params-as-props). The `props` of a view comes from its file: `definePage()` or a `<route>` block. A [`props` set in `extendRoute()`](#Extending-routes-in-config) applies to all the views and takes precedence.
+
+The page component must not keep the `definePage()` call. With `props: true`, it must also declare the params as props, or Vue passes them as attrs. `transformDefinePageToRuntime()` does both in a transform that runs before Vue compiles the file:
 
 ```ts
-import { removeDefinePage } from 'vue-router/unplugin'
+import { transformDefinePageToRuntime } from 'vue-router/unplugin'
 
 const plugin = {
-  name: 'remove-define-page',
+  name: 'define-page',
   enforce: 'pre',
   transform(code, id) {
-    if (id.endsWith('.vue')) {
-      return removeDefinePage(code, id)
+    if (tree.getChild(id)) {
+      return transformDefinePageToRuntime(code, id, {
+        routeProps: tree.getRoutePropNames(id),
+      })
     }
   },
 }
 ```
 
-`removeDefinePage(code, filename)` returns `{ code, map }`, or `undefined` if the file has no `definePage()` call or if it cannot parse the file. A parse error warns (`VUE_ROUTER_B0001`) and leaves the code unchanged, so `undefined` does not mean that the call was removed. It removes the whole call, including the properties that only exist at runtime. `sourcemap: false` skips the sourcemap (`map` is `null`).
+`tree.getRoutePropNames(filePath)` returns the names of the params of the routes that render the file and of their children. It returns `[]` if the view of the file does not have `props: true`. Params of other files change these names, e.g. a new child page `users/[id]/[tab].vue`. Compare them before and after each change, and reload the pages whose names changed.
+
+`transformDefinePageToRuntime(code, filename, options)` returns `{ code, map }`, or `undefined` if there is nothing to change or if it cannot parse the file. A parse error warns (`VUE_ROUTER_B0001`) and leaves the code unchanged, so `undefined` does not mean that the call was removed. It removes the whole call, including the properties that only exist at runtime. It adds `routeProps` to `defineProps()`, even if the file has no `definePage()` call, and does not change a runtime declaration like `defineProps(['id'])`. `sourcemap: false` skips the sourcemap (`map` is `null`).
 
 ### Compiling the matchers
 
