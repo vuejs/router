@@ -127,6 +127,11 @@ const getLinkActiveState = (
       : 1
 }
 
+// TODO: clean up and simplify when the experimental types are adopted everywhere
+type WithExperimentalMatched<T> = Omit<T, 'matched'> & {
+  matched: Record_[]
+}
+
 /**
  * Returns the class of a {@link RouterLink}. `state` is the active state of
  * the link: `target` is its resolved location and `current` is the route of
@@ -134,8 +139,8 @@ const getLinkActiveState = (
  */
 export type LinkClass = (
   state: LinkActiveState,
-  target: RouteLocationResolved,
-  current: RouteLocationNormalizedLoaded
+  target: WithExperimentalMatched<RouteLocationResolved>,
+  current: WithExperimentalMatched<RouteLocationNormalizedLoaded>
 ) => HTMLAttributes['class']
 
 /**
@@ -281,8 +286,9 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
               onClick: navigate,
               class: (props.linkClass || options.linkClass || defaultLinkClass)(
                 (+active + +exact) as LinkActiveState,
-                r,
-                currentRoute.value
+                // TODO: remove casts with WithExperimentalMatched
+                r as never,
+                currentRoute.value as never
               ),
             },
             children

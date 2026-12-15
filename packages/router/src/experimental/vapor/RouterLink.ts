@@ -77,8 +77,9 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
           onClick: link.navigate,
           class: (props.linkClass || routerLinkClass)(
             (+link.isActive + +link.isExactActive) as LinkActiveState,
-            link.route,
-            currentRoute.value
+            // TODO: remove casts with WithExperimentalMatched
+            link.route as never,
+            currentRoute.value as never
           ),
         },
         attrs,
