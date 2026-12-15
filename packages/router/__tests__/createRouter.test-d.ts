@@ -77,15 +77,6 @@ describe('createRouter', () => {
     })
   })
 
-  it('rejects isLinkActive', () => {
-    createRouter({
-      history: createMemoryHistory(),
-      routes: [],
-      // @ts-expect-error: only for the experimental router
-      isLinkActive: () => 0,
-    })
-  })
-
   it('rejects linkClass', () => {
     createRouter({
       history: createMemoryHistory(),

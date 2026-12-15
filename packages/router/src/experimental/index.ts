@@ -30,15 +30,9 @@ export {
 
 export { createNavigationHistory } from '../history/navigation'
 
-export {
-  RouterLink,
-  useLink,
-  isLinkActiveByRecords,
-  defaultLinkClass,
-} from './RouterLink'
+export { RouterLink, useLink } from './RouterLink'
 export type {
   _RouterLinkI,
-  IsLinkActive,
   LinkClass,
   LinkActiveState,
   RouterLinkProps,

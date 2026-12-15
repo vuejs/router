@@ -51,7 +51,7 @@ import type {
   RouteMeta,
 } from '../types'
 import { useCallbacks } from '../utils/callbacks'
-import type { IsLinkActive, LinkClass } from './RouterLink'
+import type { LinkClass } from './RouterLink'
 import {
   createReactiveRoute,
   isSameRouteLocation,
@@ -445,29 +445,11 @@ export interface EXPERIMENTAL_RouterOptions extends EXPERIMENTAL_RouterOptions_B
   parseQuery?: typeof experimental_parseQuery
 
   /**
-   * Computes the active state of {@link RouterLink} and `useLink()`: `0` is
-   * inactive, `1` is active, `2` is exact active. Defaults to
-   * {@link isLinkActiveByRecords}.
-   *
-   * @example
-   * ```js
-   * createRouter({
-   *   // compare the paths
-   *   isLinkActive: (target, current) =>
-   *     current.path === target.path
-   *       ? 2
-   *       : current.path.startsWith(target.path + '/')
-   *         ? 1
-   *         : 0,
-   * })
-   * ```
-   */
-  isLinkActive?: IsLinkActive
-
-  /**
-   * Computes the class of {@link RouterLink} from its active state (see
-   * {@link EXPERIMENTAL_RouterOptions.isLinkActive}) and its props. Defaults
-   * to {@link defaultLinkClass}.
+   * Computes the class of {@link RouterLink}. It receives the active state of
+   * the link (`0` is inactive, `1` is active, `2` is exact active), the
+   * resolved target, and the current route. The `linkClass` prop of a link
+   * replaces it. Defaults to `router-link-active` and
+   * `router-link-exact-active`.
    *
    * @example
    * ```js

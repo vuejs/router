@@ -13,16 +13,18 @@ import {
 import { routerKey } from '../../injectionSymbols'
 import type { RouteLocationRaw } from '../../typed-routes'
 import {
-  type RouterLinkProps,
   type RouterLinkPropsTyped,
   type RouterLinkSlotScope,
 } from '../../RouterLink'
 import {
   useLink,
-  defaultLinkClass,
+  createLinkClass,
   type LinkActiveState,
+  type LinkClass,
+  type RouterLinkProps,
   type UseLinkOptions,
 } from '../RouterLink'
+import { routerViewLocationKey } from '../../injectionSymbols'
 import type { EXPERIMENTAL_RouterOptions } from '../router'
 import type { RouterOptions } from '../../router'
 import { diagnostics } from '../../diagnostics'
@@ -39,8 +41,7 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
       required: true,
     },
     replace: Boolean,
-    activeClass: String,
-    exactActiveClass: String,
+    linkClass: Function as PropType<LinkClass>,
     ariaCurrentValue: {
       type: String as PropType<RouterLinkProps['ariaCurrentValue']>,
       default: 'page',
@@ -60,6 +61,11 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
     const { options } = inject(routerKey) as unknown as {
       options: Partial<RouterOptions & EXPERIMENTAL_RouterOptions>
     }
+    const currentRoute = inject(routerViewLocationKey)!
+    // classic router: its class options are the fallback
+    const routerLinkClass =
+      options.linkClass ||
+      createLinkClass(options.linkActiveClass, options.linkExactActiveClass)
 
     const a = t0() as HTMLAnchorElement
     renderEffect(() =>
@@ -69,16 +75,10 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
           href: link.href,
           // a user `onClick` is merged: both are called
           onClick: link.navigate,
-          class: (options.linkClass || defaultLinkClass)(
+          class: (props.linkClass || routerLinkClass)(
             (+link.isActive + +link.isExactActive) as LinkActiveState,
-            options.linkClass
-              ? props
-              : // classic router: its options are the fallback
-                {
-                  activeClass: props.activeClass ?? options.linkActiveClass,
-                  exactActiveClass:
-                    props.exactActiveClass ?? options.linkExactActiveClass,
-                }
+            link.route,
+            currentRoute.value
           ),
         },
         attrs,
@@ -103,7 +103,7 @@ export const RouterLink: RouterLinkI = RouterLinkImpl as any
  */
 interface RouterLinkI {
   new (): {
-    $props: Omit<RouterLinkPropsTyped<false>, 'custom'>
+    $props: Omit<RouterLinkPropsTyped<false, RouterLinkProps>, 'custom'>
     $slots: {
       default?: (scope: RouterLinkSlotScope) => Block
     }

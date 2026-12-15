@@ -346,21 +346,23 @@ export const RouterLink: _RouterLinkI = RouterLinkImpl as any
 /**
  * @internal
  */
-type _RouterLinkPropsTypedBase = AllowedComponentProps &
+type _RouterLinkPropsTypedBase<Props> = AllowedComponentProps &
   ComponentCustomProps &
   VNodeProps &
-  RouterLinkProps
+  Props
 
 /**
  * @internal
  */
-export type RouterLinkPropsTyped<Custom extends boolean | undefined> =
-  Custom extends true
-    ? _RouterLinkPropsTypedBase & { custom: true }
-    : _RouterLinkPropsTypedBase & { custom?: false | undefined } & Omit<
-          AnchorHTMLAttributes,
-          'href'
-        >
+export type RouterLinkPropsTyped<
+  Custom extends boolean | undefined,
+  Props = RouterLinkProps,
+> = Custom extends true
+  ? _RouterLinkPropsTypedBase<Props> & { custom: true }
+  : _RouterLinkPropsTypedBase<Props> & { custom?: false | undefined } & Omit<
+        AnchorHTMLAttributes,
+        'href'
+      >
 
 /**
  * Typed version of the `RouterLink` component. Its generic defaults to the typed router, so it can be inferred

@@ -237,11 +237,17 @@ With `props: true`, the plugin also adds the params of the route to the type of 
 
 ## Active links
 
-`<RouterLink>` and `useLink()` compare the target of the link with the current route. The result is one of three states: inactive, active (`router-link-active`), or exact active (`router-link-active` and `router-link-exact-active`). See [Active links](../guide/essentials/active-links.md) for how to style them, and [Classes](#Classes) to change the classes.
+`<RouterLink>` and `useLink()` compare the target of a link with the current route. The result has three states:
+
+- `0`: **inactive**.
+- `1`: **active**. The link gets `router-link-active`.
+- `2`: **exact active**. The link gets `router-link-active`, `router-link-exact-active`, and `aria-current="page"`.
+
+You can change the [classes](#Classes) and [`aria-current`](#aria-current) of each state, or replace the states with your own rules.
 
 ### Default behavior
 
-By default, links compare the matched route records, not the paths. Consider these pages:
+Links compare the matched route records, not the paths. Consider these pages:
 
 ```text
 src/pages/
@@ -265,49 +271,20 @@ A link is **exact active** when it matches the last record of the current route 
 
 The params include the query and hash params that the route declares with [param parsers](./param-parsers.md). Other query values and the hash are not compared. An alias and its original record are the same record, and a `redirect` is not followed.
 
-### Custom comparison
-
-Use the `isLinkActive` option to change how all links compare. It receives the resolved target of the link and the current route, and returns `0` (inactive), `1` (active), or `2` (exact active). For example, to compare the paths:
-
-```ts
-const router = experimental_createRouter({
-  // ...
-  isLinkActive: (target, current) =>
-    current.path === target.path
-      ? 2
-      : current.path.startsWith(target.path + '/')
-        ? 1
-        : 0,
-})
-```
-
-With this function, a link to `/users` is also active on `/users/create`.
-
-The default function is exported as `isLinkActiveByRecords()`. Call it to add rules to the default behavior. For example, to also compare the query values of the link:
-
-```ts
-import {
-  experimental_createRouter,
-  isLinkActiveByRecords,
-} from 'vue-router/experimental'
-
-const router = experimental_createRouter({
-  // ...
-  isLinkActive: (target, current) =>
-    Object.keys(target.query).every(
-      key =>
-        JSON.stringify(target.query[key]) === JSON.stringify(current.query[key])
-    )
-      ? isLinkActiveByRecords(target, current)
-      : 0,
-})
-```
-
-With this function, a link to `/about?tab=info` is not active on `/about?tab=team`. A link to `/about` has no query, so it stays active on both. `JSON.stringify()` compares the [query arrays](#Query-values-are-arrays) by value, so `['a', 'b']` does not match `['a,b']`.
-
 ### Classes
 
-The experimental router replaces the `linkActiveClass` and `linkExactActiveClass` options with one `linkClass` function. It receives the state of the link (`0`, `1`, or `2`) and its props, and returns any [class value](https://vuejs.org/guide/essentials/class-and-style.html). For example, to also style inactive links:
+The `linkClass` option computes the class of all links. It receives the state of the link, the resolved target of the link, and the current route, and returns any [class value](https://vuejs.org/guide/essentials/class-and-style.html). It replaces the `linkActiveClass` and `linkExactActiveClass` options and the `active-class` and `exact-active-class` props:
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkActiveClass: 'active', // [!code --]
+  linkExactActiveClass: 'exact-active', // [!code --]
+  linkClass: state => ({ active: state > 0, 'exact-active': state > 1 }), // [!code ++]
+})
+```
+
+Use the state to style each state differently, including inactive links:
 
 ```ts
 const router = experimental_createRouter({
@@ -317,34 +294,62 @@ const router = experimental_createRouter({
 })
 ```
 
-The function replaces the default classes, and it decides how to use the `active-class` and `exact-active-class` props of each link. The default function, `defaultLinkClass()`, uses the props, or `router-link-active` and `router-link-exact-active`. To change the default class names, like `linkActiveClass` and `linkExactActiveClass` did:
+Ignore the state and compare `target` and `current` to use your own rules. For example, to compare the paths, so that a link to `/users` is also active on `/users/create`:
 
 ```ts
 const router = experimental_createRouter({
   // ...
-  linkActiveClass: 'active', // [!code --]
-  linkExactActiveClass: 'exact-active', // [!code --]
-  linkClass: (state, props) => ({
-    // [!code ++]
-    [props.activeClass ?? 'active']: state > 0, // [!code ++]
-    [props.exactActiveClass ?? 'exact-active']: state > 1, // [!code ++]
-  }), // [!code ++]
+  linkClass: (_state, target, current) =>
+    current.path === target.path
+      ? 'router-link-active router-link-exact-active'
+      : current.path.startsWith(target.path + '/')
+        ? 'router-link-active'
+        : null,
 })
+```
+
+The `link-class` prop replaces the `linkClass` option for one link:
+
+```vue-html
+<RouterLink to="/" :link-class="state => state > 1 ? 'underline' : null">
+  Home
+</RouterLink>
+```
+
+### `aria-current`
+
+An exact active link gets `aria-current="page"`. The `aria-current-value` prop changes the value. To use your own rules, set the attribute yourself: it replaces the default one, and `undefined` removes it. For example, to also mark the active links:
+
+```vue
+<script setup lang="ts">
+import { useLink } from 'vue-router/experimental'
+
+const { isActive, isExactActive } = useLink({ to: '/users' })
+</script>
+
+<template>
+  <RouterLink
+    to="/users"
+    :aria-current="isExactActive ? 'page' : isActive ? 'true' : undefined"
+  >
+    Users
+  </RouterLink>
+</template>
 ```
 
 ### Performance
 
-On each navigation, every link calls `isLinkActive` again. The default function costs very little next to the update of the links themselves. A custom function only needs to avoid expensive work, like calling `router.resolve()`. Compare the properties of `target` and `current` instead. For example, to mark the links of the current section with a `section` [meta field](../guide/advanced/meta.md):
+On each navigation, every link calls `linkClass` again. A custom function only needs to avoid expensive work, like calling `router.resolve()`. Compare the properties of `target` and `current` instead. For example, to style the links of the current section with a `section` [meta field](../guide/advanced/meta.md):
 
 ```ts
 const router = experimental_createRouter({
   // ...
-  isLinkActive: (target, current) =>
-    target.path === current.path
-      ? 2
-      : target.meta.section && target.meta.section === current.meta.section
-        ? 1
-        : 0,
+  linkClass: (state, target, current) => ({
+    'router-link-active':
+      state > 0 ||
+      (!!target.meta.section && target.meta.section === current.meta.section),
+    'router-link-exact-active': state > 1,
+  }),
 })
 ```
 

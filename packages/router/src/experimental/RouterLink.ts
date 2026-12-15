@@ -20,7 +20,8 @@ import {
   shouldHandleLinkClick,
   includesParams,
   preferSingleVNode,
-  type RouterLinkProps,
+  type RouterLinkOptions,
+  type RouterLinkProps as ClassicRouterLinkProps,
   type RouterLinkPropsTyped,
   type RouterLinkSlotScope,
   type UseLinkDevtoolsContext,
@@ -37,11 +38,33 @@ import type {
   EXPERIMENTAL_RouteRecordNormalized,
 } from './router'
 
-export type {
-  RouterLinkI as _RouterLinkI,
-  RouterLinkProps,
-  RouterLinkSlotScope,
-  UseLinkReturn,
+export type { RouterLinkI as _RouterLinkI, RouterLinkSlotScope, UseLinkReturn }
+
+/**
+ * Props of the experimental {@link RouterLink}.
+ */
+export interface RouterLinkProps extends RouterLinkOptions {
+  /**
+   * Whether RouterLink should not wrap its content in an `a` tag. Useful when
+   * using `v-slot` to create a custom RouterLink
+   */
+  custom?: boolean
+  /**
+   * Computes the class of this link. Replaces the `linkClass` option of the
+   * router.
+   */
+  linkClass?: LinkClass
+  /**
+   * Value passed to the attribute `aria-current` when the link is exact active.
+   *
+   * @defaultValue `'page'`
+   */
+  ariaCurrentValue?: ClassicRouterLinkProps['ariaCurrentValue']
+  /**
+   * Pass the returned promise of `router.push()` to
+   * `document.startViewTransition()` if supported.
+   */
+  viewTransition?: boolean
 }
 
 /**
@@ -70,20 +93,15 @@ const indexOfRecord = (matched: Record_[], record: Record_) =>
 export type LinkActiveState = 0 | 1 | 2
 
 /**
- * Compares the `target` of a link to the `current` route.
+ * The link is active if its last route record is in the current matched
+ * records and the current params include its params. It is exact active if
+ * that record is the last one and the params are the same. A link to an index
+ * child is active through its parent.
  */
-export type IsLinkActive = (
+const getLinkActiveState = (
   target: RouteLocation,
   current: RouteLocationNormalizedLoaded
-) => LinkActiveState
-
-/**
- * Default {@link IsLinkActive}. The link is active if its last route record
- * is in the current matched records and the current params include its
- * params. It is exact active if that record is the last one and the params
- * are the same. A link to an index child is active through its parent.
- */
-export const isLinkActiveByRecords: IsLinkActive = (target, current) => {
+): LinkActiveState => {
   const matched = target.matched as unknown as Record_[]
   const currentMatched = current.matched as unknown as Record_[]
   const record = matched.at(-1)
@@ -109,28 +127,34 @@ export const isLinkActiveByRecords: IsLinkActive = (target, current) => {
 }
 
 /**
- * Returns the class of a {@link RouterLink} from its active state and its
- * props.
+ * Returns the class of a {@link RouterLink}. `state` is the active state of
+ * the link: `target` is its resolved location and `current` is the route of
+ * the closest `RouterView`.
  */
 export type LinkClass = (
   state: LinkActiveState,
-  props: Pick<RouterLinkProps, 'activeClass' | 'exactActiveClass'>
+  target: RouteLocation,
+  current: RouteLocationNormalizedLoaded
 ) => HTMLAttributes['class']
 
 /**
- * Default {@link LinkClass}. Adds `router-link-active` and
- * `router-link-exact-active`, or the `activeClass` and `exactActiveClass`
- * props of the link.
+ * Creates a {@link LinkClass} that adds `active` to active links and `exact`
+ * to exact active links.
+ *
+ * @internal
  */
-export const defaultLinkClass: LinkClass = (state, props) => ({
-  [props.activeClass ?? 'router-link-active']: state > 0,
-  [props.exactActiveClass ?? 'router-link-exact-active']: state > 1,
-})
+export const createLinkClass =
+  (
+    active = 'router-link-active',
+    exact = 'router-link-exact-active'
+  ): LinkClass =>
+  state => ({ [active]: state > 0, [exact]: state > 1 })
+
+const defaultLinkClass = /*#__PURE__*/ createLinkClass()
 
 /**
  * Returns the behavior of a {@link RouterLink} without the rendering part.
- * Active states compare against the route of the closest `RouterView` with
- * the `isLinkActive` option of the router.
+ * Active states compare against the route of the closest `RouterView`.
  */
 export function useLink(options: UseLinkOptions): UseLinkReturn {
   const router = inject(routerKey) as unknown as EXPERIMENTAL_Router
@@ -145,10 +169,7 @@ export function useLink(options: UseLinkOptions): UseLinkReturn {
   })
 
   const state = computed(() =>
-    (router.options.isLinkActive || isLinkActiveByRecords)(
-      route.value,
-      currentRoute.value
-    )
+    getLinkActiveState(route.value, currentRoute.value)
   )
 
   const isActive = computed(() => state.value > 0)
@@ -212,9 +233,8 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
       required: true,
     },
     replace: Boolean,
-    activeClass: String,
-    exactActiveClass: String,
     custom: Boolean,
+    linkClass: Function as PropType<LinkClass>,
     ariaCurrentValue: {
       type: String as PropType<RouterLinkProps['ariaCurrentValue']>,
       default: 'page',
@@ -233,6 +253,7 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
       props as UseLinkOptions
     )
     const { options } = inject(routerKey) as unknown as EXPERIMENTAL_Router
+    const currentRoute = inject(routerViewLocationKey)!
 
     return () => {
       const r = route.value
@@ -257,9 +278,10 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
               'aria-current': exact ? props.ariaCurrentValue : null,
               href: r.href,
               onClick: navigate,
-              class: (options.linkClass || defaultLinkClass)(
+              class: (props.linkClass || options.linkClass || defaultLinkClass)(
                 (+active + +exact) as LinkActiveState,
-                props
+                r,
+                currentRoute.value
               ),
             },
             children
@@ -281,7 +303,7 @@ export const RouterLink: RouterLinkI = RouterLinkImpl as any
  */
 interface RouterLinkI {
   new <Custom extends boolean | undefined = boolean | undefined>(): {
-    $props: RouterLinkPropsTyped<Custom>
+    $props: RouterLinkPropsTyped<Custom, RouterLinkProps>
     $slots: {
       default?: (scope: RouterLinkSlotScope) => VNode[]
     }

@@ -15,7 +15,7 @@ import type { EXPERIMENTAL_RouterOptions } from '../experimental/router'
 
 export type LinkTestRouterOptions = Pick<
   EXPERIMENTAL_RouterOptions,
-  'isLinkActive' | 'linkClass'
+  'linkClass'
 >
 
 /**
