@@ -31,7 +31,7 @@ Use the route map from the audit. Move each component to `src/pages/`:
 | --------------------------------------------- | ----------------------------------------------- |
 | `/`                                           | `index.vue`                                     |
 | `/about`                                      | `about.vue`                                     |
-| `/users` layout with `children`               | `users.vue` + `users/index.vue`                 |
+| `/users` layout with `children`               | `users/_parent.vue` + `users/index.vue`         |
 | `/users/:id`                                  | `users/[id].vue`                                |
 | `/users/:id?`                                 | `users/[[id]].vue`                              |
 | `/files/:path+`                               | `files/[path]+.vue`                             |
@@ -46,7 +46,7 @@ Use the route map from the audit. Move each component to `src/pages/`:
 Notes:
 
 - The catch-all param gets the file name: `route.params.path`, not `pathMatch`.
-- A route from `_parent.vue` has no name. A sibling `users.vue` gets a name. Do not create both (`B0032`).
+- Prefer `users/_parent.vue` to a sibling `users.vue`: a route from `_parent.vue` has no name, so nobody can navigate to an empty layout. Do not create both (`B0032`).
 - The default name is the file path, for example `/users/[id]`. To keep the old names, use `definePage({ name: 'user' })`. Or keep the generated names and fix the `push({ name })` calls: TypeScript shows them.
 - To keep a custom regexp such as `:id(\\d+)`, use `definePage({ path: '/users/:id(\\d+)' })`. In phase 3 you can replace it with a param parser.
 
@@ -66,8 +66,8 @@ definePage({
 
 - Use only literals and imported values (`B0002`). One call per file (`B0020`).
 - Do not use `beforeEnter`. Use `meta` and a global guard.
-- `<route>` custom blocks also work, but the experimental router ignores their `props` and `redirect`. Prefer `definePage()`.
-- For `meta` on a folder without a component, or for routes from a package, use `extendRoute()` and `beforeWriteFiles()` in the plugin options. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).
+- `<route>` custom blocks also work, but the experimental router ignores their `redirect` and accepts only `props: true` or `false` (`B0038`). Prefer `definePage()`.
+- For `meta` on a folder without a component, or for routes from a package, use `extendRoute()` and `beforeWriteFiles()` in the plugin options. `extendRoute()` can also set `route.props` and `route.addParams()` for many routes at once. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).
 
 ## 4. Runtime changes to `routes`
 
@@ -78,4 +78,4 @@ Changes to the `routes` array and `router.addRoute()` still work with the stable
 - Every old URL shows the same component.
 - Every `push({ name })` compiles.
 - An unknown URL shows the 404 page.
-- No `B0030` or `B0032` in the build output.
+- No `B0030`, `B0032`, or `B0036` in the build output.

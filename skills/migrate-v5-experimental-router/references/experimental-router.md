@@ -10,20 +10,22 @@ Before you start, check [limitations.md](limitations.md).
 
 Follow the Installation section of the docs. Then check these points:
 
-- Register `RouterLink` (from `vue-router/experimental`) and `RouterView` (from `vue-router`) with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
+- Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
 - Replace `useLink` imports from `vue-router` with `vue-router/experimental`. Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
+- Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `link-class`.
 - Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
 - Install `DataLoaderPlugin` and `ScrollRestoration` before `app.use(router)`. If `DataLoaderPlugin` gives a type error with the experimental router, cast at the call and tell the user.
 
 Router options:
 
-| Option                       | Status                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `routes`                     | not accepted. Use `resolver`.                                          |
-| `parseQuery`                 | ignored. Use query params ([param-parsers.md](param-parsers.md))       |
-| `stringifyQuery`             | not used to build URLs                                                 |
-| `strict`, `sensitive`, `end` | ignored. See [Case and trailing slash](#case-and-trailing-slash)       |
-| `scrollBehavior`             | works, but deprecated ([scroll-restoration.md](scroll-restoration.md)) |
+| Option                                    | Status                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `routes`                                  | not accepted. Use `resolver`.                                          |
+| `parseQuery`                              | ignored. Use query params ([param-parsers.md](param-parsers.md))       |
+| `stringifyQuery`                          | not used to build URLs                                                 |
+| `strict`, `sensitive`, `end`              | ignored. See [Case and trailing slash](#case-and-trailing-slash)       |
+| `scrollBehavior`                          | works, but deprecated ([scroll-restoration.md](scroll-restoration.md)) |
+| `linkActiveClass`, `linkExactActiveClass` | removed. Use `linkClass` (Active links in the docs)                    |
 
 ## 2. Fix the app code
 
@@ -66,6 +68,13 @@ router.beforeEach(to => {
 })
 ```
 
+### Options API
+
+The experimental router does not include the Options API. Without it, the `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options do not run, and `$router` and `$route` warn `R0135`.
+
+- Prefer the Composition API: `useRouter()`, `useRoute()`, `onBeforeRouteLeave()`, `onBeforeRouteUpdate()`. Move `beforeRouteEnter` logic to `meta` and a global guard, or to a data loader.
+- If the app has many Options API components, install `OptionsApiPlugin` from `vue-router/options-api` after `app.use(router)`: `app.use(OptionsApiPlugin, { router })`. Tell the user that this is a step, not the target.
+
 ### `props`
 
 `definePage({ props })` works: `true`, an object, or a function. It applies to the view of the page file. With `props: true`, the query and hash params are props too. See Passing params as props in the docs.
@@ -94,22 +103,22 @@ The router has no `addRoute()`. **Avoid runtime routes**: they have no types and
 | redirects added at runtime      | a page with `definePage({ redirect })`, or a `beforeEach` guard           |
 | content pages (CMS)             | one catch-all page that loads the content from the path                   |
 
-Use a dynamic resolver only when no replacement fits, for example when route paths come from a server and need their own components. Tell the user why. Then use `createDynamicResolver()` from `vue-router/experimental` and call `addRoute()`, `removeRoute()`, and `clearRoutes()` on the resolver. See Dynamic routing in the docs.
+Use a dynamic resolver only when no replacement fits, for example when route paths come from a server and need their own components. Tell the user why. Then call `addRoute()`, `removeRoute()`, and `clearRoutes()` on the resolver. Without file-based routing, create it with `createDynamicResolver()` from `vue-router/experimental` ([manual-resolver.md](manual-resolver.md)). See Dynamic routing in the docs.
 
 - Records use `components: { default: X }`, an absolute `path` string, and `parent` (the record that `addRoute()` returns) instead of `children`.
-- With file-based routing, start from the generated records: `createDynamicResolver(resolver.getRoutes(), { caseSensitive, trailingSlash })` with the same option values as the plugin.
-- Do not call `handleHotUpdate()` from `vue-router/auto-resolver` with a dynamic resolver. It replaces the resolver with the generated one, and the added routes are lost. Without it, a change to the pages reloads the page.
+- With file-based routing, set `resolver: 'dynamic'` in the plugin options. `vue-router/auto-resolver` then exports a dynamic resolver with the routes of the pages. Only these routes are typed.
+- HMR keeps the added routes, but a hot update creates a new resolver. To add routes after a hot update, use the resolver that the `handleHotUpdate()` callback receives.
 
 ### Other changes
 
 - **Optional params:** remove them with `null`, not `undefined` or `''` (`R0122`).
 - **Hash:** `route.hash` is not decoded.
 - **Nesting:** records have `parent`, not `children`. Change code that reads `route.matched[i].children`.
-- **Not changed:** in-component guards, global guards, `isReady()`, `onError()`, `go()`, `back()`, `forward()`, `<KeepAlive>` and `<Transition>` in `<RouterView>`, named views.
+- **Not changed:** `onBeforeRouteLeave()`, `onBeforeRouteUpdate()`, global guards, `isReady()`, `onError()`, `go()`, `back()`, `forward()`, `<KeepAlive>` and `<Transition>` in `<RouterView>`, named views.
 
 ## 3. Check phase 2
 
 - The type check passes with the `TypesConfig.Router` augmentation.
-- No `D0001`, `D0002`, `R0008`, or `R0122` in the console.
+- No `D0001`, `D0002`, `R0008`, `R0122`, or `R0135` in the console.
 - Links with only a query or hash give the expected URL.
 - Back/forward, redirects, and trailing slash URLs work.
