@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RouterView } from '../RouterView'
-import { RouterLink } from './RouterLink'
+import { RouterLink, type LinkClass } from './RouterLink'
 import { mockWarn } from '../tests/vitest-mock-warn'
 import {
   createLinkTestRouter,
@@ -90,6 +90,18 @@ describe('experimental RouterLink', () => {
       { initial: '/about' }
     )
     expect(wrapper.find('a').attributes('aria-current')).toBe('time')
+  })
+
+  it('lets the aria-current attr override the default', async () => {
+    const { wrapper } = await factory(
+      `
+      <RouterLink id="a" to="/about" aria-current="location">a</RouterLink>
+      <RouterLink id="b" to="/about" :aria-current="undefined">b</RouterLink>
+    `,
+      { initial: '/about' }
+    )
+    expect(wrapper.find('#a').attributes('aria-current')).toBe('location')
+    expect(wrapper.find('#b').attributes('aria-current')).toBeUndefined()
   })
 
   it('is not active when the target matches no route', async () => {
@@ -270,22 +282,41 @@ describe('experimental RouterLink', () => {
     expect(classes('#other')).toContain('router-link-exact-active')
   })
 
-  it('uses the class props, then the router options', async () => {
-    const { classes } = await factory(
+  it('uses the linkClass option, replaced by the linkClass prop', async () => {
+    const mine: LinkClass = state => (state ? 'mine' : null)
+    const { classes, go } = await factory(
       `
       <RouterLink id="a" to="/about">a</RouterLink>
-      <RouterLink id="b" to="/about" active-class="on" exact-active-class="exact">b</RouterLink>
+      <RouterLink id="b" to="/about" :link-class="mine">b</RouterLink>
     `,
       {
-        initial: '/about',
+        setup: () => ({ mine }),
         router: createTestRouter({
-          linkActiveClass: 'global-on',
-          linkExactActiveClass: 'global-exact',
+          linkClass: state => (state ? 'on' : 'off'),
         }),
       }
     )
-    expect(classes('#a')).toEqual(['global-on', 'global-exact'])
-    expect(classes('#b')).toEqual(['on', 'exact'])
+    expect(classes('#a')).toEqual(['off'])
+    expect(classes('#b')).toEqual([])
+    await go('/about')
+    expect(classes('#a')).toEqual(['on'])
+    expect(classes('#b')).toEqual(['mine'])
+  })
+
+  it('passes the target and the current route to linkClass', async () => {
+    const { classes, go } = await factory(
+      `<RouterLink to="/about?tab=info">info</RouterLink>`,
+      {
+        initial: '/about?tab=info',
+        router: createTestRouter({
+          linkClass: (_state, target, current) =>
+            target.fullPath === current.fullPath ? 'same' : null,
+        }),
+      }
+    )
+    expect(classes()).toEqual(['same'])
+    await go('/about?tab=team')
+    expect(classes()).toEqual([])
   })
 
   it('navigates on click', async () => {
@@ -389,6 +420,7 @@ describe('experimental RouterLink', () => {
       inheritAttrs: false,
       props: {
         ...(RouterLink as any).props,
+        activeClass: String,
         inactiveClass: String,
       },
       template: `

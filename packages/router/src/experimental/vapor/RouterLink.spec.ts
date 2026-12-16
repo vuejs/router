@@ -10,8 +10,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouterLink } from './RouterLink'
 import { RouterView } from './RouterView'
-import { useLink } from '../RouterLink'
+import { useLink, type LinkClass } from '../RouterLink'
 import { compileVapor } from '../../tests/vapor'
+import { createRouter } from '../../router'
+import { createMemoryHistory } from '../../history/memory'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import {
   createLinkTestRouter,
@@ -111,22 +113,57 @@ describe('Vapor RouterLink', () => {
     expect(classes()).toEqual(['router-link-active'])
   })
 
-  it('uses the class props, then the router options', async () => {
-    const { classes } = await factory(
+  it('lets the aria-current attr override the default', async () => {
+    const { find } = await factory(
+      `
+      <RouterLink id="a" to="/about" aria-current="location">a</RouterLink>
+      <RouterLink id="b" to="/about" :aria-current="undefined">b</RouterLink>
+    `,
+      { initial: '/about' }
+    )
+    expect(find('#a').getAttribute('aria-current')).toBe('location')
+    expect(find('#b').getAttribute('aria-current')).toBeNull()
+  })
+
+  it('uses the linkClass option, replaced by the linkClass prop', async () => {
+    const mine: LinkClass = state => (state ? 'mine' : null)
+    const { classes, go } = await factory(
       `
       <RouterLink id="a" to="/about">a</RouterLink>
-      <RouterLink id="b" to="/about" active-class="on" exact-active-class="exact">b</RouterLink>
+      <RouterLink id="b" to="/about" :link-class="mine">b</RouterLink>
     `,
       {
-        initial: '/about',
+        setup: () => ({ mine }),
         router: createTestRouter({
-          linkActiveClass: 'global-on',
-          linkExactActiveClass: 'global-exact',
+          linkClass: state => (state ? 'on' : 'off'),
         }),
       }
     )
-    expect(classes('#a')).toEqual(['global-on', 'global-exact'])
-    expect(classes('#b')).toEqual(['on', 'exact'])
+    expect(classes('#a')).toEqual(['off'])
+    expect(classes('#b')).toEqual([])
+    await go('/about')
+    expect(classes('#a')).toEqual(['on'])
+    expect(classes('#b')).toEqual(['mine'])
+  })
+
+  it('uses the class options of a classic router', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: Page },
+        { path: '/about', component: Page },
+      ],
+      linkActiveClass: 'on',
+      linkExactActiveClass: 'exact',
+    })
+    const { classes } = await factory(
+      `<RouterLink to="/about">a</RouterLink>`,
+      {
+        initial: '/about',
+        router: router as any,
+      }
+    )
+    expect(classes()).toEqual(['on', 'exact'])
   })
 
   it('merges the attrs with the rendered a', async () => {

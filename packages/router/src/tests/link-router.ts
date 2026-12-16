@@ -11,11 +11,11 @@ import {
 import { MatcherPatternQueryParam } from '../experimental/route-resolver/matchers/matcher-pattern-query'
 import { PARAM_PARSER_INT } from '../experimental/route-resolver/matchers/param-parsers'
 import { createMemoryHistory } from '../history/memory'
-import type { EXPERIMENTAL_RouterOptions_Base } from '../experimental/router'
+import type { EXPERIMENTAL_RouterOptions } from '../experimental/router'
 
 export type LinkTestRouterOptions = Pick<
-  EXPERIMENTAL_RouterOptions_Base,
-  'linkActiveClass' | 'linkExactActiveClass'
+  EXPERIMENTAL_RouterOptions,
+  'linkClass'
 >
 
 /**

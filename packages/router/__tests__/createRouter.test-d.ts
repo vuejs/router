@@ -76,9 +76,27 @@ describe('createRouter', () => {
       })
     })
   })
+
+  it('rejects linkClass', () => {
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [],
+      // @ts-expect-error: only for the experimental router
+      linkClass: () => 'active',
+    })
+  })
 })
 
 describe('experimental_createRouter', () => {
+  it('rejects linkActiveClass', () => {
+    experimental_createRouter({
+      history: createMemoryHistory(),
+      resolver: createFixedResolver([]),
+      // @ts-expect-error: replaced by linkClass
+      linkActiveClass: 'active',
+    })
+  })
+
   describe('parseQuery', () => {
     it('accepts the experimental parseQuery', () => {
       experimental_createRouter({

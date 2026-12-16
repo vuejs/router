@@ -9,6 +9,7 @@ import {
   normalizeRouteRecord,
   useScrollRestoration,
   MatcherPatternPathStatic,
+  type LinkClass,
 } from 'vue-router/experimental'
 import { useRoute, useRouter } from 'vue-router'
 import { defineComponent, ref, type FunctionalComponent } from 'vue'
@@ -402,5 +403,24 @@ describe('definePage props', () => {
       // @ts-expect-error: id is required
       props: { page: 1 },
     })
+  })
+})
+
+describe('LinkClass', () => {
+  it('narrows target and current by name', () => {
+    const linkClass: LinkClass = (_state, target, current) => {
+      if (target.name === 'user') {
+        expectTypeOf(target.params).toEqualTypeOf<{
+          id: number
+          page: number
+        }>()
+        expectTypeOf(target.href).toEqualTypeOf<string>()
+      }
+      if (current.name === 'users-detail') {
+        expectTypeOf(current.params).toEqualTypeOf<{ id: number }>()
+      }
+      return null
+    }
+    linkClass
   })
 })

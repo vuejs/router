@@ -51,6 +51,7 @@ import type {
   RouteMeta,
 } from '../types'
 import { useCallbacks } from '../utils/callbacks'
+import type { LinkClass } from './RouterLink'
 import {
   createReactiveRoute,
   isSameRouteLocation,
@@ -151,24 +152,6 @@ export interface EXPERIMENTAL_RouterOptions_Base extends PathParserOptions {
    */
 
   stringifyQuery?: typeof originalStringifyQuery
-
-  /**
-   * Default class applied to active {@link RouterLink}. If none is provided,
-   * `router-link-active` will be applied.
-   */
-  linkActiveClass?: string
-
-  /**
-   * Default class applied to exact active {@link RouterLink}. If none is provided,
-   * `router-link-exact-active` will be applied.
-   */
-  linkExactActiveClass?: string
-
-  /**
-   * Default class applied to non-active {@link RouterLink}. If none is provided,
-   * `router-link-inactive` will be applied.
-   */
-  // linkInactiveClass?: string
 }
 
 /**
@@ -451,6 +434,22 @@ export interface EXPERIMENTAL_RouterOptions extends EXPERIMENTAL_RouterOptions_B
    * the [TODO: migration guide](https://router.vuejs.org/experimental/query-parsing.html#migrating-from-parsequery-and-stringifyquery).
    */
   parseQuery?: typeof experimental_parseQuery
+
+  /**
+   * Computes the class of {@link RouterLink}. It receives the active state of
+   * the link (`0` is inactive, `1` is active, `2` is exact active), the
+   * resolved target, and the current route. The `linkClass` prop of a link
+   * replaces it. Defaults to `router-link-active` and
+   * `router-link-exact-active`.
+   *
+   * @example
+   * ```js
+   * createRouter({
+   *   linkClass: state => (state ? 'text-indigo-600' : 'text-gray-500'),
+   * })
+   * ```
+   */
+  linkClass?: LinkClass
 }
 
 // TODO: Make the Router extends the resolver so that it automatically exposes

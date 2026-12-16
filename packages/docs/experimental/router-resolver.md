@@ -250,6 +250,133 @@ With the `sfc-typed-router` Volar plugin, TypeScript checks `props` against the 
 
 With `props: true`, the plugin also adds the params of the route to the type of `defineProps()`, so `defineProps<{ extra?: string }>()` is typed as `defineProps<RouteParams & { extra?: string }>()`. At build time, the Vite plugin also declares the params in `defineProps()`, so Vue passes them as props instead of attrs. Runtime declarations like `defineProps(['extra'])` are left untouched: list the params there yourself.
 
+## Active links
+
+`<RouterLink>` and `useLink()` compare the target of a link with the current route. The result has three states:
+
+- `0`: **inactive**.
+- `1`: **active**. The link gets `router-link-active`.
+- `2`: **exact active**. The link gets `router-link-active`, `router-link-exact-active`, and `aria-current="page"`.
+
+You can change the [classes](#Classes) and [`aria-current`](#aria-current) of each state, or replace the states with your own rules.
+
+### Default behavior
+
+Links compare the matched route records, not the paths. Consider these pages:
+
+```text
+src/pages/
+├── users/
+│   ├── [id]/
+│   │   ├── _parent.vue
+│   │   ├── index.vue
+│   │   └── posts.vue
+│   ├── _parent.vue
+│   └── index.vue
+└── users.create.vue
+```
+
+A link is **active** when the last record it matches is in the matched records of the current route, and the current params include all the params of the link. A link to an index page is also active on the other children of its `_parent.vue`, because the index page shares the path of its parent:
+
+- A link to `/users` matches `users/index.vue`. It is active on `/users/1` and `/users/1/posts`, which are rendered inside `users/_parent.vue`.
+- A link to `/users/1` is active on `/users/1/posts`. It is not active on `/users/2/posts`, because the `id` param is different.
+- A link to `/users` is not active on `/users/create`. The path starts with `/users`, but `users.create.vue` is not rendered inside `users/_parent.vue`.
+
+A link is **exact active** when it matches the last record of the current route and the params are the same.
+
+The params include the query and hash params that the route declares with [param parsers](./param-parsers.md). Other query values and the hash are not compared. An alias and its original record are the same record, and a `redirect` is not followed.
+
+### Classes
+
+The `linkClass` option computes the class of all links. It receives the state of the link, the resolved target of the link, and the current route, and returns any [class value](https://vuejs.org/guide/essentials/class-and-style.html). It replaces the `linkActiveClass` and `linkExactActiveClass` options and the `active-class` and `exact-active-class` props:
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkActiveClass: 'active', // [!code --]
+  linkExactActiveClass: 'exact-active', // [!code --]
+  linkClass: state => ({ active: state > 0, 'exact-active': state > 1 }), // [!code ++]
+})
+```
+
+Use the state to style each state differently, including inactive links:
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkClass: state =>
+    state ? 'text-indigo-600 font-bold' : 'text-gray-500 hover:text-gray-700',
+})
+```
+
+Ignore the state and compare `target` and `current` to use your own rules. For example, to compare the paths, so that a link to `/users` is also active on `/users/create`:
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkClass: (_state, target, current) =>
+    current.path === target.path
+      ? 'router-link-active router-link-exact-active'
+      : current.path.startsWith(target.path + '/')
+        ? 'router-link-active'
+        : null,
+})
+```
+
+The `link-class` prop replaces the `linkClass` option for one link:
+
+```vue-html
+<RouterLink to="/" :link-class="state => state > 1 ? 'underline' : null">
+  Home
+</RouterLink>
+```
+
+### `aria-current`
+
+An exact active link gets `aria-current="page"`. The `aria-current-value` prop changes the value. To use your own rules, set the attribute yourself: it replaces the default one, and `undefined` removes it. For example, to also mark the active links:
+
+```vue
+<script setup lang="ts">
+import { useLink } from 'vue-router/experimental'
+
+const { isActive, isExactActive } = useLink({ to: '/users' })
+</script>
+
+<template>
+  <RouterLink
+    to="/users"
+    :aria-current="isExactActive ? 'page' : isActive ? 'true' : undefined"
+  >
+    Users
+  </RouterLink>
+</template>
+```
+
+### Performance
+
+On each navigation, every link calls `linkClass` again. A custom function only needs to avoid expensive work, like calling `router.resolve()`. Compare the properties of `target` and `current` instead. For example, to style the links of the current section with a `section` [meta field](../guide/advanced/meta.md):
+
+```ts
+const router = experimental_createRouter({
+  // ...
+  linkClass: (state, target, current) => ({
+    'router-link-active':
+      state > 0 ||
+      (!!target.meta.section && target.meta.section === current.meta.section),
+    'router-link-exact-active': state > 1,
+  }),
+})
+```
+
+In long lists, prefer absolute paths or named locations. The `href` of a [relative location](#Navigation-and-redirects) depends on the current route, so every link in the list updates on each navigation:
+
+```vue-html
+<RouterLink v-for="page in pages" :to="{ query: { page } }"> <!-- [!code --] -->
+<RouterLink v-for="page in pages" :to="{ path: '/posts', query: { page } }"> <!-- [!code ++] -->
+  {{ page }}
+</RouterLink>
+```
+
 ## Dynamic routing
 
 `createFixedResolver()` needs all the records when it is created. Use `createDynamicResolver()` to add and remove routes at runtime. It accepts raw route records and normalizes them. A record `path` can be a string with the [classic syntax](../guide/essentials/route-matching-syntax.md): the resolver parses it when the record is added. Param names are not sanitized: if paths come from user input, sanitize them yourself (names like `__proto__` do not work).
