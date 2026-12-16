@@ -1,3 +1,50 @@
+## [5.7.2](https://github.com/vuejs/router/compare/v5.7.1...v5.7.2) (2026-12-16)
+
+- feat(experimental)! linkClass to replace activeLinkClass (#3032) ([974c68e](https://github.com/vuejs/router/commit/974c68e86af26f3f79e37d255a10b18b345cf8f6)), closes [#3032](https://github.com/vuejs/router/issues/3032)
+- refactor(experimental)!: make ?q and ?q= equivalent (#3001), closes [#3001](https://github.com/vuejs/router/issues/3001)
+
+### Bug Fixes
+
+- **types:** match router.resolver from auto-resolver ([#3015](https://github.com/vuejs/router/issues/3015)) ([8639d4c](https://github.com/vuejs/router/commit/8639d4c16624c85072dd2a358082e17159eacbbc))
+- **unplugin:** filter skipped nodes in route records ([#3036](https://github.com/vuejs/router/issues/3036)) ([a0db39d](https://github.com/vuejs/router/commit/a0db39dec05874ec99332d812e98bb1898f02aff))
+- **unplugin:** sort group pages before sibling layouts ([#3020](https://github.com/vuejs/router/issues/3020)) ([9cf88ea](https://github.com/vuejs/router/commit/9cf88ea468a4b813355f5ea6ec973924a6fcd286)), closes [#3018](https://github.com/vuejs/router/issues/3018)
+
+### Features
+
+- expose definePage primitives ([#3033](https://github.com/vuejs/router/issues/3033)) ([b394379](https://github.com/vuejs/router/commit/b394379ef66754159c25e2653a967d8ce662b462))
+- expose query helpers ([#3031](https://github.com/vuejs/router/issues/3031)) ([73de7c9](https://github.com/vuejs/router/commit/73de7c9fe7673df1832675ccafaf9b773b85cd0e))
+- **types:** support typed routes in @vue/content-mapper ([#3024](https://github.com/vuejs/router/issues/3024)) ([a717254](https://github.com/vuejs/router/commit/a717254f8f86b5080015c4a670301ce56ec3470f))
+- **unplugin:** expose param parser build tools ([#3016](https://github.com/vuejs/router/issues/3016)) ([37c64c2](https://github.com/vuejs/router/commit/37c64c20a43249be03b7c8900b27913c1f1c0989))
+- **unplugin:** read static props from the route tree ([#3034](https://github.com/vuejs/router/issues/3034)) ([e08af2f](https://github.com/vuejs/router/commit/e08af2ff0e06d63015890074ea8feb319aeb7c85))
+
+### Performance Improvements
+
+- **data-loaders:** skip transform sourcemaps when not needed ([#3021](https://github.com/vuejs/router/issues/3021)) ([d6acf4e](https://github.com/vuejs/router/commit/d6acf4e86eeefb7b60ed87adfc5108824351d6ad))
+
+### BREAKING CHANGES
+
+- make the query parser treat `?q` and `?q=` the same: as
+  an empty string. This aligns with how browser APIs treat empty query values
+
+- The `bool` param parser only accepts `true` and `false`. Case variants and empty values no longer match.
+
+- the experimental router no longer accepts the
+
+  `linkActiveClass` and `linkExactActiveClass` options. Use `linkClass`
+  instead. It receives the active state of the link (0, 1, or 2) and its
+  props, and returns the class:
+
+  ```diff
+   experimental_createRouter({
+  -  linkActiveClass: 'active',
+  -  linkExactActiveClass: 'exact-active',
+  +  linkClass: (state, props) => ({
+  +    [props.activeClass ?? 'active']: state > 0,
+  +    [props.exactActiveClass ?? 'exact-active']: state > 1,
+  +  }),
+   })
+  ```
+
 ## [5.7.1](https://github.com/vuejs/router/compare/v5.7.0...v5.7.1) (2026-12-11)
 
 ### Bug Fixes
