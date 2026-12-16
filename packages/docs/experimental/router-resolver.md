@@ -44,7 +44,7 @@ app.mount('#app')
 
 ## Options API
 
-The experimental router does not include the Options API of the router. Without it, `$router` and `$route` are not available, and the `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options are not called. Install the `OptionsApiPlugin` to add them:
+The experimental router does not include the Options API of the router. Without it, the `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options are not called. To ease the migration, `$router` and `$route` still work but show a warning: with the Composition API, use `useRouter()` and `useRoute()` instead. Install the `OptionsApiPlugin` to add the Options API:
 
 ```ts{2,6}
 // src/main.ts

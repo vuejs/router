@@ -1365,6 +1365,8 @@ export function experimental_createRouter(
 
   let started: boolean | undefined
   const installedApps = new Set<App>()
+  // TODO: remove in v6 with the $router and $route getters
+  let warnedOptionsApi: boolean | undefined
 
   const router: EXPERIMENTAL_Router = {
     currentRoute,
@@ -1417,6 +1419,27 @@ export function experimental_createRouter(
       app.provide(routerKey, router)
       app.provide(routeLocationKey, createReactiveRoute(currentRoute))
       app.provide(routerViewLocationKey, currentRoute)
+
+      // TODO: remove in v6, only to ease the migration from the classic router.
+      // Overridden by the OptionsApiPlugin
+      const warnOptionsApi = () => {
+        if (__DEV__ && !warnedOptionsApi) {
+          warnedOptionsApi = true
+          diagnostics.VUE_ROUTER_R0135()
+        }
+      }
+      Object.defineProperties(app.config.globalProperties, {
+        $router: {
+          enumerable: true,
+          configurable: true,
+          get: () => (warnOptionsApi(), router),
+        },
+        $route: {
+          enumerable: true,
+          configurable: true,
+          get: () => (warnOptionsApi(), currentRoute.value),
+        },
+      })
 
       installedApps.add(app)
       app.onUnmount(() => {

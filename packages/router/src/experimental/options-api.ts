@@ -67,11 +67,11 @@ export function OptionsApiPlugin(
     return
   }
 
-  // @ts-expect-error: $router is typed with the classic router
-  app.config.globalProperties.$router = router
-  Object.defineProperty(app.config.globalProperties, '$route', {
-    enumerable: true,
-    get: () => router.currentRoute.value,
+  // replaces the warning getters of the router
+  // TODO: in v6, the router no longer defines them: assign them directly
+  Object.defineProperties(app.config.globalProperties, {
+    $router: { enumerable: true, value: router },
+    $route: { enumerable: true, get: () => router.currentRoute.value },
   })
 
   let apps = routerApps.get(router)

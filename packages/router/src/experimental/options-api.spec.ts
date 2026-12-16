@@ -76,6 +76,19 @@ describe('OptionsApiPlugin', () => {
     expect(wrapper.text()).toBe('/u/1 true')
   })
 
+  it('warns once about $router and $route without the plugin', async () => {
+    const User = defineComponent({
+      render(this: any) {
+        return h('p', `${this.$route.fullPath} ${!!this.$router.push}`)
+      },
+    })
+    const { router, wrapper } = setup(User, { plugin: false })
+    await router.push('/u/1')
+    await router.push('/u/2')
+    expect(wrapper.text()).toBe('/u/2 true')
+    expect('VUE_ROUTER_R0135').toHaveBeenWarnedTimes(1)
+  })
+
   it('does not call option guards without the plugin', async () => {
     const enter = vi.fn()
     const leave = vi.fn()
