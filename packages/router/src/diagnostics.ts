@@ -76,6 +76,12 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Cannot resolve a relative location before the initial navigation. This throws in production.\nLocation: ${stringifyRoute(p.location)}`,
       fix: 'Use a "name" or an absolute "path", or await router.isReady() before mounting the app.',
     },
+    // TODO: remove in v6 with the $router and $route getters
+    VUE_ROUTER_R0135: {
+      why: '$router and $route are part of the Options API, which the experimental router does not include.',
+      fix: 'With the Composition API, use useRouter() and useRoute(). With the Options API, install the OptionsApiPlugin from vue-router/options-api.',
+      docs: 'https://router.vuejs.org/experimental/router-resolver.html#Options-API',
+    },
     // --- experimental/route-resolver/resolver-fixed.ts ---
     VUE_ROUTER_D0002: {
       why: (p: { key: string; value: string }) =>
@@ -391,6 +397,13 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     VUE_ROUTER_R0133: {
       why: 'A route has a custom path matcher. createDynamicResolver() cannot rank it, so its position in the matched routes is not reliable.',
       fix: 'Use a string path, a MatcherPatternPathStatic, or a MatcherPatternPathDynamic. To control the order yourself, use createFixedResolver().',
+    },
+
+    // --- experimental/options-api.ts ---
+    VUE_ROUTER_R0134: {
+      why: 'The OptionsApiPlugin is installed but the Options API is disabled (__VUE_OPTIONS_API__ is false). The plugin does nothing.',
+      fix: 'Remove the plugin, or enable the Options API in your bundler config.',
+      docs: 'https://router.vuejs.org/experimental/router-resolver.html#Options-API',
     },
 
     // --- history/hash.ts ---

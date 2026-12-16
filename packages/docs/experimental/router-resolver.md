@@ -31,7 +31,7 @@ Since the experimental router doesn't add the `<RouterLink>` and `<RouterView>` 
 ```ts{3,8,9}
 // src/main.ts
 import { createApp } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router/experimental'
 import App from './App.vue'
 import { router } from './router'
 
@@ -41,6 +41,21 @@ app.component('RouterView', RouterView)
 app.use(router)
 app.mount('#app')
 ```
+
+## Options API
+
+The experimental router does not include the Options API of the router. Without it, the `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options are not called. To ease the migration, `$router` and `$route` still work but show a warning: with the Composition API, use `useRouter()` and `useRoute()` instead. Install the `OptionsApiPlugin` to add the Options API:
+
+```ts{2,6}
+// src/main.ts
+import { OptionsApiPlugin } from 'vue-router/options-api'
+
+const app = createApp(App)
+app.use(router)
+app.use(OptionsApiPlugin, { router })
+```
+
+The guards run at the same steps of the navigation as in the classic router. One difference: the `beforeRouteLeave` and `beforeRouteUpdate` options of a route component run after the guards it adds with `onBeforeRouteLeave()` and `onBeforeRouteUpdate()`. The classic router runs all the option guards first.
 
 ## Opt-in to typed `useRouter()` / `useRoute()`
 

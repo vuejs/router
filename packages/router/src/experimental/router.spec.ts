@@ -30,9 +30,7 @@
  * - ✅ Param validation/casting (works differently)
  */
 
-import { computed, defineComponent, effectScope, h } from 'vue'
-import { mount } from '@vue/test-utils'
-import { RouterView } from '../RouterView'
+import { computed, effectScope } from 'vue'
 import type { RouteComponent } from '../types'
 import {
   experimental_createRouter,
@@ -1212,68 +1210,6 @@ describe('Experimental Router', () => {
 
     it('cancels pending navigations if a newer one is finished on push', async () => {
       await checkNavigationCancelledOnPush(undefined)
-    })
-
-    it('keeps the beforeRouteEnter callback of a newer navigation when an older one resumes', async () => {
-      const enterCallback = vi.fn()
-      const Page = defineComponent({
-        beforeRouteEnter(_to, _from, next) {
-          next(enterCallback)
-        },
-        render: () => h('p', 'page'),
-      })
-      const authA = Promise.withResolvers<void>()
-      const authAStarted = Promise.withResolvers<void>()
-      const beforeResolveB = Promise.withResolvers<void>()
-      const beforeResolveBStarted = Promise.withResolvers<void>()
-      const resolver = createFixedResolver([
-        normalizeRouteRecord({
-          name: 'home',
-          path: new MatcherPatternPathStatic('/'),
-          components: {},
-        }),
-        normalizeRouteRecord({
-          name: 'Param',
-          path: new MatcherPatternPathDynamic(/^\/p\/([^/]+)$/, { p: [{}] }, [
-            'p',
-            1,
-          ]),
-          components: { default: Page },
-        }),
-      ])
-      const router = experimental_createRouter({
-        history: createMemoryHistory(),
-        resolver,
-      })
-      await router.push('/')
-      mount(RouterView, { global: { plugins: [router] } })
-      // navigation A waits before beforeRouteEnter
-      router.beforeEach(async to => {
-        if (to.fullPath !== '/p/a') return
-        authAStarted.resolve()
-        await authA.promise
-      })
-      // navigation B waits after beforeRouteEnter
-      router.beforeResolve(async to => {
-        if (to.fullPath !== '/p/b') return
-        beforeResolveBStarted.resolve()
-        await beforeResolveB.promise
-      })
-
-      const navigationA = router.push('/p/a')
-      await authAStarted.promise
-      // B starts while A waits, and registers its callback
-      const navigationB = router.push('/p/b')
-      await beforeResolveBStarted.promise
-      // A resumes while B is pending: it must not drop the callback of B
-      authA.resolve()
-      await navigationA
-      beforeResolveB.resolve()
-      await navigationB
-
-      expect(router.currentRoute.value.fullPath).toBe('/p/b')
-      expect(enterCallback).toHaveBeenCalledTimes(1)
-      expect('next()').toHaveBeenWarned()
     })
 
     // TODO: the push rejects with the lazy load error instead of a cancelled

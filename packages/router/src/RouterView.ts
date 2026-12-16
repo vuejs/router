@@ -74,10 +74,14 @@ export const routerViewProps = {
  * State shared by the VDOM and Vapor `RouterView`.
  * @internal
  */
-export function useRouterViewState(props: {
-  name: string
-  route?: RouteLocationNormalizedLoaded
-}) {
+export function useRouterViewState(
+  props: {
+    name: string
+    route?: RouteLocationNormalizedLoaded
+  },
+  // TODO: remove in v6, only used by the classic router
+  onViewEnter?: typeof callEnterCallbacks
+) {
   const injectedRoute = inject(routerViewLocationKey)!
   const routeToDisplay = computed<RouteLocationNormalizedLoaded>(
     () => props.route || injectedRoute.value
@@ -137,16 +141,15 @@ export function useRouterViewState(props: {
         }
       }
 
-      // trigger beforeRouteEnter next callbacks
       if (
-        __FEATURE_OPTIONS_API__ &&
+        onViewEnter &&
         instance &&
         to &&
         // if there is no instance but to and from are the same this might be
         // the first visit
         (!from || !isSameRouteRecord(to, from) || !oldInstance)
       ) {
-        ;(to.enterCallbacks[name] || []).forEach(callback => callback(instance))
+        onViewEnter(instance, to, name)
       }
     },
     { flush: 'post' }
@@ -192,6 +195,23 @@ export function useRouterViewState(props: {
   ]
 }
 
+/**
+ * Calls the callbacks passed to `next()` in `beforeRouteEnter()`.
+ *
+ * @internal
+ */
+// TODO: remove in v6, the OptionsApiPlugin calls them
+export function callEnterCallbacks(
+  instance: ComponentPublicInstance,
+  record: RouteLocationMatched,
+  name: string
+) {
+  // records of the experimental router have no enterCallbacks
+  ;((record.enterCallbacks && record.enterCallbacks[name]) || []).forEach(
+    callback => callback(instance)
+  )
+}
+
 export const RouterViewImpl = /*#__PURE__*/ defineComponent({
   name: 'RouterView',
   // #674 we manually inherit them
@@ -206,7 +226,10 @@ export const RouterViewImpl = /*#__PURE__*/ defineComponent({
     __DEV__ && warnDeprecatedUsage()
 
     const [routeToDisplay, matchedRouteRef, viewRef, settle, depth] =
-      useRouterViewState(props)
+      useRouterViewState(
+        props,
+        __FEATURE_OPTIONS_API__ ? callEnterCallbacks : undefined
+      )
     const { app } = getCurrentInstance()!.appContext
 
     return () => {
@@ -226,7 +249,8 @@ export const RouterViewImpl = /*#__PURE__*/ defineComponent({
       // Suspense resolves, and after an out-in Transition enters
       const onVnodeSettled = (vnode: VNode) => {
         // read by option guards, also for reused instances of a new route
-        if (__FEATURE_OPTIONS_API__) {
+        // records of the experimental router have no instances
+        if (__FEATURE_OPTIONS_API__ && matchedRoute.instances) {
           matchedRoute.instances[currentName] = viewRef.value
         }
         nextTick(() => {
@@ -261,7 +285,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineComponent({
           onVnodeUnmounted: __FEATURE_OPTIONS_API__
             ? (vnode: VNode) => {
                 // remove the instance reference to prevent leak
-                if (vnode.component!.isUnmounted) {
+                if (vnode.component!.isUnmounted && matchedRoute.instances) {
                   matchedRoute.instances[currentName] = null
                 }
               }
@@ -309,7 +333,10 @@ export const RouterViewImpl = /*#__PURE__*/ defineComponent({
   },
 })
 
-function normalizeSlot(slot: Slot | undefined, data: any) {
+/**
+ * @internal
+ */
+export function normalizeSlot(slot: Slot | undefined, data: any) {
   if (!slot) return null
   const slotContent = slot(data)
   return slotContent.length === 1 ? slotContent[0] : slotContent
@@ -341,7 +368,10 @@ export const RouterView = RouterViewImpl as unknown as {
 
 // warn against deprecated usage with <transition> & <keep-alive>
 // due to functional component being no longer eager in Vue 3
-function warnDeprecatedUsage() {
+/**
+ * @internal
+ */
+export function warnDeprecatedUsage() {
   const instance = getCurrentInstance()!
   const parentName = instance.parent && instance.parent.type.name
   const parentSubTreeType =

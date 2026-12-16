@@ -70,6 +70,7 @@ const esm = {
     'experimental/vapor': './src/experimental/vapor/index.ts',
     'experimental/pinia-colada':
       './src/experimental/data-loaders/entries/pinia-colada.ts',
+    'options-api': './src/experimental/options-api.ts',
   },
   platform: 'neutral',
   dts: true,

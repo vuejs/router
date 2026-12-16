@@ -4,7 +4,7 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
-import { RouterView } from '../RouterView'
+import { RouterView } from './RouterView'
 import { useLink, type UseLinkOptions } from './RouterLink'
 import { createLinkTestRouter } from '../tests/link-router'
 import { experimental_createRouter, normalizeRouteRecord } from './router'

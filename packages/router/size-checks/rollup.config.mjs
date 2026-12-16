@@ -13,6 +13,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const entries = [
   ['webRouter', 'webRouter', true],
   ['webRouter_experimental', 'webRouter_experimental', true],
+  [
+    'webRouter_experimental_options_api',
+    'webRouter_experimental_options_api',
+    true,
+  ],
   ['webRouter_basic_loader', 'webRouter_basic_loader', true],
   ['webRouter_colada_loader', 'webRouter_colada_loader', true],
   ['webRouter_experimental_dynamic', 'webRouter_experimental_dynamic', true],
