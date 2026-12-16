@@ -23,6 +23,7 @@
     "vue-router-auto-resolver.d.mts",
     "vue-router-auto-routes.d.mts",
     "vue-router-auto.d.ts",
+    "vue-router-content-mapper.d.cts",
     "vue-router.node.mjs",
     "vetur/attributes.json",
     "vetur/tags.json"
@@ -127,6 +128,10 @@
     "./volar/sfc-typed-router": {
       "types": "./dist/volar/sfc-typed-router.d.cts",
       "default": "./dist/volar/sfc-typed-router.cjs"
+    },
+    "./content-mapper/sfc-typed-router": {
+      "types": "./vue-router-content-mapper.d.cts",
+      "default": "./dist/content-mapper/sfc-typed-router.cjs"
     },
     "./dist/*": "./dist/*"
   },
