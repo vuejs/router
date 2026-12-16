@@ -61,6 +61,22 @@ describe('generateRouteRecord', () => {
     expect(routes).not.toContain("path: '/users/settings'")
   })
 
+  it('skips _parent layouts without pages next to a sibling', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('users', 'users.vue')
+    tree.insert('users/a/_parent', 'users/a/_parent.vue')
+    tree.insert('users/a/b/_parent', 'users/a/b/_parent.vue')
+    tree.insert('users/c', 'users/c.vue')
+
+    const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+
+    expect(router.getRoutes().map(route => route.path)).toEqual([
+      '/users/c',
+      '/users',
+    ])
+  })
+
   // regression test for https://github.com/vuejs/router/issues/2641
   // when beforeWriteFiles removes the only child of a wrapper node, the
   // wrapper must disappear too instead of emitting an empty route record

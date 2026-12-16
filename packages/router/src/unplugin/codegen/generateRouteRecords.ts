@@ -24,13 +24,16 @@ export function generateRouteRecords(
 ${node
   .getChildrenSorted()
   .map(child => generateRouteRecords(child, options, importsMap, indent + 1))
+  .filter(Boolean)
   .join(',\n')}
 ]`
   }
 
-  // Skip lone parent nodes - they only provide layout wrapping for children
-  // so without children they don't make sense to be included in the route records
-  if (!node.isMatchable() && node.children.size === 0) {
+  // skip subtrees without pages (e.g. lone `_parent.vue`) before adding imports
+  if (
+    !node.isMatchable() &&
+    !Array.from(node.getChildrenDeep()).some(child => child.isMatchable())
+  ) {
     return ''
   }
 
@@ -59,6 +62,20 @@ ${node
   // compute once since it's a getter
   const overrides = node.value.overrides
 
+  // parent imports go before children's to keep `_page_N` indices stable
+  const component = node.value.components.size
+    ? generateRouteRecordComponent(
+        node,
+        indentStr,
+        options.importMode,
+        importsMap
+      )
+    : '/* no component */'
+  const children = node
+    .getChildrenSorted()
+    .map(child => generateRouteRecords(child, options, importsMap, indent + 2))
+    .filter(Boolean)
+
   // path
   const routeRecord = `${startIndent}{
 ${indentStr}path: ${toStringLiteral(node.path)},
@@ -70,33 +87,15 @@ ${indentStr}${
       : // node.name can still be false and we don't want that to result in string literal 'false'
         `/* internal name: ${typeof node.name === 'string' ? toStringLiteral(node.name) : node.name} */`
   }
-${
-  // component
-  indentStr
-}${
-    node.value.components.size
-      ? generateRouteRecordComponent(
-          node,
-          indentStr,
-          options.importMode,
-          importsMap
-        )
-      : '/* no component */'
-  }
+${indentStr}${component}
 ${overrides.props != null ? indentStr + `props: ${overrides.props},\n` : ''}${
     overrides.alias != null
       ? indentStr + `alias: ${JSON.stringify(overrides.alias)},\n`
       : ''
-  }${
-    // children
-    indentStr
-  }${
-    node.children.size > 0
+  }${indentStr}${
+    children.length > 0
       ? `children: [
-${node
-  .getChildrenSorted()
-  .map(child => generateRouteRecords(child, options, importsMap, indent + 2))
-  .join(',\n')}
+${children.join(',\n')}
 ${indentStr}],`
       : '/* no children */'
   }${formatMeta(node, indentStr)}

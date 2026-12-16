@@ -641,6 +641,37 @@ describe('generated dynamic resolver', () => {
     }
   )
 
+  it('does not match _parent layouts without pages', () => {
+    const options = resolveOptions({ resolver: 'dynamic' })
+    const tree = createRootTreeNode(options)
+    tree.insert('users', 'users.vue')
+    tree.insert('users/a/_parent', 'users/a/_parent.vue')
+    tree.insert('users/a/b/_parent', 'users/a/b/_parent.vue')
+    tree.insert('users/c', 'users/c.vue')
+    const code = generateRouteResolver(
+      tree,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const resolver = new Function(
+      'createDynamicResolver',
+      'normalizeRouteRecord',
+      'MatcherPatternPathDynamic',
+      'MatcherPatternPathStatic',
+      code
+    )(
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathDynamic,
+      MatcherPatternPathStatic
+    ) as ReturnType<typeof createDynamicResolver>
+
+    expect(resolver.resolve('/users/a').matched).toEqual([])
+    expect(resolver.resolve('/users/a/b').matched).toEqual([])
+    expect(resolver.resolve('/users/c').name).toBe('/users/c')
+  })
+
   it('keeps the query and hash param parsers of definePage()', () => {
     const options = resolveOptions({ resolver: 'dynamic' })
     const tree = createRootTreeNode(options)
