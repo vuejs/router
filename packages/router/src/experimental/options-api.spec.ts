@@ -27,6 +27,7 @@ function setup(
   User: RouteComponent | (() => Promise<RouteComponent>),
   {
     plugin = true,
+    pluginFirst = false,
     keepAlive = false,
     home = { render: () => h('p', 'home') } as RouteComponent,
     sidebar = undefined as RouteComponent | undefined,
@@ -50,6 +51,8 @@ function setup(
   })
   const plugins: any[] = [router]
   if (plugin) plugins.push([OptionsApiPlugin, { router }])
+  // the plugin can be installed before the router
+  if (pluginFirst) plugins.reverse()
   // apps can share the router, e.g. micro frontends
   const mountApp = (
     render = () =>
@@ -74,6 +77,19 @@ describe('OptionsApiPlugin', () => {
     const { router, wrapper } = setup(User)
     await router.push('/u/1')
     expect(wrapper.text()).toBe('/u/1 true')
+  })
+
+  it('adds $router and $route when installed before the router', async () => {
+    const User = defineComponent({
+      render(this: any) {
+        return h('p', `${this.$route.fullPath} ${!!this.$router.push}`)
+      },
+    })
+    const { router, wrapper } = setup(User, { pluginFirst: true })
+    await router.push('/u/1')
+    expect(wrapper.text()).toBe('/u/1 true')
+    // the plugin provides the properties, no warning
+    expect('VUE_ROUTER_R0135').toHaveBeenWarnedTimes(0)
   })
 
   it('warns once about $router and $route without the plugin', async () => {

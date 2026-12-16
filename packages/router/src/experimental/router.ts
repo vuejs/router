@@ -1421,25 +1421,29 @@ export function experimental_createRouter(
       app.provide(routerViewLocationKey, currentRoute)
 
       // TODO: remove in v6, only to ease the migration from the classic router.
-      // Overridden by the OptionsApiPlugin
-      const warnOptionsApi = () => {
-        if (__DEV__ && !warnedOptionsApi) {
-          warnedOptionsApi = true
-          diagnostics.VUE_ROUTER_R0135()
+      // The OptionsApiPlugin can be installed before the router, in which case
+      // it already defines $router and $route: keep them.
+      if (app.config.globalProperties.$router !== router) {
+        // Overridden by the OptionsApiPlugin
+        const warnOptionsApi = () => {
+          if (__DEV__ && !warnedOptionsApi) {
+            warnedOptionsApi = true
+            diagnostics.VUE_ROUTER_R0135()
+          }
         }
+        Object.defineProperties(app.config.globalProperties, {
+          $router: {
+            enumerable: true,
+            configurable: true,
+            get: () => (warnOptionsApi(), router),
+          },
+          $route: {
+            enumerable: true,
+            configurable: true,
+            get: () => (warnOptionsApi(), currentRoute.value),
+          },
+        })
       }
-      Object.defineProperties(app.config.globalProperties, {
-        $router: {
-          enumerable: true,
-          configurable: true,
-          get: () => (warnOptionsApi(), router),
-        },
-        $route: {
-          enumerable: true,
-          configurable: true,
-          get: () => (warnOptionsApi(), currentRoute.value),
-        },
-      })
 
       installedApps.add(app)
       app.onUnmount(() => {
