@@ -1044,6 +1044,8 @@ export function experimental_createRouter(
           guards = loadRecordsComponents(enteringRecords)
           // after the components are loaded
           if (router._enterGuards) {
+            // loading can take a while
+            guards.push(canceledNavigationCheck)
             guards.push(() =>
               router._enterGuards!(
                 to,
@@ -1423,7 +1425,8 @@ export function experimental_createRouter(
       // TODO: remove in v6, only to ease the migration from the classic router.
       // The OptionsApiPlugin can be installed before the router, in which case
       // it already defines $router and $route: keep them.
-      if (app.config.globalProperties.$router !== router) {
+      const installedRouter: unknown = app.config.globalProperties.$router
+      if (installedRouter !== router) {
         // Overridden by the OptionsApiPlugin
         const warnOptionsApi = () => {
           if (__DEV__ && !warnedOptionsApi) {

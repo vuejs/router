@@ -8,7 +8,7 @@ import {
   type ComputedRef,
 } from 'vue'
 import { diagnostics } from '../diagnostics'
-import { matchedRouteKey } from '../injectionSymbols'
+import { matchedRouteKey, routerViewLocationKey } from '../injectionSymbols'
 import { getOptionGuard, registerGuard } from '../navigationGuards'
 import type { RouteRecordNormalized } from '../matcher/types'
 import type {
@@ -122,17 +122,7 @@ export function OptionsApiPlugin(
       const matchedRouteRef = inject(matchedRouteKey, null) as ComputedRef<
         EXPERIMENTAL_RouteRecordNormalized | undefined
       > | null
-      const isView = (
-        record: EXPERIMENTAL_RouteRecordNormalized | undefined,
-        name: string
-      ) => {
-        const component = record?.components?.[name] as any
-        return (
-          !!component && (component === type || component.__vccOpts === type)
-        )
-      }
-      const record = matchedRouteRef?.value
-      if (!record) return
+      if (!matchedRouteRef?.value) return
 
       // find the RouterView that renders this instance: ancestors up to it
       // share its matched record (provides is internal)
@@ -140,9 +130,12 @@ export function OptionsApiPlugin(
       while (view.parent?.provides[matchedRouteKey] === matchedRouteRef) {
         view = view.parent
       }
+      // rendered by that RouterView, not a nested instance of the same
+      // component. A ref in the slot makes it an array
+      const refs = [].concat(this.$.vnode.ref as any) as any[]
+      if (!refs.some(ref => ref?.i === view)) return
       // the same component can be in multiple named views
       const getName = () => view.props.name as string
-      if (!isView(record, getName())) return
 
       const guardsRecordRef = matchedRouteRef as unknown as ComputedRef<
         RouteRecordNormalized | undefined
@@ -163,13 +156,20 @@ export function OptionsApiPlugin(
       }
 
       if (beforeRouteEnter) {
+        // can differ from the current route with the route prop of RouterView
+        const displayedRoute = inject(routerViewLocationKey)!
         const callEnterCallbacks = () => {
           const record = matchedRouteRef.value
           const name = getName()
           const recordCallbacks =
-            record && enterCallbacks.get(router.currentRoute.value)?.get(record)
+            record && enterCallbacks.get(displayedRoute.value)?.get(record)
           const callbacks = recordCallbacks?.[name]
-          if (callbacks && isView(record, name)) {
+          const component = record?.components?.[name] as any
+          // the view can render another component after a navigation
+          if (
+            callbacks &&
+            (component === type || component?.__vccOpts === type)
+          ) {
             // only once per navigation
             delete recordCallbacks[name]
             callbacks.forEach(callback => callback(this))

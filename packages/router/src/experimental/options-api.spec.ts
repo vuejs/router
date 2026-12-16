@@ -353,4 +353,62 @@ describe('OptionsApiPlugin', () => {
     await router.push('/')
     expect(leave).not.toHaveBeenCalled()
   })
+
+  it('calls option guards when the slot adds a ref to the view', async () => {
+    const leave = vi.fn()
+    const User = defineComponent({
+      beforeRouteLeave: leave,
+      render: () => h('p', 'user'),
+    })
+    const { router } = setup(User, {
+      render: () =>
+        h(RouterView, null, {
+          default: ({ Component }: any) =>
+            Component && h(Component, { ref: 'view' }),
+        }),
+    })
+    await router.push('/u/1')
+    await router.push('/')
+    expect(leave).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores option guards of nested instances of the route component', async () => {
+    const leave = vi.fn()
+    const Tree = defineComponent({
+      props: { depth: { type: Number, default: 0 } },
+      beforeRouteLeave(this: { depth: number }) {
+        leave(this.depth)
+      },
+      render(this: any) {
+        return this.depth ? h('p', 'leaf') : h(Tree, { depth: 1 })
+      },
+    })
+    const { router } = setup(Tree)
+    await router.push('/u/1')
+    await router.push('/')
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(leave).toHaveBeenCalledWith(0)
+  })
+
+  it('skips beforeRouteEnter of a navigation canceled while loading components', async () => {
+    const enter = vi.fn()
+    const User = defineComponent({
+      beforeRouteEnter: enter,
+      render: () => h('p', 'user'),
+    })
+    const loaded = Promise.withResolvers<RouteComponent>()
+    const loading = Promise.withResolvers<void>()
+    const { router } = setup(() => {
+      loading.resolve()
+      return loaded.promise
+    })
+    await router.push('/')
+    const navigation = router.push('/u/1')
+    await loading.promise
+    await router.push('/?other')
+    loaded.resolve(User)
+    await navigation
+    expect(enter).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.fullPath).toBe('/?other')
+  })
 })
