@@ -6,7 +6,6 @@ import { defineComponent, h, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RouterView } from '../RouterView'
 import { RouterLink, type LinkClass } from './RouterLink'
-import { _getLinkActiveState } from './index'
 import { mockWarn } from '../tests/vitest-mock-warn'
 import {
   createLinkTestRouter,
@@ -53,26 +52,6 @@ async function factory(
   const classes = (selector = 'a') => wrapper.find(selector).classes()
   return { router, wrapper, go, classes }
 }
-
-describe('_getLinkActiveState', () => {
-  it('computes the state from resolved experimental locations', () => {
-    const router = createTestRouter()
-    const state = (to: string, current: string) =>
-      _getLinkActiveState(router.resolve(to), router.resolve(current))
-    expect(state('/users', '/users/2')).toEqual({
-      isActive: true,
-      isExactActive: false,
-    })
-    expect(state('/about', '/about-alias')).toEqual({
-      isActive: true,
-      isExactActive: true,
-    })
-    expect(state('/about', '/users/2')).toEqual({
-      isActive: false,
-      isExactActive: false,
-    })
-  })
-})
 
 describe('experimental RouterLink', () => {
   it('renders the href of absolute and named locations', async () => {

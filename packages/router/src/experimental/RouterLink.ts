@@ -39,6 +39,7 @@ import type {
 } from './router'
 
 export type { RouterLinkI as _RouterLinkI, RouterLinkSlotScope, UseLinkReturn }
+export type { LinkActiveState } from '../RouterLink'
 
 /**
  * Props of the experimental {@link RouterLink}.

@@ -40,7 +40,6 @@ export type {
   UseLinkOptions,
   UseLinkReturn,
 } from './RouterLink'
-export { getLinkActiveState as _getLinkActiveState } from '../RouterLink'
 
 export { RouterView } from './RouterView'
 export type { RouterViewProps } from './RouterView'

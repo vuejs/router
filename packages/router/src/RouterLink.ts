@@ -465,6 +465,7 @@ export type LinkActiveState = 0 | 1 | 2
 
 /**
  * Computes the active state of a link to `route` while on `currentRoute`.
+ * Shared by the classic and experimental `useLink` implementations.
  *
  * @param route - resolved location of the link (e.g. `router.resolve(to)`)
  * @param currentRoute - current location
