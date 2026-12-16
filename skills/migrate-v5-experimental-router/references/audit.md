@@ -12,14 +12,16 @@ Find what the app uses before you change code. Give the user a short list. Mark 
 
 Search the app source, not `node_modules`, generated files, or build output. In a monorepo, also search the shared packages that supply routes, layouts, or the router. Look at each result in context: calls can span lines and imports can be renamed.
 
-| Area              | Search for                                                                                                                    |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Router options    | `createRouter`, `scrollBehavior`, `parseQuery`, `stringifyQuery`, `strict`, `sensitive`                                       |
-| Dynamic routing   | `addRoute`, `removeRoute`, `clearRoutes`, `setupLayouts`, changes to the routes array                                         |
-| Record options    | `beforeEnter`, `props`, `alias`, `redirect`, `children`                                                                       |
-| Param patterns    | custom regexps such as `:id(\\d+)`; `Number()`, `parseInt()`, or type casts on `route.params`                                 |
-| Query reads       | `route.query` and `$route.query`                                                                                              |
-| Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params |
+| Area              | Search for                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Router options    | `createRouter`, `scrollBehavior`, `parseQuery`, `stringifyQuery`, `strict`, `sensitive`, `linkActiveClass`, `linkExactActiveClass` |
+| Dynamic routing   | `addRoute`, `removeRoute`, `clearRoutes`, `setupLayouts`, changes to the routes array                                              |
+| Record options    | `beforeEnter`, `props`, `alias`, `redirect`, `children`                                                                            |
+| Param patterns    | custom regexps such as `:id(\\d+)`; `Number()`, `parseInt()`, or type casts on `route.params`                                      |
+| Options API       | `$router`, `$route`, `beforeRouteEnter`, `beforeRouteUpdate`, `beforeRouteLeave` component options                                 |
+| Links             | `active-class`, `exact-active-class`, `<RouterLink custom>`                                                                        |
+| Query reads       | `route.query` and `$route.query`                                                                                                   |
+| Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params      |
 
 ## 3. Classify the findings
 
@@ -29,6 +31,8 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | `setupLayouts(routes)`, changes to `routes`       | blocker for phase 2                         | [limitations.md](limitations.md)                                               |
 | `beforeEnter`                                     | needs change in phase 2                     | [experimental-router.md](experimental-router.md#beforeenter)                   |
 | `strict`, `sensitive`                             | needs change in phase 2                     | [experimental-router.md](experimental-router.md#case-and-trailing-slash)       |
+| `$router`, `$route`, `beforeRoute*` options       | needs change in phase 2                     | [experimental-router.md](experimental-router.md#options-api)                   |
+| `linkActiveClass`, `active-class`, `custom` link  | needs change in phase 2                     | [experimental-router.md](experimental-router.md#1-setup)                       |
 | `parseQuery`, `route.query.x` read as string      | needs change in phase 2                     | [experimental-router.md](experimental-router.md#query-values-are-arrays)       |
 | object location with `query` and no `name`        | check in phase 2                            | [experimental-router.md](experimental-router.md#relative-and-named-navigation) |
 | `push({ name })` that relies on current params    | needs change in phase 2                     | [experimental-router.md](experimental-router.md#relative-and-named-navigation) |
@@ -36,7 +40,7 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | `:id(\\d+)` or `Number(route.params.id)`          | optional, phase 3                           | [param-parsers.md](param-parsers.md)                                           |
 | `scrollBehavior`                                  | optional, phase 4                           | [scroll-restoration.md](scroll-restoration.md)                                 |
 | `children`, `alias`, named views, `meta`, `props` | OK, files cover them                        | [file-based-routing.md](file-based-routing.md)                                 |
-| in-component and global guards                    | OK                                          |                                                                                |
+| `onBeforeRouteLeave()`, global guards             | OK                                          |                                                                                |
 
 ## 4. Make a route map
 

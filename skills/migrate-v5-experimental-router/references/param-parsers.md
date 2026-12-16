@@ -68,6 +68,7 @@ The route map types the params of each route, path, query, and hash params toget
 ## 5. Pitfalls
 
 - A query param uses the **last** value by default. Use `format: 'array'` for all values.
+- A key without a value (`?active`) is the same as an empty value (`?active=`). The built-in parsers reject it: with `bool`, `?active` gives `undefined`. Add `default: false`, or write a custom parser that accepts `''`.
 - An invalid query value does not prevent the match: the param uses its `default`, or has no value. Use `required: true` to reject the route instead.
 - A path param that fails `get` does not match: the next route (for example the 404) can match.
 - Call `miss()` in `get` for invalid values. Other errors warn `R0126`.

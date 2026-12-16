@@ -16,6 +16,8 @@ This list has the codes that the migration usually causes.
 | `R0122`            | an optional param is removed with `undefined` or `''`           | 2     |
 | `R0129`, `R0130`   | a relative location has no current route to resolve against     | 2     |
 | `R0132`            | `addRoute()` or `removeRoute()` replaced the current route      | 2     |
+| `R0135`            | `$router` or `$route` without the `OptionsApiPlugin`            | 2     |
+| `R0134`            | `OptionsApiPlugin` with the Options API disabled in Vue         | 2     |
 | `R0133`            | a custom path matcher in `createDynamicResolver()`              | 2     |
 | `R0123`            | a `query` value is ignored: a param sets the key                | 3     |
 | `R0125`, `R0126`   | params do not match a named location, or a parser threw         | 3     |
@@ -28,20 +30,23 @@ This list has the codes that the migration usually causes.
 
 ## Build (file-based routing)
 
-| Code               | Cause                                                               |
-| ------------------ | ------------------------------------------------------------------- |
-| `B0030`            | `caseSensitive` is not set in the plugin options                    |
-| `B0032`            | two files give the same route (`users.vue` and `users/_parent.vue`) |
-| `B0033`            | the `@default` view suffix is deprecated                            |
-| `B0002`            | `definePage()` uses a `<script setup>` variable                     |
-| `B0020`            | more than one `definePage()` call                                   |
-| `B0004`, `B0005`   | `name` or `path` in `definePage()` is not a literal                 |
-| `B0025`            | a regexp is in both `path` and `params.path`                        |
-| `B0018`            | a param parser is re-exported                                       |
-| `B0019`            | unknown parser name                                                 |
-| `B0021`            | a parser is set in the file name and in `params.path`               |
-| `B0022`            | more than one hash param                                            |
-| `B0023`, `B0024`   | invalid custom `re` for a path param                                |
-| `B0027` to `B0029` | invalid param name or position in a file name                       |
+| Code               | Cause                                                         |
+| ------------------ | ------------------------------------------------------------- |
+| `B0030`            | `caseSensitive` is not set in the plugin options              |
+| `B0032`            | a file replaces another (`users.vue` and `users/_parent.vue`) |
+| `B0036`            | two files give pages at the same URL                          |
+| `B0033`            | the `@default` view suffix is deprecated                      |
+| `B0038`            | a `<route>` block sets `props` that is not a boolean          |
+| `B0002`            | `definePage()` uses a `<script setup>` variable               |
+| `B0020`            | more than one `definePage()` call                             |
+| `B0004`, `B0005`   | `name` or `path` in `definePage()` is not a literal           |
+| `B0025`            | a regexp is in both `path` and `params.path`                  |
+| `B0037`            | an `addParams()` default value is not JSON serializable       |
+| `B0018`            | a param parser is re-exported                                 |
+| `B0019`            | unknown parser name                                           |
+| `B0021`            | a parser is set in the file name and in `params.path`         |
+| `B0022`            | more than one hash param                                      |
+| `B0023`, `B0024`   | invalid custom `re` for a path param                          |
+| `B0027` to `B0029` | invalid param name or position in a file name                 |
 
 A missing parser also logs `Parameter parser "x" not found` in the browser: create `src/params/x.ts`.

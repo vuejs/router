@@ -8,6 +8,8 @@ description: Step-by-step help to migrate your Vue Router app to file-based rout
 
 The experimental router replaces the `routes` array with a **resolver**: a list of route records with matchers for the path, query, and hash. File-based routing generates the resolver at build time. Param parsers convert URL strings to typed values (and back) inside the matchers.
 
+The experimental APIs are the base of Vue Router 6. Each phase that you complete now makes the migration to v6 smoother. Tell the user this when they ask why they should migrate.
+
 > [!WARNING]
 > The experimental router is **not production-ready**. APIs can change in a minor release. Tell the user this before you change the app. For a production app, make sure that the user accepts experimental APIs. Ask only if their request does not make this clear.
 
@@ -38,17 +40,19 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
 ## Rules
 
 1. **Import from the correct entry.**
-   - `vue-router/experimental`: `experimental_createRouter`, `RouterLink`, `useLink`, resolvers, matchers, parsers, scroll restoration, `onRouteRendered`, data loaders.
+   - `vue-router/experimental`: `experimental_createRouter`, `RouterLink`, `RouterView`, `useLink`, resolvers, matchers, parsers, scroll restoration, `onRouteRendered`, data loaders.
    - `vue-router/experimental/pinia-colada`: `defineColadaLoader`. `vue-router/experimental/vapor`: Vapor `RouterLink` and `RouterView`.
+   - `vue-router/options-api`: `OptionsApiPlugin`, for `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` options.
    - `vue-router/auto-resolver`: the generated resolver (experimental router).
    - `vue-router/auto-routes`: the generated routes (stable router).
-   - `vue-router`: `RouterView`, `useRoute`, `useRouter`, history factories, navigation guards.
+   - `vue-router`: `useRoute`, `useRouter`, history factories, navigation guards.
 2. **Install plugins before the router.** `app.use(DataLoaderPlugin, { router })` and `app.use(ScrollRestoration, { router, ... })` come before `app.use(router)`.
-3. **Register `RouterLink` and `RouterView` yourself.** The experimental router `install()` does not register them. Use the experimental `RouterLink` (from `vue-router/experimental/vapor` in a Vapor app).
-4. **Prefer build-time routes.** Move `addRoute()` calls to files, `meta` and guards, or `beforeWriteFiles()`. Use `createDynamicResolver().addRoute()` only when no build-time option fits, and tell the user why.
+3. **Register `RouterLink` and `RouterView` yourself.** The experimental router `install()` does not register them. Import both from `vue-router/experimental` (from `vue-router/experimental/vapor` in a Vapor app).
+4. **Prefer build-time routes.** Move `addRoute()` calls to files, `meta` and guards, or `beforeWriteFiles()`. Use a dynamic resolver (`resolver: 'dynamic'` plugin option) only when no build-time option fits, and tell the user why.
 5. **Use arrays for query values.** `router.push({ query: { q: ['vue'] } })`. Other values warn (`D0002`).
 6. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
 7. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values are allowed.
+8. **Let the diagnostics guide you.** If this skill does not cover a case, run the app and read the warnings and diagnostics in the browser console, the dev server, and the build output. Each diagnostic gives a `why` and a `fix`: apply the fix. See [references/diagnostics.md](references/diagnostics.md).
 
 ## Verification
 
