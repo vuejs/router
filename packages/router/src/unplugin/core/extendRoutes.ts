@@ -180,7 +180,7 @@ export class EditableTreeNode {
    * Meta property of the route as an object. Note this property is readonly and will be serialized as JSON. It won't contain the meta properties defined with `definePage()` as it could contain expressions **but it does contain the meta properties defined with `<route>` blocks**.
    */
   get meta(): Readonly<RouteMeta> {
-    return this.node.metaAsObject
+    return this.node.meta
   }
 
   /**
@@ -200,6 +200,22 @@ export class EditableTreeNode {
    */
   addToMeta(meta: Partial<RouteMeta>) {
     this.node.value.addEditOverride({ meta })
+  }
+
+  /**
+   * `props` of each view, e.g. `{ default: true }`.
+   */
+  get props(): Readonly<Record<string, boolean>> {
+    return this.node.props
+  }
+
+  /**
+   * Pass the params as props to all the views of the route (`true`), or no
+   * props (`false`). Takes precedence over `props` in `definePage()` and in
+   * `<route>` blocks.
+   */
+  set props(props: boolean) {
+    this.node.value.setEditOverride('props', props)
   }
 
   /**

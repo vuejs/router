@@ -1456,6 +1456,24 @@ describe('generateRouteResolver', () => {
     expect(resolver).toContain(`'sidebar': _definePage_sidebar_1,`)
   })
 
+  it('emits the static props of each view', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree
+      .insert('dashboard', 'dashboard.vue')
+      .setCustomRouteBlock('dashboard.vue', { props: true })
+    tree.insert('dashboard@sidebar', 'dashboard@sidebar.vue')
+
+    const resolver = generateRouteResolver(
+      tree,
+      DEFAULT_OPTIONS,
+      new ImportsMap(),
+      new Map()
+    )
+
+    expect(resolver).toContain(`props: { 'default': true },`)
+    expect(resolver).not.toContain('_definePage_')
+  })
+
   it('includes query property in route records with query params', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('search', 'search.vue')

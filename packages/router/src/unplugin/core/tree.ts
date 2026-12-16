@@ -366,6 +366,15 @@ export class TreeNode {
   }
 
   /**
+   * Static `props` of each view, e.g. `{ default: true }`. Set with `props`
+   * in `definePage()`, in a `<route>` block, or in `extendRoute()`. A value
+   * set in `extendRoute()` applies to all the views.
+   */
+  get props(): Record<string, boolean> {
+    return this.value.viewProps
+  }
+
+  /**
    * Object of components (filepaths) for this node.
    */
   get components() {
@@ -392,24 +401,12 @@ export class TreeNode {
   }
 
   /**
-   * Returns the meta property as an object.
+   * Static `meta` of the route, from `<route>` blocks and `extendRoute()`.
+   * `meta` in `definePage()` only exists at runtime.
    */
-  get metaAsObject(): Readonly<RouteMeta> {
-    return {
-      ...this.value.overrides.meta,
-    }
-  }
-
-  /**
-   * Returns the JSON string of the meta object of the node. If the meta was overridden, it returns the override. If
-   * there is no override, it returns an empty string.
-   */
-  get meta() {
-    const overrideMeta = this.metaAsObject
-
-    return Object.keys(overrideMeta).length > 0
-      ? JSON.stringify(overrideMeta, null, 2)
-      : ''
+  get meta(): Readonly<RouteMeta> {
+    // copy so mutations do not leak into the cached overrides
+    return { ...this.value.overrides.meta }
   }
 
   /**
@@ -778,6 +775,29 @@ export class RouteTree {
         }
       }
     }
+  }
+
+  /**
+   * Names of the params passed as props to the page file `filePath`. Empty
+   * unless the view of the file has `props: true`. Includes the params of the
+   * children of the route because they render inside the page.
+   *
+   * @param filePath - file path of the page
+   */
+  getPropParamNames(filePath: string): string[] {
+    const names = new Set<string>()
+    // extendRoute() can render the same file in other routes
+    for (const node of this.root.getChildrenDeep()) {
+      for (const [view, component] of node.value.components) {
+        if (component !== filePath || !node.props[view]) continue
+        for (const route of [node, ...node.getChildrenDeep()]) {
+          for (const param of route.params) {
+            names.add(param.paramName)
+          }
+        }
+      }
+    }
+    return Array.from(names)
   }
 
   /**

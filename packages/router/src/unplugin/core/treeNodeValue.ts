@@ -372,6 +372,23 @@ class _TreeNodeValueBase {
     this._resolved = null
   }
 
+  /**
+   * Static `props` of each view: the `props` edit if any, else the `props`
+   * of the file of the view. Only `true` and `false` are static.
+   *
+   * @internal
+   */
+  get viewProps(): Record<string, boolean> {
+    const edit = this._overrides.get(EDITS_OVERRIDE_NAME)?.props
+    // view names come from file names, e.g. `@constructor`
+    const props: Record<string, boolean> = Object.create(null)
+    for (const [view, filePath] of this.components) {
+      const value = edit ?? this._overrides.get(filePath)?.props
+      if (typeof value === 'boolean') props[view] = value
+    }
+    return props
+  }
+
   setOverride(filePath: string, routeBlock: CustomRouteBlock | undefined) {
     this._overrides.set(filePath, routeBlock || {})
     this._resetOverrides()

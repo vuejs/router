@@ -125,7 +125,8 @@ export function generateRouteRecord({
 
   // we want to skip adding routes that add no options (components, meta, props, etc)
   // that simplifies the generated tree
-  const shouldSkipNode = !isMatchable && !node.meta && !node.hasComponents
+  const shouldSkipNode =
+    !isMatchable && !Object.keys(node.meta).length && !node.hasComponents
 
   let varName: string | null = null
   let recordDeclaration = ''
@@ -184,7 +185,7 @@ export function generateRouteRecord({
   ${generateRouteRecordPath({ node, importsMap, paramParsersMap, parentVar, parentNode })}${
     queryProperty ? `\n  ${queryProperty}` : ''
   }${hashProperty ? `\n  ${hashProperty}` : ''}${formatMeta(node, '  ')}
-  ${recordComponents}${parentVar ? `\n  parent: ${parentVar},` : ''}
+  ${recordComponents}${generateRouteRecordProps(node)}${parentVar ? `\n  parent: ${parentVar},` : ''}
 }`
 
     recordDeclaration =
@@ -462,6 +463,21 @@ ${queryParams
   })
   .join(',\n')}
   ]`
+}
+
+/**
+ * Generates the static `props` of the views of a node, e.g.
+ * `props: { default: true },`, or `''` if no view has static props.
+ */
+function generateRouteRecordProps(node: TreeNode): string {
+  const { props } = node.value.overrides
+  if (props != null && typeof props !== 'boolean') {
+    diagnostics.VUE_ROUTER_B0038({ path: node.fullPath })
+  }
+  const entries = Object.entries(node.props)
+  return entries.length
+    ? `\n  props: { ${entries.map(([view, value]) => `${toStringLiteral(view)}: ${value}`).join(', ')} },`
+    : ''
 }
 
 /**

@@ -2549,4 +2549,31 @@ describe('createRouteTree', () => {
       '/users/:id'
     )
   })
+  describe('props', () => {
+    it('reads the props of the file of each view', () => {
+      const tree = createRouteTree()
+      const node = tree.insert('users', 'users.vue')
+      tree.insert('users@aside', 'users@aside.vue')
+      node.setCustomRouteBlock('users.vue', { props: true })
+      expect(node.props).toEqual({ default: true })
+    })
+
+    it('returns the params of the route and its children as prop names', () => {
+      const tree = createRouteTree()
+      tree.insert('[org]', '[org].vue').setCustomRouteBlock('[org].vue', {
+        props: true,
+      })
+      tree.insert('[org]/[repo]', '[org]/[repo].vue')
+      tree.insert('[org]@aside', '[org]@aside.vue')
+      expect(tree.getPropParamNames('[org].vue')).toEqual(['org', 'repo'])
+      expect(tree.getPropParamNames('[org]@aside.vue')).toEqual([])
+      expect(tree.getPropParamNames('[org]/[repo].vue')).toEqual([])
+    })
+
+    it('ignores Object.prototype keys as view names', () => {
+      const tree = createRouteTree()
+      tree.insert('[id]@constructor', '[id]@constructor.vue')
+      expect(tree.getPropParamNames('[id]@constructor.vue')).toEqual([])
+    })
+  })
 })

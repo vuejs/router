@@ -14,7 +14,11 @@ import {
   resolveFolderOptions,
 } from './RoutesFolderWatcher'
 import { generateRouteTypes } from '../codegen/generateDTS'
-import { definePageTransform, extractDefinePageInfo } from './definePage'
+import {
+  definePageTransform,
+  extractDefinePageInfo,
+  MACRO_DEFINE_PAGE_QUERY,
+} from './definePage'
 import { EditableTreeNode } from './extendRoutes'
 import { toStringLiteral, ts } from '../utils'
 import { generateRouteResolver } from '../codegen/generateRouteResolver'
@@ -34,13 +38,6 @@ import {
   warnMissingParamParsers,
 } from '../codegen/generateParamParsers'
 import picomatch from 'picomatch'
-
-function rendersFile(node: TreeNode, filePath: string) {
-  for (const component of node.value.components.values()) {
-    if (component === filePath) return true
-  }
-  return false
-}
 
 export function createRoutesContext(options: ResolvedOptions) {
   const { dts: preferDTS, root, routesFolder } = options
@@ -182,25 +179,7 @@ export function createRoutesContext(options: ResolvedOptions) {
   }
 
   /**
-   * Names of the params of the routes that render `filePath`: its routes and
-   * their children.
-   */
-  function getRoutePropNames(filePath: string): string[] {
-    const names = new Set<string>()
-    for (const node of routeTree.getChildrenDeep()) {
-      if (!rendersFile(node, filePath)) continue
-      for (const route of [node, ...node.getChildrenDeep()]) {
-        for (const param of route.params) {
-          names.add(param.paramName)
-        }
-      }
-    }
-    return Array.from(names)
-  }
-
-  /**
-   * Joined prop names declared by the last transform of each page with
-   * `definePage({ props: true })`.
+   * Joined prop names declared by the last transform of each page.
    */
   const declaredRoutePropNames = new Map<string, string>()
 
@@ -211,7 +190,7 @@ export function createRoutesContext(options: ResolvedOptions) {
    */
   function invalidateStaleRouteProps() {
     for (const [filePath, declaredNames] of declaredRoutePropNames) {
-      const names = getRoutePropNames(filePath).join()
+      const names = routeTree.getPropParamNames(filePath).join()
       if (names !== declaredNames) {
         declaredRoutePropNames.set(filePath, names)
         server?.invalidatePage(filePath)
@@ -550,17 +529,16 @@ if (import.meta.hot) {
       id: string,
       transformOptions?: { sourcemap?: boolean }
     ) {
-      // only set again if the page still uses `props: true`
-      declaredRoutePropNames.delete(id)
+      let routeProps: string[] | undefined
+      if (!MACRO_DEFINE_PAGE_QUERY.test(id) && routeTree.getChild(id)) {
+        routeProps = routeTree.getPropParamNames(id)
+        declaredRoutePropNames.set(id, routeProps.join())
+      }
       return definePageTransform({
         code,
         id,
+        routeProps,
         ...transformOptions,
-        getRoutePropNames(filePath) {
-          const names = getRoutePropNames(filePath)
-          declaredRoutePropNames.set(filePath, names.join())
-          return names
-        },
       })
     },
   }

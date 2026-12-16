@@ -3,7 +3,7 @@ import { expect, describe, it } from 'vitest'
 import {
   definePageTransform,
   extractDefinePageInfo,
-  removeDefinePage,
+  transformPageComponent,
 } from './definePage'
 import { ts } from '../utils'
 import { TreeNodeValueStatic, isTreeParamOptional } from './treeNodeValue'
@@ -30,20 +30,20 @@ const b = 1
 describe('definePage', () => {
   mockWarn()
   it('removes definePage', () => {
-    const result = removeDefinePage(sampleCode, 'src/pages/basic.vue')
+    const result = transformPageComponent(sampleCode, 'src/pages/basic.vue')
 
     expect(result?.code).toMatchSnapshot()
   })
 
   describe('sourcemap option', () => {
     it('generates a sourcemap by default', () => {
-      const result = removeDefinePage(sampleCode, 'src/pages/basic.vue')
+      const result = transformPageComponent(sampleCode, 'src/pages/basic.vue')
 
       expect(result?.map).toBeTruthy()
     })
 
     it('skips the sourcemap when sourcemap is false', () => {
-      const result = removeDefinePage(sampleCode, 'src/pages/basic.vue', {
+      const result = transformPageComponent(sampleCode, 'src/pages/basic.vue', {
         sourcemap: false,
       })
 
@@ -246,6 +246,15 @@ ${definePageCode}
       `)
     })
 
+    it('removes a literal props but keeps a props function', async () => {
+      expect(
+        await extract(`definePage({ props: true, meta: { a: 1 } })`)
+      ).toMatchInlineSnapshot(`"export default { meta: { a: 1 } }"`)
+      expect(
+        await extract(`definePage({ props: to => to.params })`)
+      ).toMatchInlineSnapshot(`"export default { props: to => to.params }"`)
+    })
+
     it('removes invalid name and path and their unused imports', async () => {
       expect(
         await extract(`definePage({ name: a, path: b, meta: { a: 1 } })`)
@@ -282,21 +291,18 @@ definePage({
     ).toHaveBeenWarned()
   })
 
-  describe('route props with `props: true`', () => {
-    const getRoutePropNames = () => ['userId', 'page']
-
-    async function transformScript(script: string, lang = 'ts') {
-      const result = (await definePageTransform({
-        code: `<script setup lang="${lang}">\n${script}\n</script>\n`,
-        id: 'src/pages/users/[userId].vue',
-        getRoutePropNames,
-      })) as Exclude<TransformResult, string> | undefined
-      return result?.code
+  describe('routeProps option', () => {
+    function transformScript(script: string, lang = 'ts') {
+      return transformPageComponent(
+        `<script setup lang="${lang}">\n${script}\n</script>\n`,
+        'src/pages/users/[userId].vue',
+        { routeProps: ['userId', 'page'] }
+      )?.code
     }
 
     /** Runtime props declared by Vue for the transformed SFC */
-    async function compileProps(script: string, lang = 'ts') {
-      const code = await transformScript(script, lang)
+    function compileProps(script: string, lang = 'ts') {
+      const code = transformScript(script, lang)
       const { descriptor } = parse(code!, { filename: 'page.vue' })
       const { content } = compileScript(descriptor, { id: 'page' })
       return content.slice(
@@ -305,78 +311,50 @@ definePage({
       )
     }
 
-    it('declares the params in `defineProps()`', async () => {
+    it('declares the params in `defineProps()`', () => {
       expect(
-        await transformScript(`const props = defineProps()
+        transformScript(`const props = defineProps()
 definePage({ props: true })`)
       ).toContain(`const props = defineProps(["userId","page"])`)
     })
 
-    it.each(["'props'", '"props"'])(
-      'declares the params with a %s key',
-      async key => {
-        expect(
-          await transformScript(`defineProps()
-definePage({ ${key}: true })`)
-        ).toContain(`defineProps(["userId","page"])`)
-      }
-    )
-
-    it('ignores a computed props key', async () => {
-      expect(
-        await transformScript(`defineProps()
-definePage({ ['props']: true })`)
-      ).toContain('defineProps()')
+    it('declares the params without `definePage()`', () => {
+      expect(transformScript(`defineProps()`)).toContain(
+        `defineProps(["userId","page"])`
+      )
     })
 
-    it('adds the params to the type argument of `defineProps()`', async () => {
+    it('adds the params to the type argument of `defineProps()`', () => {
       expect(
-        await transformScript(`const props = withDefaults(defineProps<Props & { extra?: string }>(), {})
-definePage({ props: true })`)
+        transformScript(
+          `const props = withDefaults(defineProps<Props & { extra?: string }>(), {})`
+        )
       ).toContain(
         `const props = withDefaults(defineProps<{ "userId"?: any; "page"?: any } & (Props & { extra?: string })>(), {})`
       )
     })
 
-    it('makes Vue declare the params at runtime', async () => {
-      const props = await compileProps(`defineProps()
-definePage({ props: true })`)
+    it('makes Vue declare the params at runtime', () => {
+      const props = compileProps(`defineProps()`)
       expect(props).toContain('"userId"')
       expect(props).toContain('"page"')
     })
 
-    it('keeps the runtime types of props declared by the user', async () => {
-      const props =
-        await compileProps(`defineProps<{ page: number; extra: boolean }>()
-definePage({ props: true })`)
+    it('keeps the runtime types of props declared by the user', () => {
+      const props = compileProps(
+        `defineProps<{ page: number; extra: boolean }>()`
+      )
       expect(props).toMatch(/"?userId"?: \{ type: null/)
       expect(props).toMatch(/"?page"?: \{ type: Number/)
       expect(props).toMatch(/"?extra"?: \{ type: Boolean, required: true/)
     })
 
-    it('works in a js script', async () => {
-      const props = await compileProps(
-        `defineProps()
-definePage({ props: true })`,
-        'js'
-      )
-      expect(props).toContain('"userId"')
+    it('works in a js script', () => {
+      expect(compileProps(`defineProps()`, 'js')).toContain('"userId"')
     })
 
-    it('does nothing without `props: true`', async () => {
-      for (const props of ['false', 'to => to.params', '{}']) {
-        expect(
-          await transformScript(`defineProps()
-definePage({ props: ${props} })`)
-        ).toContain(`defineProps()`)
-      }
-    })
-
-    it('leaves runtime props declarations untouched', async () => {
-      expect(
-        await transformScript(`defineProps(['other'])
-definePage({ props: true })`)
-      ).toContain(`defineProps(['other'])`)
+    it('leaves runtime props declarations untouched', () => {
+      expect(transformScript(`defineProps(['other'])`)).toBeUndefined()
     })
   })
 
@@ -952,6 +930,18 @@ definePage({
 `
       const result = extractDefinePageInfo(code, 'src/pages/test.vue')
       expect(result?.hasRemainingProperties).toBe(true)
+    })
+
+    it('is false with a literal props', () => {
+      const code = vue`
+<script setup>
+definePage({ props: true })
+</script>
+`
+      expect(extractDefinePageInfo(code, 'src/pages/test.vue')).toEqual({
+        props: true,
+        hasRemainingProperties: false,
+      })
     })
 
     it('is false for empty definePage object', () => {

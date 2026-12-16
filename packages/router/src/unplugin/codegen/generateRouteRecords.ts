@@ -168,13 +168,8 @@ export function generatePageImport(
 }
 
 export function formatMeta(node: TreeNode, indent: string): string {
-  const meta = node.meta
-  const formatted =
-    meta &&
-    meta
-      .split('\n')
-      .map(line => indent + line)
-      .join('\n') + ','
-
-  return formatted ? '\n' + indent + 'meta: ' + formatted.trimStart() : ''
+  const { meta } = node
+  return Object.keys(meta).length
+    ? `\n${indent}meta: ${JSON.stringify(meta, null, 2).replaceAll('\n', '\n' + indent)},`
+    : ''
 }

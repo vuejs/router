@@ -170,6 +170,17 @@ describe('mergeRouteRecordViews', () => {
     expect(record.props).toEqual({ default: true, aside: { title: 'a' } })
   })
 
+  it('sets props on views named like Object.prototype members', () => {
+    const record = mergeRouteRecordViews(
+      { props: { toString: false } },
+      {
+        constructor: { props: true },
+        toString: { props: true },
+      }
+    )
+    expect(record.props).toEqual({ constructor: true, toString: false })
+  })
+
   it('merges meta of all the pages', () => {
     const record = mergeRouteRecordViews(
       { meta: { a: 1 } },

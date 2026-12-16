@@ -37,6 +37,23 @@ export const MACRO_DEFINE_PAGE_QUERY = /[?&]definePage\b/
 const STATIC_PROPERTIES = new Set(['name', 'path', 'alias', 'params'])
 
 /**
+ * Whether a `definePage()` property is read by {@link extractDefinePageInfo}.
+ * A literal `props: true` or `props: false` is static, other `props` values
+ * only exist at runtime.
+ */
+function isStaticProperty(
+  prop: ObjectExpression['properties'][number]
+): prop is ObjectProperty {
+  const key = getStaticKey(prop)
+  return (
+    key !== undefined &&
+    (STATIC_PROPERTIES.has(key) ||
+      (key === 'props' &&
+        (prop as ObjectProperty).value.type === 'BooleanLiteral'))
+  )
+}
+
+/**
  * Generate the ast from a code string and an id. Works with SFC and non-SFC files.
  */
 function getCodeAst(code: string, id: string) {
@@ -96,16 +113,16 @@ function getNodeSource(
 export function definePageTransform({
   code,
   id,
-  getRoutePropNames,
+  routeProps,
   sourcemap = true,
 }: {
   code: string
   id: string
   /**
-   * Returns the names of the params passed as props to the page file
-   * `filePath` by `definePage({ props: true })`.
+   * Names of the params passed as props to the page component. Only used
+   * without `?definePage`.
    */
-  getRoutePropNames?: (filePath: string) => string[]
+  routeProps?: string[]
   /**
    * Whether to generate a sourcemap for the transform. Only needed in dev or
    * in builds that emit sourcemaps.
@@ -113,7 +130,7 @@ export function definePageTransform({
   sourcemap?: boolean
 }): Thenable<TransformResult> {
   if (!MACRO_DEFINE_PAGE_QUERY.test(id)) {
-    return stripDefinePage(code, id, sourcemap, getRoutePropNames)
+    return stripDefinePage(code, id, sourcemap, routeProps)
   }
 
   if (!code.includes(MACRO_DEFINE_PAGE)) {
@@ -189,17 +206,7 @@ export function definePageTransform({
   if (routeRecord.type === 'ObjectExpression') {
     const props = routeRecord.properties
     props.forEach((prop, i) => {
-      if (
-        prop.type === 'ObjectProperty' &&
-        !prop.computed &&
-        STATIC_PROPERTIES.has(
-          prop.key.type === 'Identifier'
-            ? prop.key.name
-            : prop.key.type === 'StringLiteral'
-              ? prop.key.value
-              : ''
-        )
-      ) {
+      if (isStaticProperty(prop)) {
         strippedProps.add(prop)
         // up to the next property or `}` to also remove the comma
         s.remove(
@@ -275,9 +282,17 @@ export function definePageTransform({
 }
 
 /**
- * Options of {@link removeDefinePage}.
+ * Options of {@link transformPageComponent}.
  */
-export interface RemoveDefinePageOptions {
+export interface TransformPageComponentOptions {
+  /**
+   * Names of the params passed as props to the page component, e.g. from
+   * `tree.getPropParamNames(filename)`. They are declared in `defineProps()`
+   * so Vue passes them as props instead of attrs. Applies even if the file
+   * has no `definePage()` call, e.g. with `props` in a `<route>` block.
+   */
+  routeProps?: string[]
+
   /**
    * Whether to generate a sourcemap. Only needed in dev or in builds that
    * emit sourcemaps.
@@ -288,30 +303,31 @@ export interface RemoveDefinePageOptions {
 }
 
 /**
- * Removes the `definePage()` calls from the code of a page file, e.g. in the
- * `transform` hook of a Vite plugin with `enforce: 'pre'`. Pass the whole
- * file before Vue compiles it. Does not read the file system.
+ * Transforms the code of a page file before Vue compiles it, e.g. in the
+ * `transform` hook of a Vite plugin with `enforce: 'pre'`: removes the
+ * `definePage()` calls and declares `routeProps` in `defineProps()`. Does not
+ * read the file system.
  *
  * @param code - source of the page file: an SFC or a JS/TS file
  * @param filename - path of the file, its extension gives the language
- * @param options - see {@link RemoveDefinePageOptions}
- * @returns the transformed code and its sourcemap, or `undefined` if the
- * file has no `definePage()` call or cannot be parsed. A parse failure warns
+ * @param options - see {@link TransformPageComponentOptions}
+ * @returns the transformed code and its sourcemap, or `undefined` if there
+ * is nothing to change or if the file cannot be parsed. A parse failure warns
  * with `VUE_ROUTER_B0001` and leaves the code unchanged, so `undefined` does
  * not mean that the call was removed
  */
-export function removeDefinePage(
+export function transformPageComponent(
   code: string,
   filename: string,
-  { sourcemap = true }: RemoveDefinePageOptions = {}
-): RemoveDefinePageResult | undefined {
-  return stripDefinePage(code, filename, sourcemap)
+  { routeProps, sourcemap = true }: TransformPageComponentOptions = {}
+): TransformPageComponentResult | undefined {
+  return stripDefinePage(code, filename, sourcemap, routeProps)
 }
 
 /**
- * Result of {@link removeDefinePage}.
+ * Result of {@link transformPageComponent}.
  */
-export interface RemoveDefinePageResult {
+export interface TransformPageComponentResult {
   code: string
   /**
    * Sourcemap of the transform. `null` with `sourcemap: false`.
@@ -323,9 +339,9 @@ function stripDefinePage(
   code: string,
   id: string,
   sourcemap: boolean,
-  getRoutePropNames?: (filePath: string) => string[]
-): RemoveDefinePageResult | undefined {
-  if (!code.includes(MACRO_DEFINE_PAGE)) return
+  routeProps: string[] = []
+): TransformPageComponentResult | undefined {
+  if (!routeProps.length && !code.includes(MACRO_DEFINE_PAGE)) return
 
   let result: ReturnType<typeof getCodeAst>
   try {
@@ -339,7 +355,7 @@ function stripDefinePage(
   }
   const { ast, offset, definePageNodes } = result
   // e.g. a commented `definePage()`
-  if (!ast || !definePageNodes.length) return
+  if (!ast || (!routeProps.length && !definePageNodes.length)) return
   if (definePageNodes.length > 1) {
     diagnostics.VUE_ROUTER_B0020({ filename: id })
   }
@@ -351,14 +367,11 @@ function stripDefinePage(
     s.remove(offset + node.start!, offset + node.end!)
   }
 
-  if (getRoutePropNames && hasPropsTrue(definePageNodes[0]!)) {
-    const propNames = getRoutePropNames(id)
-    if (propNames.length) {
-      declareRouteProps(s, ast, offset, propNames)
-    }
+  if (routeProps.length) {
+    declareRouteProps(s, ast, offset, routeProps)
   }
 
-  return toTransformResult(s, id, sourcemap)
+  return s.hasChanged() ? toTransformResult(s, id, sourcemap) : undefined
 }
 
 /**
@@ -369,7 +382,7 @@ function toTransformResult(
   s: MagicString,
   id: string,
   sourcemap: boolean
-): RemoveDefinePageResult {
+): TransformPageComponentResult {
   // `s` always changed: `generateTransform()` returns a result
   return sourcemap
     ? generateTransform(s, id)!
@@ -377,27 +390,7 @@ function toTransformResult(
 }
 
 /**
- * Checks if a `definePage()` call has `props: true`.
- */
-function hasPropsTrue(definePageNode: CallExpression): boolean {
-  const routeRecord = definePageNode.arguments[0]
-  return (
-    routeRecord?.type === 'ObjectExpression' &&
-    routeRecord.properties.some(
-      prop =>
-        prop.type === 'ObjectProperty' &&
-        !prop.computed &&
-        ((prop.key.type === 'Identifier' && prop.key.name === 'props') ||
-          (prop.key.type === 'StringLiteral' && prop.key.value === 'props')) &&
-        prop.value.type === 'BooleanLiteral' &&
-        prop.value.value
-    )
-  )
-}
-
-/**
- * Declares the route params passed by `definePage({ props: true })` in
- * `defineProps()` before Vue compiles the SFC. Without this, Vue would pass
+ * Declares the route params passed as props in `defineProps()` before Vue compiles the SFC. Without this, Vue would pass
  * the params as attrs because the injected types only exist for TypeScript.
  * Runtime declarations like `defineProps(['a'])` are left untouched.
  *
@@ -453,14 +446,21 @@ export interface DefinePageInfo {
    */
   params?: CustomRouteBlock['params']
   /**
+   * A literal `props: true` or `props: false`. Other values, e.g. a function,
+   * only exist at runtime.
+   */
+  props?: boolean
+  /**
    * Whether `definePage()` has properties that only exist at runtime, e.g.
-   * `meta` or `props`. {@link removeDefinePage} removes them too.
+   * `meta` or a `props` function. {@link transformPageComponent}
+   * removes them too.
    */
   hasRemainingProperties: boolean
 }
 
 /**
- * Reads the `name`, `path`, `alias` and `params` of the `definePage()` call
+ * Reads the `name`, `path`, `alias`, `params` and literal `props` of the
+ * `definePage()` call
  * of a page file without running it. Does not read the file system. Invalid
  * values are ignored with a warning.
  *
@@ -543,6 +543,8 @@ export function extractDefinePageInfo(
         }
       } else if (key === 'alias') {
         routeInfo.alias = extractRouteAlias(prop.value, filename)
+      } else if (key === 'props' && prop.value.type === 'BooleanLiteral') {
+        routeInfo.props = prop.value.value
       } else if (key === 'params') {
         if (prop.value.type === 'ObjectExpression') {
           routeInfo.params = extractParamsInfo(
