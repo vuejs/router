@@ -33,6 +33,12 @@ bun add vue-router
 
 :::
 
+Vue Router has a peer dependency on [`@vue/devtools-api`](https://www.npmjs.com/package/@vue/devtools-api). This lets your app share one copy of it with other libraries, like Pinia. npm, pnpm, and bun install peer dependencies automatically. With Yarn, add it yourself:
+
+```bash
+yarn add @vue/devtools-api
+```
+
 If you're starting a new project, you might find it easier to use the [create-vue](https://github.com/vuejs/create-vue) scaffolding tool, which creates a Vite-based project with the option to include Vue Router:
 
 ::: code-group
