@@ -4,14 +4,6 @@ import type { ImportsMap } from '../core/utils'
 import { type ResolvedOptions } from '../options'
 import { encodeImportIdentifierPart, pad, toStringLiteral } from '../utils'
 
-function hasMatchableNode(node: TreeNode): boolean {
-  if (node.isMatchable()) return true
-  for (const child of node.children.values()) {
-    if (hasMatchableNode(child)) return true
-  }
-  return false
-}
-
 /**
  * Generate the route records for the given node.
  *
@@ -37,8 +29,11 @@ ${node
 ]`
   }
 
-  // Skip empty subtrees before registering any of their imports.
-  if (!hasMatchableNode(node)) {
+  // skip subtrees without pages (e.g. lone `_parent.vue`) before adding imports
+  if (
+    !node.isMatchable() &&
+    !Array.from(node.getChildrenDeep()).some(child => child.isMatchable())
+  ) {
     return ''
   }
 
@@ -67,7 +62,7 @@ ${node
   // compute once since it's a getter
   const overrides = node.value.overrides
 
-  // Register the parent's component imports before its children's.
+  // parent imports go before children's to keep `_page_N` indices stable
   const component = node.value.components.size
     ? generateRouteRecordComponent(
         node,

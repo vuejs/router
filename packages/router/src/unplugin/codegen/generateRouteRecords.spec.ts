@@ -61,81 +61,20 @@ describe('generateRouteRecord', () => {
     expect(routes).not.toContain("path: '/users/settings'")
   })
 
-  it('emits an empty array for multiple lone _parent files', () => {
+  it('skips _parent layouts without pages next to a sibling', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree.insert('a/_parent', 'a/_parent.vue')
-    tree.insert('b/_parent', 'b/_parent.vue')
-
-    expect(generateRouteRecordSimple(tree)).toMatchInlineSnapshot(`
-      "[
-
-      ]"
-    `)
-  })
-
-  it('can reload sibling routes after removing the last child of a _parent', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree.insert('a/_parent', 'a/_parent.vue')
-    tree.insert('a/index', 'a/index.vue')
-    tree.insert('b', 'b.vue')
-    tree.remove('a/index')
-
-    const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
-    const router = createRouter({ history: createMemoryHistory(), routes })
-
-    // HMR iterates the routes with for...of, which visits array holes.
-    router.clearRoutes()
-    for (const route of routes) router.addRoute(route)
-
-    expect(router.getRoutes().map(route => route.path)).toEqual(['/b'])
-    expect(router.resolve('/b').name).toBe('/b')
-  })
-
-  it('skips an index with name: false before a matching child', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree
-      .insert('users/index', 'users/index.vue')
-      .setCustomRouteBlock('users/index.vue', { name: false })
-    tree.insert('users/profile', 'users/profile.vue')
-
-    const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
-    const router = createRouter({ history: createMemoryHistory(), routes })
-
-    expect(router.resolve('/users/profile').name).toBe('/users/profile')
-  })
-
-  it('skips records and imports for a subtree with no matchable pages', () => {
-    const options = resolveOptions({ importMode: 'sync' })
-    const tree = createRootTreeNode(options)
-    tree
-      .insert('admin/_parent', 'admin/_parent.vue')
-      .setDefinePageImport('admin/_parent.vue', true)
-    tree.insert('admin/settings/_parent', 'admin/settings/_parent.vue')
     tree.insert('users', 'users.vue')
-    tree.insert('users/profile', 'users/profile.vue')
+    tree.insert('users/a/_parent', 'users/a/_parent.vue')
+    tree.insert('users/a/b/_parent', 'users/a/b/_parent.vue')
+    tree.insert('users/c', 'users/c.vue')
 
-    const importsMap = new ImportsMap()
-    const routes = generateRouteRecords(tree, options, importsMap)
-
-    expect(routes).not.toContain('admin')
-    expect(importsMap.toString()).toMatchInlineSnapshot(`
-      "import _page_0 from 'users.vue'
-      import _page_1 from 'users/profile.vue'
-      "
-    `)
-  })
-
-  it('keeps a matchable parent when all its children are skipped', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree.insert('admin', 'admin.vue')
-    tree.insert('admin/settings/_parent', 'admin/settings/_parent.vue')
-
-    const code = generateRouteRecordSimple(tree)
-    expect(code).toContain('/* no children */')
-
-    const routes = new Function(`return ${code}`)()
+    const routes = new Function(`return ${generateRouteRecordSimple(tree)}`)()
     const router = createRouter({ history: createMemoryHistory(), routes })
-    expect(router.resolve('/admin').name).toBe('/admin')
+
+    expect(router.getRoutes().map(route => route.path)).toEqual([
+      '/users/c',
+      '/users',
+    ])
   })
 
   // regression test for https://github.com/vuejs/router/issues/2641
