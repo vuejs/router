@@ -185,20 +185,30 @@ describe('sfc-typed-router volar plugin', () => {
   })
 })
 
-describe('AST nodes without `forEachChild` and `getStart` methods (#3038)', () => {
-  // `vue-tsc` hands Volar plugins AST nodes that have no `forEachChild` or
-  // `getStart` method, so the plugin must go through the `ts` module instead.
+describe('AST nodes from the compiler-only TypeScript build (#3038)', () => {
+  // `vue-tsc` runs `typescript/lib/_tsc.js`: its AST nodes have no methods and
+  // identifiers have no `text` getter, so the plugin must go through `ts`.
   let saved: Array<[object, string, PropertyDescriptor]> = []
 
   beforeEach(() => {
     saved = []
-    const ast = ts.createSourceFile('a.ts', '', ts.ScriptTarget.Latest, true)
-    for (let p: any = ast; p; p = Object.getPrototypeOf(p)) {
-      for (const name of ['forEachChild', 'getStart']) {
-        const descriptor = Object.getOwnPropertyDescriptor(p, name)
-        if (descriptor) {
-          saved.push([p, name, descriptor])
-          delete p[name]
+    const ast = ts.createSourceFile('a.ts', 'a', ts.ScriptTarget.Latest, true)
+    const identifier = (ast.statements[0] as ts.ExpressionStatement).expression
+    for (const [node, names] of [
+      [ast, ['forEachChild', 'getStart']],
+      [identifier, ['text']],
+    ] as const) {
+      for (
+        let p = Object.getPrototypeOf(node);
+        p;
+        p = Object.getPrototypeOf(p)
+      ) {
+        for (const name of names) {
+          const descriptor = Object.getOwnPropertyDescriptor(p, name)
+          if (descriptor) {
+            saved.push([p, name, descriptor])
+            delete p[name]
+          }
         }
       }
     }
@@ -213,6 +223,12 @@ describe('AST nodes without `forEachChild` and `getStart` methods (#3038)', () =
   it('rewrites `useRoute()`', () => {
     expect(transform(`const route = useRoute()`)).toBe(
       `const route = useRoute${EXPECTED_TYPE_PARAM}()`
+    )
+  })
+
+  it('rewrites `typeof useRoute`', () => {
+    expect(transform(`type R = ReturnType<typeof useRoute>`)).toBe(
+      `type R = ReturnType<typeof useRoute${EXPECTED_TYPE_PARAM}>`
     )
   })
 

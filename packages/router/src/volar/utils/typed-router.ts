@@ -39,12 +39,12 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
             ts.SyntaxKind.TrueKeyword
       )
 
-    // `ts.*` helpers instead of node methods, missing in `vue-tsc` (#3038)
+    // `ts.*` helpers: `vue-tsc` nodes have no methods and no `Identifier.text` (#3038)
     ts.forEachChild(ast, function visit(node) {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === 'useRoute' &&
+        ts.idText(node.expression) === 'useRoute' &&
         !node.typeArguments &&
         !node.arguments.length
       ) {
@@ -68,7 +68,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
         !isJs &&
         ts.isTypeQueryNode(node) &&
         ts.isIdentifier(node.exprName) &&
-        node.exprName.text === 'useRoute' &&
+        ts.idText(node.exprName) === 'useRoute' &&
         !node.typeArguments
       ) {
         // Without type arguments, `typeof useRoute` falls back to every route.
@@ -90,7 +90,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
         hasPropsTrue &&
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === 'defineProps' &&
+        ts.idText(node.expression) === 'defineProps' &&
         !node.arguments.length
       ) {
         const typeArg = node.typeArguments?.[0]
@@ -118,7 +118,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
     return (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      node.expression.text === 'definePage'
+      ts.idText(node.expression) === 'definePage'
     )
   }
 
@@ -128,8 +128,9 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
     for (const prop of arg.properties) {
       if (
         ts.isPropertyAssignment(prop) &&
-        (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
-        prop.name.text === 'props'
+        (ts.isIdentifier(prop.name)
+          ? ts.idText(prop.name)
+          : ts.isStringLiteral(prop.name) && prop.name.text) === 'props'
       ) {
         return prop.initializer
       }
