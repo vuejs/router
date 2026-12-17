@@ -35,7 +35,7 @@ Do only the phases that the user asks for. For a full migration, use this order.
 
 The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone. Skip it if the app has no `scrollBehavior`.
 
-Always use file-based routing. It generates a fixed resolver at build time: the lightest resolver, with typed routes. Do not write a resolver by hand. Do phase 1 before phase 2.
+Always use the file-based routing plugin. It generates a fixed resolver at build time: the lightest resolver, with typed routes. Do not write a resolver by hand. If the user does not want page files, declare the routes at build time in `beforeWriteFiles(root)` with `root.insertRoute()` or `root.insertFile()`. These routes are typed too, but they cannot use `definePage()`: set `meta` and params in `extendRoute()`. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md). Do phase 1 before phase 2.
 
 Before phase 2, read [references/limitations.md](references/limitations.md). If the app needs a feature that has no workaround, stop and tell the user. Do not invent an API and do not patch `node_modules`.
 
