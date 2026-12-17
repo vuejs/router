@@ -1,3 +1,13 @@
+## [5.7.5](https://github.com/vuejs/router/compare/v5.7.4...v5.7.5) (2026-12-17)
+
+### Bug Fixes
+
+- **experimental:** options-api global fallback ([d012a0e](https://github.com/vuejs/router/commit/d012a0eabbcfc5b3eae03b6a13e5d9b714af7219))
+
+### Features
+
+- **experimental:** add back $router and $route ([#3055](https://github.com/vuejs/router/issues/3055)) ([a340cfe](https://github.com/vuejs/router/commit/a340cfef5b7e1926aa8e9adbfbd0c7c1f1b3b99f))
+
 ## [5.7.4](https://github.com/vuejs/router/compare/v5.7.3...v5.7.4) (2026-12-17)
 
 ### Bug Fixes
