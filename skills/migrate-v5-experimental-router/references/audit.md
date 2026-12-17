@@ -69,3 +69,17 @@ Do the phases that the user asks for. Ask only if the request is not clear. Comm
 - Typed params: phases 1 to 3.
 - Scroll only: phase 4 with the stable router.
 - New router: phases 1 and 2. The experimental router always uses the file-based routing plugin. Without page files, declare the routes in `beforeWriteFiles()`.
+
+## 6. Lock the current behavior
+
+Before you change the router, add tests that must pass before and after each phase. They find URL and navigation changes when you make them, not later in the browser. Show the user the list of tests first, and keep it short: one test for each kind of route and each kind of link.
+
+Assert what must not change: URLs, `href` values, and the rendered pages. Do not assert route names, `route.query` values, or param types: they change on purpose in phases 1, 2, and 3.
+
+| What to lock                                                                                      | How                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| each route of the route map: a URL shows its page, an unknown URL shows the same result as before | unit test: the app router with `createMemoryHistory()`, `push(url)`, then check the rendered page                  |
+| the `href` of each kind of link that the app creates, in all builds                               | unit test: mount the component and read the `href`, or compare `router.resolve(location).href` with the old string |
+| redirects, guards, deep links, back/forward                                                       | e2e test, if the project already has e2e tests                                                                     |
+
+Use the test tools of the project. Do not add a new test framework (for example Playwright) unless the user asks. Skip this section for phase 4 alone: test the scroll positions by hand ([scroll-restoration.md](scroll-restoration.md)).

@@ -98,7 +98,7 @@ Use the URL state items from the audit. Show the user the list of refactors befo
 
 Bookmarks, shared links, search engines, and analytics use the current URLs. A parser changes how the code reads the URL, not the URL. Write `set` so that it gives the same URL as the old code.
 
-Before the refactor, write down the `href` of each kind of link that the app creates, in all builds. After the refactor, compare them. Prefer a unit test: `router.resolve(location).fullPath` equals the old string. When you replace URL strings built by hand with named locations, the router encoding replaces the old one, with no warning. For example, a non-splat param encodes `/` as `%2F`, and the query keeps `[` and `]` that `encodeURIComponent()` encoded. See [URL encoding](https://router.vuejs.org/experimental/encoding.md).
+Run the link tests from the audit ([Lock the current behavior](audit.md#6-lock-the-current-behavior)) after each refactor. When you replace URL strings built by hand with named locations, the router encoding replaces the old one, with no warning. For example, a non-splat param encodes `/` as `%2F`, and the query keeps `[` and `]` that `encodeURIComponent()` encoded. See [URL encoding](https://router.vuejs.org/experimental/encoding.md).
 
 To change the URL format (for example `?tags=a,b` to `?tags=a&tags=b`), ask the user first. Then make `get` accept the old and the new format, and make `set` write only the new format. Old links continue to work, and the app creates only new links. Use `defineParamParserRaw()` when `get` must read more than one input shape.
 
