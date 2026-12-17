@@ -46,7 +46,6 @@ import {
   createMemoryHistory,
   createWebHistory,
   createWebHashHistory,
-  loadRouteLocation,
 } from '../index'
 import { isNavigationFailure, NavigationFailureType } from '../errors'
 import { components, tick, nextNavigation } from '../../__tests__/utils'
@@ -885,9 +884,7 @@ describe('Experimental Router', () => {
     expect(
       router.resolve(
         { params: { p: 1 } },
-        await loadRouteLocation(
-          router.resolve({ name: 'Param', params: { p: 2 } })
-        )
+        router.resolve({ name: 'Param', params: { p: 2 } })
       )
     ).toMatchObject({
       name: 'Param',
@@ -897,7 +894,7 @@ describe('Experimental Router', () => {
 
   it('resolves a relative location against a passed currentLocation', async () => {
     const { router } = await newRouter()
-    const current = await loadRouteLocation(router.resolve('/parent/child'))
+    const current = router.resolve('/parent/child')
     expect(router.resolve('child', current).path).toBe('/parent/child')
     // the explicit currentLocation takes precedence over the current route
     await router.push('/foo')
@@ -988,7 +985,7 @@ describe('Experimental Router', () => {
 
     it('uses a passed currentLocation over the current route', async () => {
       const { router } = await newRouter()
-      const current = await loadRouteLocation(router.resolve('/p/1?a=1'))
+      const current = router.resolve('/p/1?a=1')
       await router.push('/foo')
       expect(router.resolve({ query: { b: ['2'] } }, current).fullPath).toBe(
         '/p/1?a=1&b=2'

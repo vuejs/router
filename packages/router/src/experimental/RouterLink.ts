@@ -8,8 +8,12 @@ import {
   type HTMLAttributes,
   toValue,
   watchEffect,
+  type ComputedRef,
+  type InjectionKey,
   type MaybeRefOrGetter,
   type PropType,
+  type Ref,
+  type UnwrapRef,
 } from 'vue'
 import { routerKey, routerViewLocationKey } from '../injectionSymbols'
 import { isSameRouteLocationParams } from '../location'
@@ -23,23 +27,44 @@ import {
   type RouterLinkOptions,
   type RouterLinkProps as ClassicRouterLinkProps,
   type RouterLinkPropsTyped,
-  type RouterLinkSlotScope,
   type UseLinkDevtoolsContext,
-  type UseLinkReturn,
 } from '../RouterLink'
 import type { NavigationFailure } from '../errors'
-import type {
-  RouteLocation,
-  RouteLocationNormalizedLoaded,
-  RouteLocationRaw,
-  RouteLocationResolved,
-} from '../typed-routes'
+import type { RouteLocationRaw, RouteMap } from '../typed-routes'
 import type {
   EXPERIMENTAL_Router,
   EXPERIMENTAL_RouteRecordNormalized,
 } from './router'
+import type {
+  EXPERIMENTAL_RouteLocationNormalized,
+  EXPERIMENTAL_RouteLocationResolved,
+} from './route-location'
 
-export type { RouterLinkI as _RouterLinkI, RouterLinkSlotScope, UseLinkReturn }
+export type { RouterLinkI as _RouterLinkI }
+
+// TODO(v6): the injection key is typed with the classic locations
+const experimental_routerViewLocationKey =
+  routerViewLocationKey as unknown as InjectionKey<
+    Ref<EXPERIMENTAL_RouteLocationNormalized>
+  >
+
+/**
+ * Return type of {@link useLink}.
+ */
+export interface UseLinkReturn<Name extends keyof RouteMap = keyof RouteMap> {
+  route: ComputedRef<EXPERIMENTAL_RouteLocationResolved<Name>>
+  href: ComputedRef<string>
+  isActive: ComputedRef<boolean>
+  isExactActive: ComputedRef<boolean>
+  navigate(e?: MouseEvent): Promise<void | NavigationFailure>
+}
+
+/**
+ * Scope passed to the default slot of {@link RouterLink}. Same as the return
+ * of {@link useLink} with refs unwrapped.
+ */
+export type RouterLinkSlotScope<Name extends keyof RouteMap = keyof RouteMap> =
+  UnwrapRef<UseLinkReturn<Name>>
 
 /**
  * Props of the experimental {@link RouterLink}.
@@ -102,11 +127,11 @@ export type LinkActiveState = 0 | 1 | 2
  * @internal Exposed for integrations (e.g. Nuxt). Not covered by semver.
  */
 export const getLinkActiveState = (
-  target: RouteLocation,
-  current: RouteLocationNormalizedLoaded
+  target: EXPERIMENTAL_RouteLocationNormalized,
+  current: EXPERIMENTAL_RouteLocationNormalized
 ): LinkActiveState => {
-  const matched = target.matched as unknown as Record_[]
-  const currentMatched = current.matched as unknown as Record_[]
+  const { matched } = target
+  const currentMatched = current.matched
   const record = matched.at(-1)
   if (!record) return 0
   let i = indexOfRecord(currentMatched, record)
@@ -132,12 +157,6 @@ export const getLinkActiveState = (
       : 1
 }
 
-// TODO: clean up and simplify when the experimental types are adopted everywhere
-// distributive: keeps each typed route variant for name-based narrowing
-type WithExperimentalMatched<T> = T extends unknown
-  ? Omit<T, 'matched'> & { matched: Record_[] }
-  : never
-
 /**
  * Returns the class of a {@link RouterLink}. `state` is the active state of
  * the link: `target` is its resolved location and `current` is the route of
@@ -145,8 +164,8 @@ type WithExperimentalMatched<T> = T extends unknown
  */
 export type LinkClass = (
   state: LinkActiveState,
-  target: WithExperimentalMatched<RouteLocationResolved>,
-  current: WithExperimentalMatched<RouteLocationNormalizedLoaded>
+  target: EXPERIMENTAL_RouteLocationResolved,
+  current: EXPERIMENTAL_RouteLocationNormalized
 ) => HTMLAttributes['class']
 
 /**
@@ -170,7 +189,7 @@ const defaultLinkClass = /*#__PURE__*/ createLinkClass()
  */
 export function useLink(options: UseLinkOptions): UseLinkReturn {
   const router = inject(routerKey) as unknown as EXPERIMENTAL_Router
-  const currentRoute = inject(routerViewLocationKey)!
+  const currentRoute = inject(experimental_routerViewLocationKey)!
 
   const route = computed(() => {
     const to = toValue(options.to)
@@ -216,7 +235,7 @@ export function useLink(options: UseLinkOptions): UseLinkReturn {
       ;(instance.__vrl_devtools ||= []).push(ctx)
       watchEffect(
         () => {
-          ctx.route = route.value
+          ctx.route = route.value as unknown as UseLinkDevtoolsContext['route']
           ctx.isActive = isActive.value
           ctx.isExactActive = isExactActive.value
           ctx.error = isRouteLocation(toValue(options.to))
@@ -265,7 +284,7 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
       props as UseLinkOptions
     )
     const { options } = inject(routerKey) as unknown as EXPERIMENTAL_Router
-    const currentRoute = inject(routerViewLocationKey)!
+    const currentRoute = inject(experimental_routerViewLocationKey)!
 
     return () => {
       const r = route.value
@@ -292,9 +311,8 @@ export const RouterLinkImpl = /*#__PURE__*/ defineComponent({
               onClick: navigate,
               class: (props.linkClass || options.linkClass || defaultLinkClass)(
                 (+active + +exact) as LinkActiveState,
-                // TODO: remove casts with WithExperimentalMatched
-                r as never,
-                currentRoute.value as never
+                r,
+                currentRoute.value
               ),
             },
             children

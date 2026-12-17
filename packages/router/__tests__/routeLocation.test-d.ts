@@ -11,6 +11,8 @@ import type {
   RouteLocationAsPathTypedList,
   RouteLocationAsStringTypedList,
   RouteLocationResolvedTypedList,
+  RouteLocationNormalizedLoaded,
+  RouteLocationResolved,
 } from '../src/typed-routes'
 
 // NOTE: A type allows us to make it work only in this test file
@@ -202,5 +204,16 @@ describe('RouteMap constraint with interface (no index signatures)', () => {
 
     // @ts-expect-error: '/nonexistent' is not a valid route name
     type _Invalid = NormalizedList['/nonexistent']
+  })
+})
+
+describe('without an experimental router in TypesConfig', () => {
+  it('keeps the classic records in matched', () => {
+    expectTypeOf<
+      RouteLocationNormalizedLoaded['matched'][number]['path']
+    >().toEqualTypeOf<string>()
+    expectTypeOf<
+      RouteLocationResolved['matched'][number]['path']
+    >().toEqualTypeOf<string>()
   })
 })

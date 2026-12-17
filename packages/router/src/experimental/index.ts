@@ -13,6 +13,18 @@ export type {
   EXPERIMENTAL_RouteRecord_Matchable,
   EXPERIMENTAL_RouteRecordNormalized_Matchable,
 } from './router'
+export type {
+  EXPERIMENTAL_RouteLocationNormalized,
+  EXPERIMENTAL_RouteLocationNormalizedGeneric,
+  EXPERIMENTAL_RouteLocationNormalizedTyped,
+  EXPERIMENTAL_RouteLocationResolved,
+  EXPERIMENTAL_RouteLocationResolvedGeneric,
+  EXPERIMENTAL_RouteLocationResolvedTyped,
+  EXPERIMENTAL_NavigationGuard,
+  EXPERIMENTAL_NavigationHookAfter,
+  EXPERIMENTAL_ErrorListener,
+  EXPERIMENTAL_RouteRecordRedirectOption,
+} from './route-location'
 
 export {
   ScrollRestoration,

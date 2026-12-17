@@ -6,13 +6,14 @@ import {
   withDeprecationWarning,
 } from '../navigationGuards'
 import type {
-  NavigationGuard,
   NavigationGuardNext,
   NavigationGuardNextCallback,
-  RouteLocationNormalized,
-  RouteLocationNormalizedLoaded,
   RouteLocationRaw,
 } from '../typed-routes'
+import type {
+  EXPERIMENTAL_NavigationGuard,
+  EXPERIMENTAL_RouteLocationNormalized,
+} from './route-location'
 import type { Lazy, RouteComponent } from '../types'
 import { isRouteLocation } from '../types'
 import { isESModule, isRouteComponent } from '../utils'
@@ -34,9 +35,9 @@ import type { RouteRecordNormalized } from '../matcher/types'
  * @internal
  */
 export function guardToPromiseFn(
-  guard: NavigationGuard,
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalizedLoaded,
+  guard: EXPERIMENTAL_NavigationGuard,
+  to: EXPERIMENTAL_RouteLocationNormalized,
+  from: EXPERIMENTAL_RouteLocationNormalized,
   onNextCallback?: (callback: NavigationGuardNextCallback) => void
 ): () => Promise<void> {
   return () =>
@@ -48,7 +49,8 @@ export function guardToPromiseFn(
           reject(
             createRouterError<NavigationFailure>(
               ErrorTypes.NAVIGATION_ABORTED,
-              { from, to }
+              // TODO(v6): failures are typed with the classic locations
+              { from, to } as never
             )
           )
         } else if (valid instanceof Error) {
@@ -57,7 +59,7 @@ export function guardToPromiseFn(
           reject(
             createRouterError<NavigationRedirectError>(
               ErrorTypes.NAVIGATION_GUARD_REDIRECT,
-              { from: to, to: valid }
+              { from: to, to: valid } as never
             )
           )
         } else {
