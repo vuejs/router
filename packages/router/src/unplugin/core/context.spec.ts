@@ -266,11 +266,7 @@ ${page(definePageArg)}`
     /**
      * Evaluates the generated routes with their `?definePage` modules.
      */
-    async function loadRoutes(
-      definePageArg: string,
-      extendRoute: (route: EditableTreeNode) => void
-    ) {
-      const ctx = await createContext(definePageArg, extendRoute)
+    async function evaluateRoutes(ctx: ReturnType<typeof createRoutesContext>) {
       const code = ctx.generateRoutes()
       const names: string[] = []
       const pages: unknown[] = []
@@ -298,6 +294,13 @@ ${page(definePageArg)}`
       )(mergeRouteRecord, ...pages) as RouteRecordRaw[]
     }
 
+    async function loadRoutes(
+      definePageArg: string,
+      extendRoute: (route: EditableTreeNode) => void
+    ) {
+      return evaluateRoutes(await createContext(definePageArg, extendRoute))
+    }
+
     it('is visible in extendRoute()', async () => {
       const seen: unknown[] = []
       const routes = await generateRoutes(
@@ -319,6 +322,41 @@ ${page(definePageArg)}`
       // the static meta is generated once, without a runtime import
       expect(routes.match(/"stacks"/g)).toHaveLength(1)
       expect(routes).not.toContain('definePage&')
+    })
+
+    it('replaces meta between named views like the runtime merge', async () => {
+      await writeFile(
+        join(root, 'src/pages/index.vue'),
+        page(`{ meta: { tags: ['a'], nested: { a: 1 }, shared: 'default' } }`)
+      )
+      await writeFile(
+        join(root, 'src/pages/index@aux.vue'),
+        page(`{ meta: { tags: ['b'], nested: { b: 2 }, shared: 'aux' } }`)
+      )
+      const ctx = createRoutesContext(
+        resolveOptions({ root, dts: false, logs: false })
+      )
+      await ctx.scanPages(false)
+
+      const [route] = await evaluateRoutes(ctx)
+      expect(route!.meta).toEqual({
+        tags: ['b'],
+        nested: { b: 2 },
+        shared: 'aux',
+      })
+    })
+
+    it('deeply merges addToMeta()', async () => {
+      const [route] = await loadRoutes(
+        `{ meta: { nested: { a: 1 } } }`,
+        route => route.addToMeta({ nested: { b: 2 } })
+      )
+
+      expect(route!.meta).toEqual({
+        shared: 'block',
+        block: 1,
+        nested: { a: 1, b: 2 },
+      })
     })
 
     describe('values that only exist at runtime', () => {

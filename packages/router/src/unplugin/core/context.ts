@@ -203,10 +203,16 @@ export function createRoutesContext(options: ResolvedOptions) {
     const content = await fs.readFile(filePath, 'utf8')
     // TODO: track if it changed and to not always trigger HMR
     const definedPageInfo = extractDefinePageInfo(content, filePath)
+    const {
+      meta: definePageMeta,
+      runtimeMetaKeys,
+      hasRemainingProperties,
+      ...definePageOverrides
+    } = definedPageInfo ?? {}
     node.setDefinePageImport(
       filePath,
-      definedPageInfo?.hasRemainingProperties ?? false,
-      definedPageInfo?.runtimeMetaKeys
+      hasRemainingProperties ?? false,
+      runtimeMetaKeys
     )
     // TODO: track if it changed and if generateRoutes should be called again
     const routeBlock = getRouteBlock(filePath, content, options)
@@ -215,10 +221,10 @@ export function createRoutesContext(options: ResolvedOptions) {
 
     node.setCustomRouteBlock(filePath, {
       ...routeBlock,
-      ...definedPageInfo,
-      // like at runtime, `definePage()` meta wins over the `<route>` block
-      meta: { ...routeBlock?.meta, ...definedPageInfo?.meta },
+      ...definePageOverrides,
     })
+    // like at runtime, `definePage()` meta wins over the `<route>` block
+    node.setDefinePageMeta(filePath, definePageMeta)
 
     server?.invalidatePage(filePath)
   }

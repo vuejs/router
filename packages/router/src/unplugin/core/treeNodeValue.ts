@@ -39,6 +39,19 @@ export interface DefinePageEdits {
 export const CONVENTION_OVERRIDE_NAME = '@@convention'
 // internal name used for overrides done by the user at build time
 export const EDITS_OVERRIDE_NAME = '@@edits'
+// internal prefix used for the static `meta` of each file's `definePage()`
+const DEFINE_PAGE_META_OVERRIDE_NAME = '@@definePage:'
+
+/**
+ * Order in which overrides are merged: conventions first, then file overrides,
+ * then `definePage()` meta, and build-time edits last.
+ */
+function overrideRank(name: string) {
+  if (name === CONVENTION_OVERRIDE_NAME) return 0
+  if (name.startsWith(DEFINE_PAGE_META_OVERRIDE_NAME)) return 2
+  if (name === EDITS_OVERRIDE_NAME) return 3
+  return 1
+}
 
 interface ResolvedParams {
   pathSubSegments: PathSubSegment[][]
@@ -362,18 +375,17 @@ class _TreeNodeValueBase {
 
   get overrides(): RouteRecordOverride {
     return (this._mergedOverrides ??= [...this._overrides.entries()]
-      .sort(([nameA], [nameB]) =>
-        nameA === nameB
-          ? 0
-          : // CONVENTION_OVERRIDE_NAME should always be first, EDITS_OVERRIDE_NAME should always be last
-            nameA === CONVENTION_OVERRIDE_NAME ||
-              (nameA !== EDITS_OVERRIDE_NAME &&
-                (nameA < nameB || nameB === EDITS_OVERRIDE_NAME))
-            ? -1
-            : 1
-      )
-      .reduce((acc, [_path, routeBlock]) => {
-        return mergeRouteRecordOverride(acc, routeBlock)
+      .sort(([nameA], [nameB]) => {
+        const rank = overrideRank(nameA) - overrideRank(nameB)
+        return rank || (nameA === nameB ? 0 : nameA < nameB ? -1 : 1)
+      })
+      .reduce((acc, [name, routeBlock]) => {
+        return mergeRouteRecordOverride(
+          acc,
+          routeBlock,
+          // `definePage()` meta replaces across named views, unlike route blocks
+          !name.startsWith(DEFINE_PAGE_META_OVERRIDE_NAME)
+        )
       }, {} as RouteRecordOverride))
   }
 
@@ -428,6 +440,21 @@ class _TreeNodeValueBase {
   }
 
   /**
+   * Set the static `meta` extracted from the `definePage()` of a file.
+   * It replaces the meta of other files instead of deeply merging like route
+   * blocks, matching the runtime merge of named views.
+   */
+  setDefinePageMeta(filePath: string, meta: CustomRouteBlock['meta']) {
+    const name = DEFINE_PAGE_META_OVERRIDE_NAME + filePath
+    if (meta) {
+      this._overrides.set(name, { meta })
+    } else {
+      this._overrides.delete(name)
+    }
+    this._resetOverrides()
+  }
+
+  /**
    * Remove all overrides for a given key.
    *
    * @param key - key to remove from the override, e.g. path, name, etc
@@ -449,7 +476,8 @@ class _TreeNodeValueBase {
     const existing = this._overrides.get(filePath) || {}
     this._overrides.set(
       filePath,
-      mergeRouteRecordOverride(existing, routeBlock)
+      // edits, e.g. `addToMeta()`, deeply merge with the existing values
+      mergeRouteRecordOverride(existing, routeBlock, true)
     )
     this._resetOverrides()
   }

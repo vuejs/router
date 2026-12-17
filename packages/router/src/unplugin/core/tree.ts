@@ -228,6 +228,16 @@ export class TreeNode {
   }
 
   /**
+   * Set the static `meta` extracted from the `definePage()` of a file.
+   *
+   * @param filePath - file path of the page
+   * @param meta - static meta entries of `definePage()`
+   */
+  setDefinePageMeta(filePath: string, meta: CustomRouteBlock['meta']) {
+    this.value.setDefinePageMeta(filePath, meta)
+  }
+
+  /**
    * Generator that yields all descendants without sorting.
    * Use with Array.from() for now, native .map() support in Node 22+.
    */
