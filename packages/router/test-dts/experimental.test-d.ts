@@ -1,6 +1,8 @@
 import { describe, it, expectTypeOf } from 'vitest'
 import type {
   EXPERIMENTAL_ResolverDynamic,
+  EXPERIMENTAL_RouteLocationNormalizedTyped,
+  EXPERIMENTAL_RouteLocationResolvedTyped,
   EXPERIMENTAL_Router,
   EXPERIMENTAL_RouterOptions,
 } from 'vue-router/experimental'
@@ -9,9 +11,17 @@ import {
   normalizeRouteRecord,
   useScrollRestoration,
   MatcherPatternPathStatic,
+  onRouteRendered,
   type LinkClass,
+  type RouterLinkSlotScope,
+  type MatcherPatternPath,
 } from 'vue-router/experimental'
-import { useRoute, useRouter } from 'vue-router'
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 import { defineComponent, ref, type FunctionalComponent } from 'vue'
 
 // Structural records allow parsed params beyond the classic string constraint.
@@ -202,6 +212,85 @@ describe('query params', () => {
 describe('route.query', () => {
   it('can be undefined for a missing key', () => {
     expectTypeOf(useRoute().query.q).toEqualTypeOf<string[] | undefined>()
+  })
+})
+
+describe('route locations', () => {
+  const router = useRouter()
+  // a group record has no path
+  type MatchedPath = MatcherPatternPath | undefined
+
+  it('contains experimental records in matched', () => {
+    expectTypeOf(
+      router.currentRoute.value.matched[0]!.path
+    ).toEqualTypeOf<MatchedPath>()
+    expectTypeOf(useRoute().matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    expectTypeOf(
+      router.resolve('/').matched[0]!.path
+    ).toEqualTypeOf<MatchedPath>()
+  })
+
+  it('narrows by name', () => {
+    expectTypeOf(useRoute('user').params).toEqualTypeOf<{
+      id: number
+      page: number
+    }>()
+    const to = router.resolve({ name: 'user', params: { id: 1 } })
+    expectTypeOf(to.params).toEqualTypeOf<{ id: number; page: number }>()
+    expectTypeOf(to.href).toEqualTypeOf<string>()
+  })
+
+  it('accepts maps with numeric params in the typed helpers', () => {
+    expectTypeOf<
+      EXPERIMENTAL_RouteLocationNormalizedTyped<RouteNamedMap, 'user'>['params']
+    >().toEqualTypeOf<{ id: number; page: number }>()
+    expectTypeOf<
+      EXPERIMENTAL_RouteLocationResolvedTyped<RouteNamedMap, 'user'>['params']
+    >().toEqualTypeOf<{ id: number; page: number }>()
+  })
+
+  it('resolves against the current route or a resolved location', () => {
+    router.resolve('/a', useRoute())
+    router.resolve('/a', router.resolve('/b'))
+  })
+
+  it('passes experimental locations to guards and hooks', () => {
+    router.beforeEach((to, from) => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+      expectTypeOf(from.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+    router.beforeResolve(to => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+    router.afterEach((to, from) => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+      expectTypeOf(from.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+    router.onError((_error, to) => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+    onBeforeRouteLeave(to => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+    onBeforeRouteUpdate(to => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+    onRouteRendered((to, from) => {
+      expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+      expectTypeOf(from.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+    })
+  })
+
+  it('passes experimental locations to redirect functions', () => {
+    normalizeRouteRecord({
+      name: 'user',
+      path: new MatcherPatternPathStatic('/'),
+      redirect: (to, from) => {
+        expectTypeOf(to.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+        expectTypeOf(from.matched[0]!.path).toEqualTypeOf<MatchedPath>()
+        return '/'
+      },
+    })
   })
 })
 
@@ -406,6 +495,23 @@ describe('definePage props', () => {
   })
 })
 
+describe('RouterLinkSlotScope', () => {
+  it('contains experimental records in matched', () => {
+    expectTypeOf(
+      ({} as RouterLinkSlotScope).route.matched[0]!.path
+    ).toEqualTypeOf<MatcherPatternPath | undefined>()
+  })
+
+  it('narrows by name', () => {
+    expectTypeOf<
+      RouterLinkSlotScope<'user'>['route']['params']
+    >().toEqualTypeOf<{
+      id: number
+      page: number
+    }>()
+  })
+})
+
 describe('LinkClass', () => {
   it('narrows target and current by name', () => {
     const linkClass: LinkClass = (_state, target, current) => {
@@ -419,6 +525,9 @@ describe('LinkClass', () => {
       if (current.name === 'users-detail') {
         expectTypeOf(current.params).toEqualTypeOf<{ id: number }>()
       }
+      expectTypeOf(target.matched[0]!.path).toEqualTypeOf<
+        MatcherPatternPath | undefined
+      >()
       return null
     }
     linkClass

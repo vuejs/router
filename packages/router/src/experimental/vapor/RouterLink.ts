@@ -12,12 +12,10 @@ import {
 } from 'vue'
 import { routerKey } from '../../injectionSymbols'
 import type { RouteLocationRaw } from '../../typed-routes'
-import {
-  type RouterLinkPropsTyped,
-  type RouterLinkSlotScope,
-} from '../../RouterLink'
+import { type RouterLinkPropsTyped } from '../../RouterLink'
 import {
   useLink,
+  type RouterLinkSlotScope,
   createLinkClass,
   type LinkActiveState,
   type LinkClass,

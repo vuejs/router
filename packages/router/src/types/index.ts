@@ -163,18 +163,30 @@ export interface RouteLocationMatched extends RouteRecordNormalized {
   components: Record<string, RouteComponent> | null | undefined
 }
 
+// TODO(v6): remove with the classic router, keep `Experimental`
 /**
- * Query of normalized route locations. Uses the experimental query when
- * `TypesConfig['Router']` is an experimental router (it has no `addRoute()`).
+ * `Experimental` when `TypesConfig['Router']` is an experimental router (it has
+ * no `addRoute()`), `Classic` otherwise. Makes the public types match the
+ * router of the app.
  *
  * @internal
  */
-export type _LocationQueryNormalized =
+export type _IfExperimentalRouter<Experimental, Classic> =
   TypesConfig extends Record<'Router', infer R>
     ? R extends { addRoute: unknown }
-      ? LocationQuery
-      : EXPERIMENTAL_LocationQuery
-    : LocationQuery
+      ? Classic
+      : Experimental
+    : Classic
+
+/**
+ * Query of normalized route locations.
+ *
+ * @internal
+ */
+export type _LocationQueryNormalized = _IfExperimentalRouter<
+  EXPERIMENTAL_LocationQuery,
+  LocationQuery
+>
 
 /**
  * Base properties for a normalized route location.

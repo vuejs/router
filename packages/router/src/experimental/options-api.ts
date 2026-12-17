@@ -11,10 +11,8 @@ import { diagnostics } from '../diagnostics'
 import { matchedRouteKey, routerViewLocationKey } from '../injectionSymbols'
 import { getOptionGuard, registerGuard } from '../navigationGuards'
 import type { RouteRecordNormalized } from '../matcher/types'
-import type {
-  NavigationGuardNextCallback,
-  RouteLocationNormalized,
-} from '../typed-routes'
+import type { NavigationGuardNextCallback } from '../typed-routes'
+import type { EXPERIMENTAL_NavigationGuard } from './route-location'
 import type { RouteComponent } from '../types'
 import { guardToPromiseFn } from './navigation-guards'
 import type {
@@ -38,7 +36,8 @@ type EnterCallbacks = Map<
 >
 
 // callbacks passed to next() in beforeRouteEnter(), per navigation
-const enterCallbacks = new WeakMap<RouteLocationNormalized, EnterCallbacks>()
+// keyed by route location, shared by both routers
+const enterCallbacks = new WeakMap<object, EnterCallbacks>()
 // apps that installed the plugin, per router. Apps can share a router, e.g.
 // micro frontends
 const routerApps = new WeakMap<EXPERIMENTAL_Router, Set<App>>()
@@ -90,11 +89,17 @@ export function OptionsApiPlugin(
             'beforeRouteEnter'
           )
           if (guard) {
-            const run = guardToPromiseFn(guard, to, from, callback => {
-              const recordCallbacks = callbacks.get(record) || {}
-              callbacks.set(record, recordCallbacks)
-              ;(recordCallbacks[name] ||= []).push(callback)
-            })
+            const run = guardToPromiseFn(
+              // TODO(v6): component guards are typed with the classic locations
+              guard as unknown as EXPERIMENTAL_NavigationGuard,
+              to,
+              from,
+              callback => {
+                const recordCallbacks = callbacks.get(record) || {}
+                callbacks.set(record, recordCallbacks)
+                ;(recordCallbacks[name] ||= []).push(callback)
+              }
+            )
             promise = promise.then(() =>
               sharedApps.values().next().value!.runWithContext(run)
             )

@@ -70,6 +70,8 @@ declare module 'vue-router' {
 }
 ```
 
+Route locations then have the experimental types everywhere, e.g. in `useRoute()`, `onBeforeRouteLeave()`, and data loaders. In `route.matched`, each record has a path matcher in `path`, not a string. A group record has no `path`.
+
 ## Query values are arrays
 
 In the experimental router, every key in `route.query` has an array value. A key without a value gives `['']`, like a key with an empty value: `?debug` and `?debug=` are the same. A missing key is `undefined`:

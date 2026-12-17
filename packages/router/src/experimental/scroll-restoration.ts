@@ -159,7 +159,8 @@ export interface ScrollRestorationPluginOptions extends UseScrollRestorationOpti
   setupListeners?: (
     capture: (route?: RouteLocationNormalized) => void,
     signal: AbortSignal,
-    router: EXPERIMENTAL_Router | Router
+    // the locations follow `TypesConfig['Router']`
+    router: Router
   ) => void
 
   capture: NonNullable<UseScrollRestorationOptions['capture']>
@@ -327,7 +328,7 @@ export function SCROLL_RESTORATION_RESTORE_DEFAULT(
 export function SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT(
   capture: (route?: RouteLocationNormalized) => void,
   signal: AbortSignal,
-  router: EXPERIMENTAL_Router | Router
+  router: Router
 ): void {
   // Entries created by the browser (e.g. native hash links) are already
   // scrolled. Histories notify them with no delta, with or without the
@@ -451,7 +452,9 @@ function ScrollRestorationClient(
     ...SCROLL_RESTORATION_PLUGIN_OPTIONS_DEFAULTS,
     ...options,
   }
-  const { storageKeyPrefix, router } = optionsWithDefaults
+  const { storageKeyPrefix } = optionsWithDefaults
+  // the locations follow `TypesConfig['Router']`, like the public types
+  const router = optionsWithDefaults.router as Router
 
   app.provide(SCROLL_RESTORATION_OPTIONS_KEY, optionsWithDefaults)
   const registrations = new Map<

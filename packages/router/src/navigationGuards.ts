@@ -18,6 +18,7 @@ import { onUnmounted, onActivated, onDeactivated } from 'vue'
 import { inject, hasInjectionContext, ssrContextKey } from 'vue'
 import { matchedRouteKey } from './injectionSymbols'
 import type { RouteRecordNormalized } from './matcher/types'
+import type { EXPERIMENTAL_RouteRecordNormalized } from './experimental/router'
 import { isESModule, isRouteComponent } from './utils'
 import { diagnostics } from './diagnostics'
 import { isSameRouteRecord } from './location'
@@ -250,8 +251,8 @@ export function withDeprecationWarning(
  */
 export function canOnlyBeCalledOnce(
   next: NavigationGuardNext,
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized
+  to: { fullPath: string },
+  from: { fullPath: string }
 ): NavigationGuardNext {
   let called = 0
   return function () {
@@ -451,17 +452,19 @@ export function loadRouteLocation(
  * @param  to - Location we are navigating to
  * @param from - Location we are navigating from
  */
-export function extractChangingRecords(
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalizedLoaded
+export function extractChangingRecords<
+  TRecord extends RouteRecordNormalized | EXPERIMENTAL_RouteRecordNormalized,
+>(
+  to: { matched: TRecord[] },
+  from: { matched: TRecord[] }
 ): [
-  leavingRecords: RouteRecordNormalized[],
-  updatingRecords: RouteRecordNormalized[],
-  enteringRecords: RouteRecordNormalized[],
+  leavingRecords: TRecord[],
+  updatingRecords: TRecord[],
+  enteringRecords: TRecord[],
 ] {
-  const leavingRecords: RouteRecordNormalized[] = []
-  const updatingRecords: RouteRecordNormalized[] = []
-  const enteringRecords: RouteRecordNormalized[] = []
+  const leavingRecords: TRecord[] = []
+  const updatingRecords: TRecord[] = []
+  const enteringRecords: TRecord[] = []
 
   const len = Math.max(from.matched.length, to.matched.length)
   for (let i = 0; i < len; i++) {

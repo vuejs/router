@@ -9,6 +9,8 @@ import type {
   RouteLocation,
   RouteLocationNormalizedLoaded,
 } from './typed-routes'
+import type { EXPERIMENTAL_RouteLocationNormalized } from './experimental/route-location'
+import type { EXPERIMENTAL_RouteRecordNormalized } from './experimental/router'
 
 /**
  * Location object returned by {@link `parseURL`}.
@@ -152,8 +154,8 @@ export function stripBase(pathname: string, base: string): string {
  */
 export function isSameRouteLocation(
   stringifyQuery: (query: LocationQueryRaw) => string,
-  a: RouteLocation,
-  b: RouteLocation
+  a: RouteLocation | EXPERIMENTAL_RouteLocationNormalized,
+  b: RouteLocation | EXPERIMENTAL_RouteLocationNormalized
 ): boolean {
   const aLastIndex = a.matched.length - 1
   const bLastIndex = b.matched.length - 1
@@ -176,7 +178,10 @@ export function isSameRouteLocation(
  * @param b - second {@link RouteRecord}
  * @internal Exposed for integrations (e.g. Nuxt). Not covered by semver.
  */
-export function isSameRouteRecord(a: RouteRecord, b: RouteRecord): boolean {
+export function isSameRouteRecord(
+  a: RouteRecord | EXPERIMENTAL_RouteRecordNormalized,
+  b: RouteRecord | EXPERIMENTAL_RouteRecordNormalized
+): boolean {
   // since the original record has an undefined value for aliasOf
   // but all aliases point to the original record, this will always compare
   // the original record
@@ -306,13 +311,15 @@ export const START_LOCATION_NORMALIZED: RouteLocationNormalizedLoaded = {
  *
  * @internal
  */
-export function createReactiveRoute(
-  routeRef: Ref<RouteLocationNormalizedLoaded>
-): RouteLocationNormalizedLoaded {
-  const route = {} as RouteLocationNormalizedLoaded
+export function createReactiveRoute<
+  T extends
+    | RouteLocationNormalizedLoaded
+    | EXPERIMENTAL_RouteLocationNormalized,
+>(routeRef: Ref<T>): T {
+  const route = {} as T
   for (const key in START_LOCATION_NORMALIZED) {
     Object.defineProperty(route, key, {
-      get: () => routeRef.value[key as keyof RouteLocationNormalizedLoaded],
+      get: () => routeRef.value[key as keyof T],
       enumerable: true,
     })
   }
