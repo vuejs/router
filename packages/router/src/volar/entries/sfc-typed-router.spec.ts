@@ -47,7 +47,47 @@ function transform(
   return toString(content)
 }
 
-describe('sfc-typed-router volar plugin', () => {
+/**
+ * `vue-tsc` runs `typescript/lib/_tsc.js`: its AST nodes have no methods and
+ * identifiers have no `text` getter (#3038). Removes them to get the same nodes.
+ */
+function stripServicesFromNodes() {
+  const saved: Array<[object, string, PropertyDescriptor]> = []
+  const ast = ts.createSourceFile('a.ts', 'a', ts.ScriptTarget.Latest, true)
+  const identifier = (ast.statements[0] as ts.ExpressionStatement).expression
+  for (const [node, names] of [
+    [ast, ['forEachChild', 'getStart']],
+    [identifier, ['text']],
+  ] as const) {
+    for (let p = Object.getPrototypeOf(node); p; p = Object.getPrototypeOf(p)) {
+      for (const name of names) {
+        const descriptor = Object.getOwnPropertyDescriptor(p, name)
+        if (descriptor) {
+          saved.push([p, name, descriptor])
+          delete p[name]
+        }
+      }
+    }
+  }
+  return () => {
+    for (const [proto, name, descriptor] of saved) {
+      Object.defineProperty(proto, name, descriptor)
+    }
+  }
+}
+
+describe.each([
+  ['tsserver', false],
+  ['vue-tsc', true],
+])('sfc-typed-router volar plugin (%s)', (_, compilerOnly) => {
+  if (compilerOnly) {
+    let restore: () => void
+    beforeEach(() => {
+      restore = stripServicesFromNodes()
+    })
+    afterEach(() => restore())
+  }
+
   it('narrows `typeof useRoute` in a type context', () => {
     const out = transform(`type R = ReturnType<typeof useRoute>`)
     expect(out).toBe(
@@ -63,6 +103,12 @@ describe('sfc-typed-router volar plugin', () => {
   it('narrows the `useRoute()` call as well', () => {
     const out = transform(`const route = useRoute()`)
     expect(out).toBe(`const route = useRoute${EXPECTED_TYPE_PARAM}()`)
+  })
+
+  it('casts the `useRoute()` call in a js script', () => {
+    expect(transform(`const route = useRoute()`, { lang: 'js' })).toBe(
+      `const route = (useRoute() as ReturnType<typeof useRoute${EXPECTED_TYPE_PARAM}>)`
+    )
   })
 
   it('does not narrow `typeof useRoute` in a js script', () => {
@@ -182,69 +228,5 @@ describe('sfc-typed-router volar plugin', () => {
       const code = `const props = defineProps()\ndefinePage({ props: true })`
       expect(transform(code, { lang: 'js' })).toBe(code)
     })
-  })
-})
-
-describe('AST nodes from the compiler-only TypeScript build (#3038)', () => {
-  // `vue-tsc` runs `typescript/lib/_tsc.js`: its AST nodes have no methods and
-  // identifiers have no `text` getter, so the plugin must go through `ts`.
-  let saved: Array<[object, string, PropertyDescriptor]> = []
-
-  beforeEach(() => {
-    saved = []
-    const ast = ts.createSourceFile('a.ts', 'a', ts.ScriptTarget.Latest, true)
-    const identifier = (ast.statements[0] as ts.ExpressionStatement).expression
-    for (const [node, names] of [
-      [ast, ['forEachChild', 'getStart']],
-      [identifier, ['text']],
-    ] as const) {
-      for (
-        let p = Object.getPrototypeOf(node);
-        p;
-        p = Object.getPrototypeOf(p)
-      ) {
-        for (const name of names) {
-          const descriptor = Object.getOwnPropertyDescriptor(p, name)
-          if (descriptor) {
-            saved.push([p, name, descriptor])
-            delete p[name]
-          }
-        }
-      }
-    }
-  })
-
-  afterEach(() => {
-    for (const [proto, name, descriptor] of saved) {
-      Object.defineProperty(proto, name, descriptor)
-    }
-  })
-
-  it('rewrites `useRoute()`', () => {
-    expect(transform(`const route = useRoute()`)).toBe(
-      `const route = useRoute${EXPECTED_TYPE_PARAM}()`
-    )
-  })
-
-  it('rewrites `typeof useRoute`', () => {
-    expect(transform(`type R = ReturnType<typeof useRoute>`)).toBe(
-      `type R = ReturnType<typeof useRoute${EXPECTED_TYPE_PARAM}>`
-    )
-  })
-
-  it('rewrites `useRoute()` in a js script', () => {
-    expect(transform(`const route = useRoute()`, { lang: 'js' })).toBe(
-      `const route = (useRoute() as ReturnType<typeof useRoute${EXPECTED_TYPE_PARAM}>)`
-    )
-  })
-
-  it('intersects the route props with a `defineProps()` type argument', () => {
-    expect(
-      transform(
-        `const props = defineProps<{ a: string }>()\ndefinePage({ props: true })`
-      ).split('\n')[0]
-    ).toBe(
-      `const props = defineProps<import('vue-router/experimental')._RoutePropsForFilePath<'src/pages/users/sub-[first]-[second].vue'> & ({ a: string })>()`
-    )
   })
 })

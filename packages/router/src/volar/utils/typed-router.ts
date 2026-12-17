@@ -18,6 +18,12 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
   const routeType = `ReturnType<typeof import('vue-router').useRoute${typeParam}>`
   const routeProps = `import('vue-router/experimental')._RoutePropsForFilePath<${path}>`
 
+  // vue-tsc nodes have no methods and no `Identifier.text` (#3038), TS 7
+  // `typescript/ast` has no `ts.forEachChild()` and no `ts.idText()`
+  const forEachChild: typeof ts.forEachChild =
+    ts.forEachChild ?? ((node, cb) => node.forEachChild(cb))
+  const idText = (id: TS.Identifier) => id.text ?? ts.idText(id)
+
   return { routeType, rewrite }
 
   function rewrite(
@@ -39,12 +45,11 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
             ts.SyntaxKind.TrueKeyword
       )
 
-    // `ts.*` helpers: `vue-tsc` nodes have no methods and no `Identifier.text` (#3038)
-    ts.forEachChild(ast, function visit(node) {
+    forEachChild(ast, function visit(node) {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        ts.idText(node.expression) === 'useRoute' &&
+        idText(node.expression) === 'useRoute' &&
         !node.typeArguments &&
         !node.arguments.length
       ) {
@@ -68,7 +73,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
         !isJs &&
         ts.isTypeQueryNode(node) &&
         ts.isIdentifier(node.exprName) &&
-        ts.idText(node.exprName) === 'useRoute' &&
+        idText(node.exprName) === 'useRoute' &&
         !node.typeArguments
       ) {
         // Without type arguments, `typeof useRoute` falls back to every route.
@@ -90,7 +95,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
         hasPropsTrue &&
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        ts.idText(node.expression) === 'defineProps' &&
+        idText(node.expression) === 'defineProps' &&
         !node.arguments.length
       ) {
         const typeArg = node.typeArguments?.[0]
@@ -102,15 +107,15 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
           inferredProps = routeProps
         }
       } else {
-        ts.forEachChild(node, visit)
+        forEachChild(node, visit)
       }
     })
     return inferredProps
   }
 
   function getStart(node: TS.Node, ast: TS.SourceFile) {
-    // NOTE: internal API, also used by volar. Unlike `node.getStart()`, it works
-    // on the AST nodes that `vue-tsc` passes to Volar plugins.
+    // NOTE: internal in TS 6 (also used by volar), public in TS 7. Unlike
+    // `node.getStart()`, it works on the AST nodes of every host.
     return (ts as any).getTokenPosOfNode(node, ast) as number
   }
 
@@ -118,7 +123,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
     return (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      ts.idText(node.expression) === 'definePage'
+      idText(node.expression) === 'definePage'
     )
   }
 
@@ -129,7 +134,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
       if (
         ts.isPropertyAssignment(prop) &&
         (ts.isIdentifier(prop.name)
-          ? ts.idText(prop.name)
+          ? idText(prop.name)
           : ts.isStringLiteral(prop.name) && prop.name.text) === 'props'
       ) {
         return prop.initializer
