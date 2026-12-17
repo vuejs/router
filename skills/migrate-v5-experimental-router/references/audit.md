@@ -12,21 +12,22 @@ Find what the app uses before you change code. Give the user a short list. Mark 
 
 Search the app source, not `node_modules`, generated files, or build output. In a monorepo, also search the shared packages that supply routes, layouts, or the router. Look at each result in context: calls can span lines and imports can be renamed.
 
-| Area              | Search for                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Router options    | `createRouter`, `scrollBehavior`, `parseQuery`, `stringifyQuery`, `strict`, `sensitive`, `linkActiveClass`, `linkExactActiveClass` |
-| Dynamic routing   | `addRoute`, `removeRoute`, `clearRoutes`, `setupLayouts`, changes to the routes array                                              |
-| Record options    | `beforeEnter`, `props`, `alias`, `redirect`, `children`                                                                            |
-| Param patterns    | custom regexps such as `:id(\\d+)`; `Number()`, `parseInt()`, or type casts on `route.params`                                      |
-| Options API       | `beforeRouteEnter`, `beforeRouteUpdate`, `beforeRouteLeave` options, also in mixins and `defineOptions()`                          |
-| Links             | `active-class`, `exact-active-class`, `<RouterLink custom>`                                                                        |
-| Generated routes  | loops or other code that change `routes` from `vue-router/auto-routes` (for example to set `meta`)                                 |
-| Setup             | every `VueRouter()` call (one per Vite config) and every `app.use(router)` (one per entry)                                         |
-| Plugin options    | `routesFolder`, `exclude`, `extendRoute`, `beforeWriteFiles`, `watch` in each `VueRouter()` call                                   |
-| Auto imports      | the `'vue-router'` preset in the `unplugin-auto-import` config                                                                     |
-| UI libraries      | components with a `to` prop from Vuetify, Nuxt UI, Quasar, or others                                                               |
-| Query reads       | `route.query` and `$route.query`                                                                                                   |
-| Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params      |
+| Area              | Search for                                                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Router options    | `createRouter`, `scrollBehavior`, `parseQuery`, `stringifyQuery`, `strict`, `sensitive`, `linkActiveClass`, `linkExactActiveClass`                                                                                       |
+| Dynamic routing   | `addRoute`, `removeRoute`, `clearRoutes`, `setupLayouts`, changes to the routes array                                                                                                                                    |
+| Record options    | `beforeEnter`, `props`, `alias`, `redirect`, `children`                                                                                                                                                                  |
+| Param patterns    | custom regexps such as `:id(\\d+)`; `Number()`, `parseInt()`, or type casts on `route.params`                                                                                                                            |
+| Options API       | `beforeRouteEnter`, `beforeRouteUpdate`, `beforeRouteLeave` options, also in mixins and `defineOptions()`                                                                                                                |
+| Links             | `active-class`, `exact-active-class`, `<RouterLink custom>`                                                                                                                                                              |
+| Generated routes  | loops or other code that change `routes` from `vue-router/auto-routes` (for example to set `meta`)                                                                                                                       |
+| Setup             | every `VueRouter()` call (one per Vite config) and every `app.use(router)` (one per entry)                                                                                                                               |
+| Plugin options    | `routesFolder`, `exclude`, `extendRoute`, `beforeWriteFiles`, `watch` in each `VueRouter()` call                                                                                                                         |
+| Auto imports      | the `'vue-router'` preset in the `unplugin-auto-import` config                                                                                                                                                           |
+| UI libraries      | components with a `to` prop from Vuetify, Nuxt UI, Quasar, or others                                                                                                                                                     |
+| Query reads       | `route.query` and `$route.query`                                                                                                                                                                                         |
+| URL state         | `route.hash`; `JSON.parse()` or `.split()` on URL values; parsing helpers; `watch()` on `route.query`; `useRouteQuery`, `useRouteParams`, `useRouteHash` from `@vueuse/router`; URL strings built with template literals |
+| Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params                                                                                            |
 
 ## 3. Classify the findings
 
@@ -47,6 +48,7 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | `push({ name })` that relies on current params             | needs change in phase 2                     | [experimental-router.md](experimental-router.md#relative-and-named-navigation)     |
 | relative `redirect` on a record                            | needs change in phase 2                     | [experimental-router.md](experimental-router.md#redirects)                         |
 | `:id(\\d+)` or `Number(route.params.id)`                   | optional, phase 3                           | [param-parsers.md](param-parsers.md)                                               |
+| URL state code (helpers, sync `watch()`, `@vueuse/router`) | optional, phase 3: refactor                 | [param-parsers.md](param-parsers.md#5-refactor-the-url-state-code)                 |
 | `scrollBehavior`                                           | optional, phase 4                           | [scroll-restoration.md](scroll-restoration.md)                                     |
 | `children`, `alias`, named views, `meta`, `props`          | OK, files cover them                        | [file-based-routing.md](file-based-routing.md)                                     |
 | `$router`, `$route`, `onBeforeRouteLeave()`, global guards | OK                                          |                                                                                    |

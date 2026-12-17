@@ -1,8 +1,20 @@
 # Phase 3: Param parsers
 
-Goal: parse params in the matchers, not in components or guards. A parser converts a URL string to a typed value (`get`) and back (`set`). This phase requires the experimental router (phase 2).
+Goal: move the URL state (path, query, and hash params) into typed values, then simplify the code that reads and writes it. A parser converts a URL string to any value (`get`) and back (`set`): a number, a `Date`, an enum, a list, or an object. This phase requires the experimental router (phase 2).
 
 Docs: [Custom param parsers](https://router.vuejs.org/experimental/param-parsers.md). Use it for the parser APIs and all the `definePage()` options.
+
+## Why parsers
+
+Tell the user these benefits when they ask why they should do this phase:
+
+- **One place for parsing.** The matcher parses each param one time. Components, guards, props, and data loaders get the same typed value. You can remove the `Number()` calls, the casts, and the helpers that each consumer repeats.
+- **Values that are not strings.** `get` can return any value, and `set` converts it back to the URL. Navigate with the value: `push({ params: { from: new Date() } })`. Only the parser knows the URL format.
+- **Validation in the matcher.** An invalid path param does not match, and the next route (for example the 404) shows. No guard is necessary. An invalid query param uses its `default`.
+- **Types from start to end.** The route map types the params for reads, navigation, and props. The type check finds the code that uses the old shape.
+- **Typed query and hash.** Declared query and hash params are in `route.params` with the path params. A write to one of them keeps the other params.
+
+These benefits make the refactors in [section 5](#5-refactor-the-url-state-code) possible. They are the result that the user gets from this phase: do not stop after the parsers are declared.
 
 ## 1. Enable parsers
 
@@ -65,7 +77,60 @@ The route map types the params of each route, path, query, and hash params toget
 - **In guards:** `to.name` narrows `to.params`: `if (to.name === '/users/[id=int]') to.params.id // number`.
 - **Typed `useRouter()`:** keep the `TypesConfig.Router` augmentation from phase 2.
 
-## 5. Pitfalls
+## 5. Refactor the URL state code
+
+Use the URL state items from the audit. Show the user the list of refactors before you change the code.
+
+### Keep the URL format
+
+Bookmarks, shared links, search engines, and analytics use the current URLs. A parser changes how the code reads the URL, not the URL. Write `set` so that it gives the same URL as the old code.
+
+To change the URL format (for example `?tags=a,b` to `?tags=a&tags=b`), ask the user first. Then make `get` accept the old and the new format, and make `set` write only the new format. Old links continue to work, and the app creates only new links. Use `defineParamParserRaw()` when `get` must read more than one input shape.
+
+### Refactors
+
+| Before                                                            | After                                                                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| the same helper in many pages, e.g. `parseDate(route.query.from)` | one parser in `src/params/`, used by all the pages                                        |
+| `['asc', 'desc'].includes(route.query.sort)`                      | an enum parser that calls `miss()` (example below). The type is `'asc' \| 'desc'`         |
+| `route.query.tags.split(',')` and `tags.join(',')`                | a custom parser that returns an array and keeps the comma format                          |
+| `JSON.parse(route.query.filters)` in a `try`/`catch`              | a custom parser that returns the object. `set` uses `JSON.stringify()`                    |
+| `route.hash.slice(1)`, or a tab name in the hash                  | a hash param, or a hash parser that returns an object for more than one value             |
+| a `ref()` and a `watch()` that sync with `route.query`            | a writable `computed()` on `route.params` (example below)                                 |
+| `useRouteQuery()` or `useRouteParams()` from `@vueuse/router`     | a writable `computed()`. On a migrated key, they write `query`: the param keeps its value |
+| ``router.push(`/users/${id}?tab=${tab}`)``                        | `router.push({ name: '/users/[id=int]', params: { id, tab } })`                           |
+| `props: route => ({ id: Number(route.params.id) })`               | `definePage({ props: true })`                                                             |
+| `if (!isValid(to.params.id)) return '/404'` in a guard            | a parser `get` that calls `miss()`                                                        |
+
+An enum parser:
+
+```ts
+// src/params/sort.ts
+import { defineParamParser, miss } from 'vue-router/experimental'
+
+export const parser = defineParamParser<'asc' | 'desc'>({
+  get: value => (value === 'asc' || value === 'desc' ? value : miss()),
+  set: value => value,
+})
+```
+
+A writable `computed()` replaces the sync code. Use it with `v-model`:
+
+```ts
+const route = useRoute('/search')
+const router = useRouter()
+
+const sort = computed({
+  get: () => route.params.sort,
+  set: sort => router.replace({ params: { sort } }),
+})
+```
+
+### What stays out of parsers
+
+`get` runs each time the router matches or resolves a location, also for each `<RouterLink>`. Keep it synchronous, fast, and without side effects. Do not fetch data or read stores in a parser: load the entity in a data loader or in the page, from the typed param.
+
+## 6. Pitfalls
 
 - A query param uses the **last** value by default. Use `format: 'array'` for all values.
 - A key without a value (`?active`) is the same as an empty value (`?active=`). The built-in parsers reject it: with `bool`, `?active` gives `undefined`. Add `default: false`, or write a custom parser that accepts `''`.
@@ -74,11 +139,15 @@ The route map types the params of each route, path, query, and hash params toget
 - Call `miss()` in `get` for invalid values. Other errors warn `R0126`.
 - Define a custom parser in `src/params/<name>.ts` with a named `parser` export. Do not re-export it (`B0018`).
 - Set a parser in the file name or in `definePage()`, not both (`B0021`).
+- A Standard Schema (Zod, Valibot) parser converts back with `String(value)`. Use it only when this gives the original URL value. Else, use `defineParamParser()` with a `set`.
+- Test custom parsers in `src/params/*.spec.ts`. The plugin does not scan these files.
 
-## 6. Check phase 3
+## 7. Check phase 3
 
 - The route map `.d.ts` has typed params, and the type check passes without casts on `route.params`.
 - No `route.query` reads remain for the migrated keys, and no `R0123` in the console.
 - No `B0018`, `B0019`, `B0021`, or `B0024` in the build output.
 - An invalid value (`/users/abc` for `[id=int]`) shows the 404 page.
 - The old manual coercion and validation guards are removed.
+- No parsing helpers, `JSON.parse()`, `.split()`, or sync `watch()` on the migrated params remain in components and guards.
+- The links that the app creates give the same URLs as before, except the format changes that the user accepted.
