@@ -16,7 +16,6 @@ This list has the codes that the migration usually causes.
 | `R0122`            | an optional param is removed with `undefined` or `''`           | 2     |
 | `R0129`, `R0130`   | a relative location has no current route to resolve against     | 2     |
 | `R0132`            | `addRoute()` or `removeRoute()` replaced the current route      | 2     |
-| `R0135`            | `$router` or `$route` without the `OptionsApiPlugin`            | 2     |
 | `R0134`            | `OptionsApiPlugin` with the Options API disabled in Vue         | 2     |
 | `R0133`            | a custom path matcher in `createDynamicResolver()`              | 2     |
 | `R0123`            | a `query` value is ignored: a param sets the key                | 3     |

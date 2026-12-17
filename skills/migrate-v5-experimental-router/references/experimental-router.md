@@ -71,10 +71,10 @@ router.beforeEach(to => {
 
 ### Options API
 
-The experimental router does not include the Options API. Without it, the `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options do not run, and `$router` and `$route` warn `R0135`.
+`$router` and `$route` always work. The `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options run only with `OptionsApiPlugin`.
 
-- Prefer the Composition API: `useRouter()`, `useRoute()`, `onBeforeRouteLeave()`, `onBeforeRouteUpdate()`. Move `beforeRouteEnter` logic to `meta` and a global guard, or to a data loader.
-- If the app has many Options API components, install `OptionsApiPlugin` from `vue-router/options-api` after `app.use(router)`: `app.use(OptionsApiPlugin, { router })`. Tell the user that this is a step, not the target.
+- Prefer the Composition API: `useRouter()`, `useRoute()`, `onBeforeRouteLeave()`, `onBeforeRouteUpdate()`. There is no `onBeforeRouteEnter()`: replace each `beforeRouteEnter` as [before-route-enter.md](before-route-enter.md) shows.
+- If the app has many of these options, install `OptionsApiPlugin` from `vue-router/options-api` after `app.use(router)`: `app.use(OptionsApiPlugin, { router })`. Tell the user that this is a step, not the target.
 
 ### `props`
 
@@ -120,6 +120,6 @@ Use a dynamic resolver only when no replacement fits, for example when route pat
 ## 3. Check phase 2
 
 - The type check passes with the `TypesConfig.Router` augmentation.
-- No `D0001`, `D0002`, `R0008`, `R0122`, or `R0135` in the console.
+- No `D0001`, `D0002`, `R0008`, or `R0122` in the console.
 - Links with only a query or hash give the expected URL.
 - Back/forward, redirects, and trailing slash URLs work.
