@@ -95,7 +95,7 @@ The stable router matches `/users/` by default, but the default `trailingSlash: 
 
 ### Dynamic routing
 
-The router has no `addRoute()`. **Avoid runtime routes**: they have no types and they lose the build-time resolver. First move each `addRoute()` call to build time:
+The router has no `addRoute()`. **Avoid runtime routes**: they have no types, and the dynamic resolver adds path parsing and ranking to the bundle. The generated fixed resolver is much smaller. First move each `addRoute()` call to build time:
 
 | Use of `addRoute()`             | Build-time replacement                                                    |
 | ------------------------------- | ------------------------------------------------------------------------- |
@@ -104,7 +104,7 @@ The router has no `addRoute()`. **Avoid runtime routes**: they have no types and
 | redirects added at runtime      | a page with `definePage({ redirect })`, or a `beforeEach` guard           |
 | content pages (CMS)             | one catch-all page that loads the content from the path                   |
 
-Use a dynamic resolver only when no replacement fits, for example when route paths come from a server and need their own components. Tell the user why. Then call `addRoute()`, `removeRoute()`, and `clearRoutes()` on the resolver. Without file-based routing, create it with `createDynamicResolver()` from `vue-router/experimental` ([manual-resolver.md](manual-resolver.md)). See Dynamic routing in the docs.
+Use a dynamic resolver only for routes that are not known at build time, for example when route paths come from a server and need their own components. Tell the user why. Then call `addRoute()`, `removeRoute()`, and `clearRoutes()` on the resolver. See Dynamic routing in the docs.
 
 - Records use `components: { default: X }`, an absolute `path` string, and `parent` (the record that `addRoute()` returns) instead of `children`.
 - With file-based routing, set `resolver: 'dynamic'` in the plugin options. `vue-router/auto-resolver` then exports a dynamic resolver with the routes of the pages. Only these routes are typed.

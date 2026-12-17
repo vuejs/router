@@ -17,7 +17,7 @@ This list has the codes that the migration usually causes.
 | `R0129`, `R0130`   | a relative location has no current route to resolve against     | 2     |
 | `R0132`            | `addRoute()` or `removeRoute()` replaced the current route      | 2     |
 | `R0134`            | `OptionsApiPlugin` with the Options API disabled in Vue         | 2     |
-| `R0133`            | a custom path matcher in `createDynamicResolver()`              | 2     |
+| `R0133`            | a custom path matcher in `addRoute()` of a dynamic resolver     | 2     |
 | `R0123`            | a `query` value is ignored: a param sets the key                | 3     |
 | `R0125`, `R0126`   | params do not match a named location, or a parser threw         | 3     |
 | `R0040` to `R0042` | the `el` of a scroll position is invalid or missing             | 4     |
