@@ -69,6 +69,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     },
 
     // --- core/extendRoutes.ts ---
+    VUE_ROUTER_B0039: {
+      why: (p: { key: string; filePath: string }) =>
+        `route.meta["${p.key}"] is read at build time, but its value in the definePage() of "${p.filePath}" only exists at runtime.`,
+      fix: 'Use a literal value (string, number, boolean, null, or an array or object of them), or set it with a <route> block or extendRoute().',
+    },
     VUE_ROUTER_B0034: {
       why: (p: { routePath: string; fullPath: string }) =>
         `insertFile("${p.routePath}") received an absolute path, but it must be relative to "${p.fullPath}".`,

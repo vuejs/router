@@ -71,6 +71,18 @@ extendRoute(route) {
 }
 ```
 
+`meta` contains the `meta` of the `<route>` blocks and the static values of the `meta` in [`definePage()`](#definePage-), so a build-time hook can read it, e.g. to insert child routes. `addToMeta(meta)` deeply merges into it, and setting `meta` replaces it:
+
+```ts
+extendRoute(route) {
+  const { stacks } = route.meta
+  if (Array.isArray(stacks) && route.component) {
+    for (const path of stacks) route.insert(path, route.component)
+  }
+  route.addToMeta({ requiresAuth: true })
+}
+```
+
 `beforeWriteFiles()` also exposes pass-through route nodes created by folders that only contain child routes. This lets you [configure a parent route without adding a component](./file-based-routing#Configuring-parent-routes-without-a-component), including [route groups](./file-based-routing#Adding-options-to-a-route-group).
 
 ## In-Component Routing
@@ -97,6 +109,10 @@ definePage({
 ```
 
 If you are using ESLint, you will need [to declare it as a global variable](./eslint#definePage-).
+
+The static values of `meta` are read at build time like a `<route>` block: strings, numbers, booleans, `null`, and arrays and objects of them. `extendRoute()` and `beforeWriteFiles()` can read them in [`route.meta`](#Extending-routes-in-config). Other values, e.g. an imported variable or a function, only exist at runtime: they are missing from `route.meta`, and reading them at build time warns (`VUE_ROUTER_B0039`). With a spread (`...`) in `meta`, no value is read at build time.
+
+The `meta` of a route merges in this order, the last one wins: `<route>` block, static values of `definePage()`, `extendRoute()` and `beforeWriteFiles()`, then the runtime values of `definePage()`.
 
 ::: danger
 
@@ -212,7 +228,7 @@ tree.clear()
 
 ### Reading `definePage()`
 
-[`definePage()`](#definePage-) is read at build time. `extractDefinePageInfo()` reads its `name`, `path`, `alias`, `params` and a literal `props` (`true` or `false`) from the source of a page file, and `setCustomRouteBlock()` puts them on the node of the file. Call both again when the file changes:
+[`definePage()`](#definePage-) is read at build time. `extractDefinePageInfo()` reads its `name`, `path`, `alias`, `params`, a literal `props` (`true` or `false`) and the static values of `meta` from the source of a page file, and `setCustomRouteBlock()` puts them on the node of the file. Call both again when the file changes:
 
 ```ts
 import { extractDefinePageInfo } from 'vue-router/unplugin'
@@ -224,7 +240,7 @@ const info = extractDefinePageInfo(await readFile(filePath, 'utf8'), filePath)
 node.setCustomRouteBlock(filePath, info)
 ```
 
-`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. It returns `undefined` if the file has no `definePage()` call or if it cannot parse the file. Only a parse error warns (`VUE_ROUTER_B0003`). `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. `meta` or a `props` function. These only exist at runtime and are not part of the info.
+`extractDefinePageInfo(code, filename)` does not read the file and does not run the code. It warns about values it cannot read and ignores them, and throws a `SyntaxError` if the argument of `definePage()` is not an object literal. It returns `undefined` if the file has no `definePage()` call or if it cannot parse the file. Only a parse error warns (`VUE_ROUTER_B0003`). `info.hasRemainingProperties` is `true` when `definePage()` has other properties, e.g. a `meta` value that is not static or a `props` function. These only exist at runtime and are not part of the info. `info.runtimeMetaKeys` lists the `meta` keys whose values only exist at runtime.
 
 `node.props` gives the `props` of each view, e.g. `{ default: true }`, to put in the [`props` of the record](../experimental/router-resolver.md#Passing-params-as-props). The `props` of a view comes from its file: `definePage()` or a `<route>` block. A [`props` set in `extendRoute()`](#Extending-routes-in-config) applies to all the views and takes precedence.
 

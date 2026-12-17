@@ -59,11 +59,11 @@ export class TreeNode {
   options: ResolvedOptions
 
   /**
-   * Set of file paths that use `definePage()` with runtime properties (meta, props, etc.) that require a `?definePage`
-   * import at build time. Tracked per-file to avoid race conditions when multiple files (e.g. named views) map to the
-   * same node.
+   * File paths that use `definePage()` with runtime properties (meta, props, etc.) that require a `?definePage`
+   * import at build time, with the `meta` keys whose values only exist at runtime. Tracked per-file to avoid race
+   * conditions when multiple files (e.g. named views) map to the same node.
    */
-  protected _needsDefinePageImport: Set<string> = new Set()
+  protected _needsDefinePageImport: Map<string, string[]> = new Map()
 
   /**
    * View names set by a `_parent` file. They take precedence over a sibling
@@ -83,10 +83,18 @@ export class TreeNode {
 
   /**
    * Mark whether a file needs a `?definePage` import.
+   *
+   * @param filePath - file path of the page
+   * @param needsImport - whether `definePage()` has properties that only exist at runtime
+   * @param runtimeMetaKeys - `meta` keys whose values only exist at runtime
    */
-  setDefinePageImport(filePath: string, needsImport: boolean) {
+  setDefinePageImport(
+    filePath: string,
+    needsImport: boolean,
+    runtimeMetaKeys: string[] = []
+  ) {
     if (needsImport) {
-      this._needsDefinePageImport.add(filePath)
+      this._needsDefinePageImport.set(filePath, runtimeMetaKeys)
     } else {
       this._needsDefinePageImport.delete(filePath)
     }
@@ -97,6 +105,21 @@ export class TreeNode {
    */
   fileNeedsDefinePageImport(filePath: string): boolean {
     return this._needsDefinePageImport.has(filePath)
+  }
+
+  /**
+   * Returns the file whose `definePage()` sets `meta[key]` to a value that
+   * only exists at runtime and is not set at build time.
+   *
+   * @internal
+   */
+  getRuntimeMetaFile(key: string): string | undefined {
+    const { meta } = this.value.edits
+    if (meta === true || meta.includes(key)) return undefined
+    for (const [filePath, keys] of this._needsDefinePageImport) {
+      if (keys.includes(key)) return filePath
+    }
+    return undefined
   }
 
   /**
@@ -401,8 +424,9 @@ export class TreeNode {
   }
 
   /**
-   * Static `meta` of the route, from `<route>` blocks and `extendRoute()`.
-   * `meta` in `definePage()` only exists at runtime.
+   * Static `meta` of the route, from `<route>` blocks, `extendRoute()`, and
+   * the static values of `meta` in `definePage()`. Other `definePage()` meta
+   * values, e.g. imported variables, only exist at runtime.
    */
   get meta(): Readonly<RouteMeta> {
     // copy so mutations do not leak into the cached overrides

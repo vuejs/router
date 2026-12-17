@@ -39,7 +39,7 @@ const STATIC_PROPERTIES = new Set(['name', 'path', 'alias', 'params'])
 /**
  * Whether a `definePage()` property is read by {@link extractDefinePageInfo}.
  * A literal `props: true` or `props: false` is static, other `props` values
- * only exist at runtime.
+ * only exist at runtime. `meta` is static if all its values are.
  */
 function isStaticProperty(
   prop: ObjectExpression['properties'][number]
@@ -49,8 +49,86 @@ function isStaticProperty(
     key !== undefined &&
     (STATIC_PROPERTIES.has(key) ||
       (key === 'props' &&
-        (prop as ObjectProperty).value.type === 'BooleanLiteral'))
+        (prop as ObjectProperty).value.type === 'BooleanLiteral') ||
+      (key === 'meta' && !extractStaticMeta(prop as ObjectProperty).runtime))
   )
+}
+
+const NOT_STATIC = Symbol()
+
+/**
+ * Evaluates a JSON-like literal: strings, numbers, booleans, `null`, and
+ * arrays and objects of them.
+ */
+function getStaticValue(node: Node): unknown {
+  switch (node.type) {
+    case 'StringLiteral':
+    case 'NumericLiteral':
+    case 'BooleanLiteral':
+      return node.value
+    case 'NullLiteral':
+      return null
+    case 'TemplateLiteral':
+      return node.expressions.length ? NOT_STATIC : node.quasis[0]!.value.cooked
+    case 'UnaryExpression':
+      return node.operator === '-' && node.argument.type === 'NumericLiteral'
+        ? -node.argument.value
+        : NOT_STATIC
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+      return getStaticValue(node.expression)
+    case 'ArrayExpression': {
+      const values = node.elements.map(el =>
+        el && el.type !== 'SpreadElement' ? getStaticValue(el) : NOT_STATIC
+      )
+      return values.includes(NOT_STATIC) ? NOT_STATIC : values
+    }
+    case 'ObjectExpression': {
+      const { value, runtime } = extractStaticEntries(node)
+      return runtime ? NOT_STATIC : value
+    }
+  }
+  return NOT_STATIC
+}
+
+/**
+ * Splits an object literal into its static entries and the keys of the
+ * entries that only exist at runtime. With a spread, nothing is static
+ * because it could override any entry.
+ */
+function extractStaticEntries(obj: ObjectExpression) {
+  const value: Record<string, unknown> = {}
+  const staticProps: ObjectProperty[] = []
+  const runtimeKeys: string[] = []
+  let runtime = false
+  if (obj.properties.some(prop => prop.type === 'SpreadElement')) {
+    return { value, staticProps, runtimeKeys, runtime: true }
+  }
+  for (const prop of obj.properties) {
+    const key = getStaticKey(prop)
+    // `__proto__` would set the prototype
+    const propValue =
+      key === undefined || key === '__proto__'
+        ? NOT_STATIC
+        : getStaticValue((prop as ObjectProperty).value)
+    if (propValue === NOT_STATIC) {
+      runtime = true
+      if (key !== undefined) runtimeKeys.push(key)
+    } else {
+      value[key!] = propValue
+      staticProps.push(prop as ObjectProperty)
+    }
+  }
+  return { value, staticProps, runtimeKeys, runtime }
+}
+
+/**
+ * Static entries of the `meta` property of `definePage()`.
+ */
+function extractStaticMeta(prop: ObjectProperty) {
+  return prop.value.type === 'ObjectExpression'
+    ? extractStaticEntries(prop.value)
+    : { value: {}, staticProps: [], runtimeKeys: [], runtime: true }
 }
 
 /**
@@ -203,18 +281,30 @@ export function definePageTransform({
 
   // extracted at build time (or invalid), so only dead weight in the bundle
   const strippedProps = new Set<Node>()
-  if (routeRecord.type === 'ObjectExpression') {
-    const props = routeRecord.properties
+  function removeProperties(obj: ObjectExpression, toRemove: Set<Node>) {
+    const props = obj.properties
     props.forEach((prop, i) => {
-      if (isStaticProperty(prop)) {
+      if (toRemove.has(prop)) {
         strippedProps.add(prop)
         // up to the next property or `}` to also remove the comma
         s.remove(
           offset + prop.start!,
-          offset + (props[i + 1]?.start ?? routeRecord.end! - 1)
+          offset + (props[i + 1]?.start ?? obj.end! - 1)
         )
       }
     })
+  }
+  if (routeRecord.type === 'ObjectExpression') {
+    removeProperties(
+      routeRecord,
+      new Set(routeRecord.properties.filter(isStaticProperty))
+    )
+    const meta = routeRecord.properties.find(
+      prop => !strippedProps.has(prop) && getStaticKey(prop) === 'meta'
+    ) as ObjectProperty | undefined
+    if (meta?.value.type === 'ObjectExpression') {
+      removeProperties(meta.value, new Set(extractStaticMeta(meta).staticProps))
+    }
   }
 
   // find all static imports and filter out the ones that are not used
@@ -451,16 +541,26 @@ export interface DefinePageInfo {
    */
   props?: boolean
   /**
+   * Entries of `meta` with static values: literals, and arrays and objects of
+   * literals.
+   */
+  meta?: Record<string, unknown>
+  /**
+   * Keys of `meta` whose values only exist at runtime, e.g. an imported
+   * variable or a function.
+   */
+  runtimeMetaKeys?: string[]
+  /**
    * Whether `definePage()` has properties that only exist at runtime, e.g.
-   * `meta` or a `props` function. {@link transformPageComponent}
-   * removes them too.
+   * a `meta` value that is not static or a `props` function.
+   * {@link transformPageComponent} removes them too.
    */
   hasRemainingProperties: boolean
 }
 
 /**
- * Reads the `name`, `path`, `alias`, `params` and literal `props` of the
- * `definePage()` call
+ * Reads the `name`, `path`, `alias`, `params`, literal `props` and static
+ * `meta` entries of the `definePage()` call
  * of a page file without running it. Does not read the file system. Invalid
  * values are ignored with a warning.
  *
@@ -545,6 +645,11 @@ export function extractDefinePageInfo(
         routeInfo.alias = extractRouteAlias(prop.value, filename)
       } else if (key === 'props' && prop.value.type === 'BooleanLiteral') {
         routeInfo.props = prop.value.value
+      } else if (key === 'meta') {
+        const { value, runtimeKeys, runtime } = extractStaticMeta(prop)
+        if (Object.keys(value).length) routeInfo.meta = value
+        if (runtimeKeys.length) routeInfo.runtimeMetaKeys = runtimeKeys
+        if (runtime) routeInfo.hasRemainingProperties = true
       } else if (key === 'params') {
         if (prop.value.type === 'ObjectExpression') {
           routeInfo.params = extractParamsInfo(

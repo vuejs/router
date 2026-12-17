@@ -177,18 +177,30 @@ export class EditableTreeNode {
   }
 
   /**
-   * Meta property of the route as an object. Note this property is readonly and will be serialized as JSON. It won't contain the meta properties defined with `definePage()` as it could contain expressions **but it does contain the meta properties defined with `<route>` blocks**.
+   * Meta property of the route as an object. Note this property is readonly and will be serialized as JSON. It
+   * contains the meta properties defined with `<route>` blocks and the static values of `meta` in `definePage()`.
+   * Values that only exist at runtime, e.g. imported variables, are missing and warn when read.
    */
   get meta(): Readonly<RouteMeta> {
-    return this.node.meta
+    const { node } = this
+    return new Proxy(node.meta, {
+      get(target, key, receiver) {
+        const filePath = typeof key === 'string' && node.getRuntimeMetaFile(key)
+        if (filePath) {
+          diagnostics.VUE_ROUTER_B0039({ key: key as string, filePath })
+        }
+        return Reflect.get(target, key, receiver)
+      },
+    })
   }
 
   /**
-   * Override the meta property of the route. This will discard any other meta property defined with `<route>` blocks or
-   * through other means. If you want to keep the existing meta properties, use `addToMeta`.
+   * Override the meta property of the route. This will discard any other meta property defined with `<route>` blocks,
+   * `definePage()`, or through other means. If you want to keep the existing meta properties, use `addToMeta`.
    * @see {@link addToMeta}
    */
   set meta(meta: RouteMeta) {
+    this.node.value._metaReplaced = true
     this.node.value.removeOverride('meta')
     this.node.value.setEditOverride('meta', meta)
   }

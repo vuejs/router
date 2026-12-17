@@ -1,5 +1,6 @@
 import type { ResolvedOptions } from '../options'
 import type { TreeNode } from './tree'
+import type { DefinePageEdits } from './treeNodeValue'
 import { RouteTree } from './tree'
 import { promises as fs } from 'node:fs'
 import { asRoutePath, ImportsMap, logTree, throttle } from './utils'
@@ -204,7 +205,8 @@ export function createRoutesContext(options: ResolvedOptions) {
     const definedPageInfo = extractDefinePageInfo(content, filePath)
     node.setDefinePageImport(
       filePath,
-      definedPageInfo?.hasRemainingProperties ?? false
+      definedPageInfo?.hasRemainingProperties ?? false,
+      definedPageInfo?.runtimeMetaKeys
     )
     // TODO: track if it changed and if generateRoutes should be called again
     const routeBlock = getRouteBlock(filePath, content, options)
@@ -214,6 +216,8 @@ export function createRoutesContext(options: ResolvedOptions) {
     node.setCustomRouteBlock(filePath, {
       ...routeBlock,
       ...definedPageInfo,
+      // like at runtime, `definePage()` meta wins over the `<route>` block
+      meta: { ...routeBlock?.meta, ...definedPageInfo?.meta },
     })
 
     server?.invalidatePage(filePath)
@@ -530,14 +534,20 @@ if (import.meta.hot) {
       transformOptions?: { sourcemap?: boolean }
     ) {
       let routeProps: string[] | undefined
-      if (!MACRO_DEFINE_PAGE_QUERY.test(id) && routeTree.getChild(id)) {
-        routeProps = routeTree.getPropParamNames(id)
-        declaredRoutePropNames.set(id, routeProps.join())
+      let edits: DefinePageEdits | undefined
+      if (!MACRO_DEFINE_PAGE_QUERY.test(id)) {
+        if (routeTree.getChild(id)) {
+          routeProps = routeTree.getPropParamNames(id)
+          declaredRoutePropNames.set(id, routeProps.join())
+        }
+      } else {
+        edits = routeTree.getChild(id.split('?')[0]!)?.value.edits
       }
       return definePageTransform({
         code,
         id,
         routeProps,
+        edits,
         ...transformOptions,
       })
     },

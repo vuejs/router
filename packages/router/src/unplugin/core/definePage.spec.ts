@@ -201,7 +201,7 @@ definePage({
     const a = 1
     definePage({
       name: 'custom',
-      meta: { a: 1 },
+      redirect: '/',
     })
     const b = 1
     `,
@@ -228,19 +228,18 @@ ${definePageCode}
       return result.code
     }
 
-    it('removes name, path, alias, and params', async () => {
+    it('removes name, path, alias, params and static meta', async () => {
       expect(
         await extract(`definePage({
   name: 'custom',
-  meta: { a: 1 },
+  redirect: '/',
   path: '/custom',
   'alias': ['/other'],
-  redirect: '/',
+  meta: { a: 1 },
   params: { query: { page: 'int' } },
 })`)
       ).toMatchInlineSnapshot(`
         "export default {
-          meta: { a: 1 },
           redirect: '/',
           }"
       `)
@@ -248,8 +247,8 @@ ${definePageCode}
 
     it('removes a literal props but keeps a props function', async () => {
       expect(
-        await extract(`definePage({ props: true, meta: { a: 1 } })`)
-      ).toMatchInlineSnapshot(`"export default { meta: { a: 1 } }"`)
+        await extract(`definePage({ props: true, redirect: '/' })`)
+      ).toMatchInlineSnapshot(`"export default { redirect: '/' }"`)
       expect(
         await extract(`definePage({ props: to => to.params })`)
       ).toMatchInlineSnapshot(`"export default { props: to => to.params }"`)
@@ -257,8 +256,43 @@ ${definePageCode}
 
     it('removes invalid name and path and their unused imports', async () => {
       expect(
-        await extract(`definePage({ name: a, path: b, meta: { a: 1 } })`)
-      ).toMatchInlineSnapshot(`"export default { meta: { a: 1 } }"`)
+        await extract(`definePage({ name: a, path: b, redirect: '/' })`)
+      ).toMatchInlineSnapshot(`"export default { redirect: '/' }"`)
+    })
+
+    it('removes the meta entries with static values', async () => {
+      expect(
+        await extract(`definePage({
+  meta: {
+    stacks: [{ path: 'a', n: -1 }],
+    'title': \`Home\`,
+    fn: a,
+    nested: { b },
+    [b]: null,
+    ok: null,
+  },
+})`)
+      ).toMatchInlineSnapshot(`
+        "import {a, b} from './lib'
+        export default {
+          meta: {
+            fn: a,
+            nested: { b },
+            [b]: null,
+            },
+        }"
+      `)
+      expect(
+        await extract(`definePage({ meta: { a: 1, list: ['a'] } })`)
+      ).toMatchInlineSnapshot(`"export default { }"`)
+    })
+
+    it('keeps the whole meta with a spread', async () => {
+      expect(await extract(`definePage({ meta: { a: 1, ...b } })`))
+        .toMatchInlineSnapshot(`
+        "import {b} from './lib'
+        export default { meta: { a: 1, ...b } }"
+      `)
     })
 
     it('keeps imports used by other properties', async () => {
@@ -374,8 +408,8 @@ definePage({
       const result = (await definePageTransform({
         code: vue`
 <script setup>
-definePage({ meta: { first: true } })
-definePage({ meta: { second: true } })
+definePage({ redirect: '/first' })
+definePage({ redirect: '/second' })
 </script>
 `,
         id: 'src/pages/dup.vue?definePage&vue',
@@ -886,6 +920,66 @@ definePage({
     ).toHaveBeenWarned()
   })
 
+  describe('meta', () => {
+    function extractMeta(meta: string) {
+      return extractDefinePageInfo(
+        vue`
+<script setup lang="ts">
+import { a } from './lib'
+definePage({ meta: ${meta} })
+</script>
+`,
+        'src/pages/test.vue'
+      )
+    }
+
+    it('reads static values', () => {
+      expect(
+        extractMeta(`{
+  stacks: [{ path: 'a', depth: -1 }, \`b\`],
+  'title': 'Home',
+  n: 0.5,
+  ok: true,
+  none: null,
+  list: ['a'] as const,
+}`)
+      ).toEqual({
+        meta: {
+          stacks: [{ path: 'a', depth: -1 }, 'b'],
+          title: 'Home',
+          n: 0.5,
+          ok: true,
+          none: null,
+          list: ['a'],
+        },
+        hasRemainingProperties: false,
+      })
+    })
+
+    it('keeps values that only exist at runtime out of the info', () => {
+      expect(
+        extractMeta(`{
+  title: 'Home',
+  fn: a,
+  nested: { a },
+  list: [a],
+  tpl: \`\${a}\`,
+  [a]: 1,
+}`)
+      ).toEqual({
+        meta: { title: 'Home' },
+        runtimeMetaKeys: ['fn', 'nested', 'list', 'tpl'],
+        hasRemainingProperties: true,
+      })
+    })
+
+    it('reads nothing from a meta with a spread', () => {
+      expect(extractMeta(`{ title: 'Home', ...a }`)).toEqual({
+        hasRemainingProperties: true,
+      })
+    })
+  })
+
   describe('hasRemainingProperties', () => {
     it('is false when only name/path/alias/params are present', () => {
       const code = vue`
@@ -902,22 +996,23 @@ definePage({
       expect(result?.hasRemainingProperties).toBe(false)
     })
 
-    it('is true when meta is present', () => {
+    it('is false when meta only has static values', () => {
       const code = vue`
 <script setup>
 definePage({
   name: 'home',
-  meta: { requiresAuth: true },
+  'meta': { requiresAuth: true },
 })
 </script>
 `
       const result = extractDefinePageInfo(code, 'src/pages/test.vue')
-      expect(result?.hasRemainingProperties).toBe(true)
+      expect(result?.hasRemainingProperties).toBe(false)
     })
 
     it.each([
-      "'meta': { requiresAuth: true }",
-      '"meta": { requiresAuth: true }',
+      'meta: { requiresAuth }',
+      'meta: { ...requiresAuth }',
+      'meta: requiresAuth',
       "['meta']: { requiresAuth: true }",
       'props(to) { return to.params }',
     ])('is true with %s', property => {
