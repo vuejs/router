@@ -51,10 +51,24 @@ export function createViteContext(server: ViteDevServer): ServerContext {
     ])
   }
 
+  const watchConfig = server.config?.server?.watch
+  const watcher =
+    watchConfig === null
+      ? undefined
+      : watchConfig?.cwd
+        ? {
+            on: server.watcher.on.bind(server.watcher),
+            off: server.watcher.off.bind(server.watcher),
+            add: server.watcher.add.bind(server.watcher),
+            cwd: watchConfig.cwd,
+          }
+        : server.watcher
+
   return {
     invalidate,
     invalidatePage,
     updateRoutes,
     reload,
+    watcher,
   }
 }

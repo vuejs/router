@@ -8,9 +8,10 @@ import { glob } from 'tinyglobby'
 import { dirname, parse as parsePathe, relative, resolve } from 'pathe'
 import type { ServerContext } from '../options'
 import { getRouteBlock } from './customBlock'
-import type { HandlerContext } from './RoutesFolderWatcher'
+import type { FolderWatcherHandle, HandlerContext } from './RoutesFolderWatcher'
 import {
   RoutesFolderWatcher,
+  createFolderWatcher,
   resolveFolderOptions,
 } from './RoutesFolderWatcher'
 import { generateRouteTypes } from '../codegen/generateDTS'
@@ -29,7 +30,6 @@ import {
   warnReplacedFiles,
   warnSameUrlPages,
 } from '../codegen/generateReplacedFilesWarnings'
-import { type FSWatcher, watch as fsWatch } from 'chokidar'
 import type { ParamParserRegistry } from '../codegen/generateParamParsers'
 import {
   scanParamParserFiles,
@@ -62,7 +62,7 @@ export function createRoutesContext(options: ResolvedOptions) {
   })
 
   // populated by the initial scan pages
-  const watchers: Array<FSWatcher | RoutesFolderWatcher> = []
+  const watchers: Array<FolderWatcherHandle | RoutesFolderWatcher> = []
   const paramParsersMap: ParamParserRegistry = new Map()
 
   async function scanPages(startWatchers = true) {
@@ -96,7 +96,9 @@ export function createRoutesContext(options: ResolvedOptions) {
         .map(folder => resolveFolderOptions(options, folder))
         .map(folder => {
           if (startWatchers) {
-            watchers.push(setupWatcher(new RoutesFolderWatcher(folder)))
+            watchers.push(
+              setupWatcher(new RoutesFolderWatcher(folder, server?.watcher))
+            )
           }
 
           // the ignore option must be relative to cwd or absolute
@@ -129,23 +131,13 @@ export function createRoutesContext(options: ResolvedOptions) {
         if (startWatchers) {
           watchers.push(
             setupParamParserWatcher(
-              fsWatch('.', {
-                cwd: folder,
-                ignoreInitial: true,
-                ignorePermissionErrors: true,
-                ignored: (filePath, stats) => {
-                  // let folders pass, they are ignored by the glob pattern
-                  if (!stats || stats.isDirectory()) {
-                    return false
-                  }
-
-                  const fileName = relative(folder, filePath)
-                  return (
-                    !isParamParserIncluded(fileName) ||
-                    isParamParserExcluded(fileName)
-                  )
-                },
-              }),
+              createFolderWatcher(
+                folder,
+                fileName =>
+                  isParamParserIncluded(fileName) &&
+                  !isParamParserExcluded(fileName),
+                server?.watcher
+              ),
               folder
             )
           )
@@ -264,7 +256,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     server?.updateRoutes()
   }
 
-  function setupParamParserWatcher(watcher: FSWatcher, cwd: string) {
+  function setupParamParserWatcher(watcher: FolderWatcherHandle, cwd: string) {
     logger.log(`🤖 Scanning param parsers in ${cwd}`)
     return watcher
       .on('add', async file => {
@@ -297,9 +289,6 @@ export function createRoutesContext(options: ResolvedOptions) {
         removePage(ctx)
         writeConfigFiles()
       })
-
-    // TODO: handle folder removal: apparently chokidar only emits a raw event when deleting a folder instead of the
-    // unlinkDir event
   }
 
   function generateResolver() {
