@@ -66,4 +66,4 @@ Do the phases that the user asks for. Ask only if the request is not clear. Comm
 - File-based routing only: phase 1 with the stable router.
 - Typed params: phases 1 to 3.
 - Scroll only: phase 4 with the stable router.
-- New router: phases 1 and 2. The experimental router always uses file-based routing.
+- New router: phases 1 and 2. The experimental router always uses the file-based routing plugin. Without page files, declare the routes in `beforeWriteFiles()`.
