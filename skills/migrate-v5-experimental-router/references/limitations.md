@@ -11,7 +11,7 @@ These features are missing or work differently. Each item gives a workaround. If
 
 ## `definePage()` meta at build time
 
-`extendRoute()` and `beforeWriteFiles()` see the static values of `definePage()` meta: strings, numbers, booleans, `null`, and arrays and objects of them. Other values, e.g. imported variables or functions, exist only at runtime. If a build-time hook reads one of them (for example to insert child routes), it gets `undefined` and `VUE_ROUTER_B0039` warns. Use a literal value, or keep that `meta` in a `<route>` block or the plugin config. Requires the vue-router version that adds `VUE_ROUTER_B0039`; older versions do not see any `definePage()` meta and do not warn.
+`extendRoute()` and `beforeWriteFiles()` see only the literal values of `definePage()` meta (and arrays and objects of literals). For other values, such as imports or functions, they get `undefined` and `B0039` warns. Use a literal, or set that `meta` in a `<route>` block or in `extendRoute()`. Versions without `B0039` (5.7.2 and older) see no `definePage()` meta and do not warn.
 
 ## Query key different from the param name
 

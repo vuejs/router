@@ -14,7 +14,6 @@ Follow [Getting started](https://router.vuejs.org/file-based-routing.md). Check 
 - Set `caseSensitive: false` to keep the matching of the stable router. Without this option the build warns `B0030`.
 - If the project has more than one Vite config, give the same options to each `VueRouter()` call. They write the same route map.
 - Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`). They need `vue-tsc` 3. Set `compilerOptions.rootDir` (or the `rootDir` plugin option), or `sfc-typed-router` warns and types each page as all routes.
-- With `watch: false`, the plugin sees new and moved files only after a restart of the dev server.
 - Use the generated routes:
 
 ```ts
@@ -24,7 +23,9 @@ import { routes, handleHotUpdate } from 'vue-router/auto-routes'
 
 export const router = createRouter({ history: createWebHistory(), routes })
 
-if (import.meta.hot) handleHotUpdate(router)
+if (import.meta.hot) {
+  handleHotUpdate(router)
+}
 ```
 
 ## 2. Move and rename the components
@@ -52,9 +53,10 @@ Notes:
 
 - The catch-all param gets the file name: `route.params.path`, not `pathMatch`.
 - If the app has no 404 page, do not add one unless the user asks. An unknown URL then warns `R0004`, as before.
-- When you move pages into a group folder, also move the folders that they import with relative paths. Group folders are part of the default name: `(admin)/dashboard.vue` gives `/(admin)/dashboard`. For routes from another `routesFolder`, add the group to its `path` prefix: `path: '(default)/stacks/'`.
+- When you move pages, also move the folders that they import with relative paths. Make sure that `exclude` covers these folders (the default is `[]`), or each file becomes a route.
+- To put the routes of another `routesFolder` inside a group layout, add the group to its prefix: `{ src: 'src/stacks', path: '(default)/stacks/' }`. The URLs do not change.
 - Prefer `users/_parent.vue` to a sibling `users.vue`: a route from `_parent.vue` has no name, so nobody can navigate to an empty layout. Do not create both (`B0032`).
-- The default name is the file path, for example `/users/[id]`. To keep the old names, use `definePage({ name: 'user' })`. Or keep the generated names and fix the `push({ name })` calls: TypeScript shows them.
+- The default name is the file path, with its groups: `/users/[id]`, `/(admin)/dashboard`. To keep the old names, use `definePage({ name: 'user' })`. Or keep the generated names and fix the `push({ name })` calls: TypeScript shows them.
 - To keep a custom regexp such as `:id(\\d+)`, use `definePage({ path: '/users/:id(\\d+)' })`. In phase 3 you can replace it with a param parser.
 
 ## 3. Move route options into the pages
@@ -73,7 +75,7 @@ definePage({
 
 - Use only literals and imported values (`B0002`). One call per file (`B0020`).
 - Do not use `beforeEnter`. Use `meta` and a global guard.
-- `<route>` custom blocks also work, but the experimental router ignores their `redirect` and accepts only `props: true` or `false` (`B0038`). Prefer `definePage()`.
+- `<route>` custom blocks also work, but the experimental router ignores their `redirect` and accepts only `props: true` or `false` (`B0038`). Prefer `definePage()`, but see [limitations.md](limitations.md#definepage-meta-at-build-time) for `meta` that `extendRoute()` reads.
 - For `meta` on a folder without a component, or for routes from a package, use `extendRoute()` and `beforeWriteFiles()` in the plugin options. `extendRoute()` can also set `route.props` and `route.addParams()` for many routes at once. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).
 
 ## 4. Runtime changes to `routes`

@@ -22,7 +22,8 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | Links             | `active-class`, `exact-active-class`, `<RouterLink custom>`                                                                        |
 | Generated routes  | loops or other code that change `routes` from `vue-router/auto-routes` (for example to set `meta`)                                 |
 | Setup             | every `VueRouter()` call (one per Vite config) and every `app.use(router)` (one per entry)                                         |
-| Auto imports      | `unplugin-auto-import` config with the `vue-router` preset or `VueRouterAutoImports`                                               |
+| Plugin options    | `routesFolder`, `exclude`, `extendRoute`, `beforeWriteFiles`, `watch` in each `VueRouter()` call                                   |
+| Auto imports      | the `'vue-router'` preset in the `unplugin-auto-import` config                                                                     |
 | UI libraries      | components with a `to` prop from Vuetify, Nuxt UI, Quasar, or others                                                               |
 | Query reads       | `route.query` and `$route.query`                                                                                                   |
 | Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params      |
@@ -34,7 +35,7 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | `router.addRoute()` / `removeRoute()`                | needs change in phase 2: move to build time | [experimental-router.md](experimental-router.md#dynamic-routing)                   |
 | `setupLayouts(routes)`, changes to `routes`          | blocker for phase 2                         | [limitations.md](limitations.md)                                                   |
 | a loop that sets `meta` on the generated routes      | needs change in phase 1: `definePage()`     | [file-based-routing.md](file-based-routing.md#3-move-route-options-into-the-pages) |
-| router auto imports                                  | needs change: remove during the migration   | [SKILL.md rule 9](../SKILL.md#rules)                                               |
+| `'vue-router'` auto-import preset                    | needs change in phase 2                     | [SKILL.md rule 9](../SKILL.md#rules)                                               |
 | UI library links                                     | check in phase 2                            | [experimental-router.md](experimental-router.md#1-setup)                           |
 | `beforeEnter`                                        | needs change in phase 2                     | [experimental-router.md](experimental-router.md#beforeenter)                       |
 | `strict`, `sensitive`                                | needs change in phase 2                     | [experimental-router.md](experimental-router.md#case-and-trailing-slash)           |

@@ -17,7 +17,7 @@ The experimental APIs are the base of Vue Router 6. Each phase that you complete
 
 Links to `references/` are relative to this skill's directory. App paths such as `src/pages/` and `src/router.ts` are examples. Find the actual source directories and plugin configuration of the app first. In a monorepo, use the root of the target app.
 
-This skill targets Vue Router **5.7.2 or later**. Upgrade first, then check the peer dependencies (for example `vue`). If the project cannot upgrade (for example a minimum release age policy), use the APIs of the installed version: before 5.7.2, import `RouterView` from `vue-router`, and `linkClass` and `OptionsApiPlugin` do not exist.
+This skill targets Vue Router **5.7.2 or later**. Upgrade first, then fix the peer dependency warnings of the install (for example `vue`). If the project cannot upgrade (for example a minimum release age policy), use the APIs of the installed version: before 5.7.2, import `RouterView` from `vue-router`, and `linkClass` and `OptionsApiPlugin` do not exist.
 
 Check APIs against the **installed** Vue Router version: its exported types and the docs. The docs describe the latest release. For an older version, check the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag. If you cannot check a feature, tell the user before you say that it works.
 
@@ -55,14 +55,14 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
 6. **Add `path` to replace the query.** A location with only `query` is relative: it merges with the current query. `router.push({ query: {} })` does not clear it. Use `router.push({ path: route.path, query: {} })`.
 7. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
 8. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values are allowed.
-9. **Disable router auto imports during the migration.** Auto imports (for example the `vue-router` preset of `unplugin-auto-import`, or `VueRouterAutoImports`) hide which entry an API comes from, and text search does not find them. Remove the router entries from the auto import config and write explicit imports. Add them back after the migration only if the user asks, with the entries of rule 1.
+9. **Check router auto imports.** Text search does not find them. The `'vue-router'` preset of `unplugin-auto-import` imports `useLink` from `vue-router`. Replace it with `{ 'vue-router': ['useRoute', 'useRouter', 'onBeforeRouteLeave', 'onBeforeRouteUpdate'], 'vue-router/experimental': ['useLink'] }`. `VueRouterAutoImports` needs no change.
 10. **Let the diagnostics guide you.** If this skill does not cover a case, run the app and read the warnings and diagnostics in the browser console, the dev server, and the build output. Each diagnostic gives a `why` and a `fix`: apply the fix. See [references/diagnostics.md](references/diagnostics.md).
 
 ## Verification
 
 After each phase, use the scripts and test tools of the project:
 
-1. Start the dev server. For file-based routing, make sure that the plugin writes the route map `.d.ts`.
+1. Start the dev server. For file-based routing, make sure that the plugin writes the route map `.d.ts`. If the plugin option `watch` is `false`, or `CI` is set, restart the dev server after you add, move, or rename pages.
 2. Run the type check (`vue-tsc --noEmit` or the project script).
 3. Run the related unit and e2e tests.
 4. Open the changed routes. Test dynamic params, unknown URLs, redirects, and back/forward. For scroll changes, test capture and restore.

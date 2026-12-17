@@ -37,6 +37,7 @@ This list has the codes that the migration usually causes.
 | `B0036`            | two files give pages at the same URL                          |
 | `B0033`            | the `@default` view suffix is deprecated                      |
 | `B0038`            | a `<route>` block sets `props` that is not a boolean          |
+| `B0039`            | a build-time hook reads a runtime-only `definePage()` meta    |
 | `B0002`            | `definePage()` uses a `<script setup>` variable               |
 | `B0020`            | more than one `definePage()` call                             |
 | `B0004`, `B0005`   | `name` or `path` in `definePage()` is not a literal           |
