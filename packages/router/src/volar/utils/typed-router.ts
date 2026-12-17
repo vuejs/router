@@ -39,7 +39,8 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
             ts.SyntaxKind.TrueKeyword
       )
 
-    ast.forEachChild(function visit(node) {
+    // `ts.*` helpers instead of node methods, missing in `vue-tsc` (#3038)
+    ts.forEachChild(ast, function visit(node) {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
@@ -50,7 +51,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
         if (!isJs) {
           writer.insertAfter(node.expression.end, typeParam)
         } else if (target === 'volar') {
-          writer.insertBefore(node.getStart(ast), '(')
+          writer.insertBefore(getStart(node, ast), '(')
           writer.insertAfter(
             node.end,
             ` as ReturnType<typeof useRoute${typeParam}>)`
@@ -58,7 +59,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
         } else {
           // The mapper keeps JavaScript blocks as JavaScript.
           writer.insertBefore(
-            node.getStart(ast),
+            getStart(node, ast),
             `/** @type {${routeType}} */ (`
           )
           writer.insertAfter(node.end, ')')
@@ -94,17 +95,23 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
       ) {
         const typeArg = node.typeArguments?.[0]
         if (typeArg) {
-          writer.insertBefore(typeArg.getStart(ast), `${routeProps} & (`)
+          writer.insertBefore(getStart(typeArg, ast), `${routeProps} & (`)
           writer.insertAfter(typeArg.end, ')')
         } else {
           writer.insertAfter(node.expression.end, `<${routeProps}>`)
           inferredProps = routeProps
         }
       } else {
-        node.forEachChild(visit)
+        ts.forEachChild(node, visit)
       }
     })
     return inferredProps
+  }
+
+  function getStart(node: TS.Node, ast: TS.SourceFile) {
+    // NOTE: internal API, also used by volar. Unlike `node.getStart()`, it works
+    // on the AST nodes that `vue-tsc` passes to Volar plugins.
+    return (ts as any).getTokenPosOfNode(node, ast) as number
   }
 
   function isDefinePageCall(node: TS.Node): node is TS.CallExpression {
