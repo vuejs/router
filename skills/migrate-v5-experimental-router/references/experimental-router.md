@@ -12,7 +12,7 @@ Follow the Installation section of the docs. Then check these points:
 
 - Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
 - Import `useLink` from `vue-router/experimental`, also in the auto-import config ([rule 9](../SKILL.md#rules)). Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
-- Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `link-class`.
+- Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `:link-class`. It takes a function that receives the state of the link: `0` inactive, `1` active, `2` exact active. A class name string is a runtime `TypeError`. For `active-class="active"`, write `:link-class="state => (state > 0 ? 'active' : null)"`, and use `state > 1` for `exact-active-class`.
 - UI libraries: components that call `useLink()` on the registered `RouterLink` (Vuetify) use the experimental one. Components that import `RouterLink` from `vue-router` (Nuxt UI) use the stable one: links navigate, but check the active classes.
 - Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
 - Install `DataLoaderPlugin` and `ScrollRestoration` before `app.use(router)`. If `DataLoaderPlugin` gives a type error with the experimental router, cast at the call and tell the user.
