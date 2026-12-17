@@ -242,12 +242,12 @@ for (const history of ['web', 'navigation'] as const) {
         await click(link(page, 'anchors'))
         await expect(page.locator('.anchors')).toBeVisible()
         await expect.poll(() => scrollY(page)).toBe(0)
-        expect(await scrolledPositions(page)).toEqual([0])
+        await expect.poll(() => scrolledPositions(page)).toEqual([0])
 
         await page.evaluate(() => window.history.back())
         await expect(page.locator('.other')).toBeVisible()
         await expect.poll(() => scrollY(page)).toBe(1000)
-        expect(await scrolledPositions(page)).toEqual([1000])
+        await expect.poll(() => scrolledPositions(page)).toEqual([1000])
       })
 
       test('animates a hash link', async ({ page }) => {
