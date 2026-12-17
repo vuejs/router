@@ -431,13 +431,22 @@ class _TreeNodeValueBase {
    * blocks, matching the runtime merge of named views.
    */
   setDefinePageMeta(filePath: string, meta: CustomRouteBlock['meta']) {
-    const name = DEFINE_PAGE_META_OVERRIDE_NAME + filePath
     if (meta) {
-      this._overrides.set(name, { meta })
+      this._overrides.set(DEFINE_PAGE_META_OVERRIDE_NAME + filePath, { meta })
+      this._resetOverrides()
     } else {
-      this._overrides.delete(name)
+      this.removeDefinePageMeta(filePath)
     }
-    this._resetOverrides()
+  }
+
+  /**
+   * Remove the static `meta` contributed by the `definePage()` of a file, e.g.
+   * when the file is deleted. Meta from the other files is kept.
+   */
+  removeDefinePageMeta(filePath: string) {
+    if (this._overrides.delete(DEFINE_PAGE_META_OVERRIDE_NAME + filePath)) {
+      this._resetOverrides()
+    }
   }
 
   /**

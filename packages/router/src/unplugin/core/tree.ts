@@ -339,6 +339,22 @@ export class TreeNode {
   }
 
   /**
+   * Removes a view from this node along with the metadata its file contributed.
+   * The node can survive if other views or children remain.
+   *
+   * @param viewName - name of the view to remove
+   */
+  protected removeView(viewName: string) {
+    const filePath = this.value.components.get(viewName)
+    this.value.components.delete(viewName)
+    this._parentViews.delete(viewName)
+    if (filePath != null) {
+      this.setDefinePageImport(filePath, false)
+      this.value.removeDefinePageMeta(filePath)
+    }
+  }
+
+  /**
    * Remove a route from the tree. The path shouldn't start with a `/` but it can be a nested one. e.g. `foo/bar`.
    * The `path` should be relative to the page folder.
    *
@@ -350,8 +366,7 @@ export class TreeNode {
 
     // nested/_parent.vue is stored in the nested/ node
     if (segment === '_parent' && !tail) {
-      this.value.components.delete(viewName)
-      this._parentViews.delete(viewName)
+      this.removeView(viewName)
       return
     }
 
@@ -364,17 +379,14 @@ export class TreeNode {
 
     if (tail) {
       child.remove(tail)
-      // if the child doesn't create any route
-      if (child.children.size === 0 && child.value.components.size === 0) {
-        this.children.delete(segment)
-      }
     } else {
       // it can only be component because we only listen for removed files, not folders
-      child.value.components.delete(viewName)
-      // this is the file we wanted to remove
-      if (child.children.size === 0 && child.value.components.size === 0) {
-        this.children.delete(segment)
-      }
+      child.removeView(viewName)
+    }
+
+    // if the child doesn't create any route
+    if (child.children.size === 0 && child.value.components.size === 0) {
+      this.children.delete(segment)
     }
   }
 
@@ -802,6 +814,7 @@ export class RouteTree {
       }
 
       node.setDefinePageImport(filePath, false)
+      node.value.removeDefinePageMeta(filePath)
       this.files.delete(filePath)
 
       if (node.children.size === 0 && node.value.components.size === 0) {

@@ -2406,6 +2406,49 @@ describe('Tree', () => {
     })
   })
 
+  describe('removing files', () => {
+    it('clears the meta of a removed view', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const node = tree.insert('index', 'index.vue')
+      tree.insert('index@aux', 'index@aux.vue')
+      node.value.setDefinePageMeta('index.vue', { from: 'index' })
+      node.value.setDefinePageMeta('index@aux.vue', { from: 'aux' })
+
+      tree.remove('index@aux')
+
+      expect(node.value.components.has('aux')).toBe(false)
+      expect(node.meta).toEqual({ from: 'index' })
+    })
+
+    it('clears the meta of a removed _parent file', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const admin = tree.insert('admin/_parent', 'admin/_parent.vue')
+      tree.insert('admin/dashboard', 'admin/dashboard.vue')
+      admin.value.setDefinePageMeta('admin/_parent.vue', { layout: 'admin' })
+      admin.setDefinePageImport('admin/_parent.vue', true, ['layout'])
+
+      tree.remove('admin/_parent')
+
+      expect(admin.meta).toEqual({})
+      expect(admin.fileNeedsDefinePageImport('admin/_parent.vue')).toBe(false)
+      expect(admin.children.has('dashboard')).toBe(true)
+    })
+
+    it('clears the meta of a removed file when its node survives', () => {
+      const tree = new RouteTree(RESOLVED_OPTIONS)
+      const node = tree.insert('index', 'index.vue')
+      tree.insert('index@aux', 'index@aux.vue')
+      tree.insert('index/child', 'index/child.vue')
+      node.value.setDefinePageMeta('index.vue', { from: 'index' })
+      node.value.setDefinePageMeta('index@aux.vue', { from: 'aux' })
+
+      tree.removeChild('index@aux.vue')
+
+      expect(node.meta).toEqual({ from: 'index' })
+      expect(node.children.has('child')).toBe(true)
+    })
+  })
+
   describe('Invalid param names in file names', () => {
     it('strips invalid characters from the param name', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)
