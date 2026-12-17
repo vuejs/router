@@ -302,7 +302,13 @@ export function SCROLL_RESTORATION_RESTORE_DEFAULT(
       return
     }
   } else if (!position && to.hash) {
-    element = document.getElementById(to.hash.slice(1))
+    // TODO(v6): temporary, the experimental router encodes the hash but the
+    // stable one decodes it. This code is simplified in v6
+    const id = to.hash.slice(1)
+    element = document.getElementById(id)
+    try {
+      element ||= document.getElementById(decodeURIComponent(id))
+    } catch {}
   }
 
   if (element) {
