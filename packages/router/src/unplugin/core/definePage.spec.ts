@@ -1077,6 +1077,8 @@ definePage({
       'meta: { ...requiresAuth }',
       'meta: requiresAuth',
       'props(to) { return to.params }',
+      'props: to => to.params',
+      "props: { id: '1' }",
     ])('is true with %s', property => {
       const code = vue`
 <script setup>

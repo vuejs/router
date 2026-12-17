@@ -709,6 +709,8 @@ export function extractDefinePageInfo(
         const value = unwrapStaticExpression(prop.value)
         if (value.type === 'BooleanLiteral') {
           routeInfo.props = value.value
+        } else {
+          routeInfo.hasRemainingProperties = true
         }
       } else if (key === 'meta') {
         const { value, runtimeKeys, runtime } = extractStaticMeta(prop)
