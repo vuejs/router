@@ -13,7 +13,7 @@ Follow [Getting started](https://router.vuejs.org/file-based-routing.md). Check 
 - `VueRouter()` comes before `Vue()` in the bundler plugins.
 - Set `caseSensitive: false` to keep the matching of the stable router. Without this option the build warns `B0030`.
 - If the project has more than one Vite config, give the same options to each `VueRouter()` call. They write the same route map.
-- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`). They need `vue-tsc` 3. Set `compilerOptions.rootDir` (or the `rootDir` plugin option), or `sfc-typed-router` warns and types each page as all routes.
+- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`). They need `vue-tsc` 3. If the project does not have them, recommend them to the user: `sfc-typed-router` types `useRoute()` in each page with the params of that page. Set `compilerOptions.rootDir` (or the `rootDir` plugin option), or `sfc-typed-router` warns and types each page as all routes.
 - Use the generated routes:
 
 ```ts
@@ -78,11 +78,31 @@ definePage({
 - `<route>` custom blocks also work, but the experimental router ignores their `redirect` and accepts only `props: true` or `false` (`B0038`). Prefer `definePage()`, but see [limitations.md](limitations.md#definepage-meta-at-build-time) for `meta` that `extendRoute()` reads.
 - For `meta` on a folder without a component, or for routes from a package, use `extendRoute()` and `beforeWriteFiles()` in the plugin options. `extendRoute()` can also set `route.props` and `route.addParams()` for many routes at once. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).
 
-## 4. Runtime changes to `routes`
+## 4. Use `useRoute()` and `useRouter()`
+
+In `<script setup>` components, replace `$route` and `$router` with `useRoute()` and `useRouter()`. With the `sfc-typed-router` Volar plugin, `useRoute()` in a page is typed for that page with no argument. `$route` is typed for all routes, so `$route.params.id` needs a cast or a check.
+
+```vue
+<script setup lang="ts">
+import { useRoute, useRouter } from 'vue-router'
+
+const route = useRoute()
+const router = useRouter()
+</script>
+
+<template>
+  <p>{{ route.params.id }}</p>
+  <button @click="router.back()">Back</button>
+</template>
+```
+
+Keep `$route` and `$router` in Options API components.
+
+## 5. Runtime changes to `routes`
 
 Changes to the `routes` array and `router.addRoute()` still work with the stable router. Move them to build time before phase 2. See [Dynamic routing](experimental-router.md#dynamic-routing).
 
-## 5. Check phase 1
+## 6. Check phase 1
 
 - Every old URL shows the same component.
 - Every `push({ name })` compiles.
