@@ -13,6 +13,8 @@ declare global {
   interface Window {
     // set by the specs
     __history?: 'web' | 'navigation'
+    // scroll positions recorded by the specs
+    __scrolled?: number[]
   }
 }
 
@@ -36,8 +38,11 @@ const Anchors = defineComponent({
       <h2>anchors</h2>
       <a id="native-anchor" href="#target">native #target</a>
       <router-link id="router-link-anchor" to="#target">router-link #target</router-link>
+      <router-link id="margin-link" to="#margin-target">router-link #margin-target</router-link>
       <div style="height:2000px"></div>
       <p id="target">target</p>
+      <p id="margin-target" style="scroll-margin-top:40px">margin target</p>
+      <div style="height:2000px"></div>
     </main>
   `,
 })

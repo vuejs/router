@@ -67,6 +67,13 @@ describe('scroll', () => {
         <div id="special~characters"></div>
       `
       window.scrollTo({ left: 50, top: 60 })
+      // happy-dom does not scroll
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(
+        function (this: Element) {
+          const { left, top } = this.getBoundingClientRect()
+          window.scrollTo({ left, top })
+        }
+      )
     })
 
     it.each([
@@ -115,6 +122,21 @@ describe('scroll', () => {
       restore(null, { ...traverse, to: { ...START, hash } })
       expect(window.scrollY).toBe(180)
     })
+
+    it('scrolls to the top without a saved position or hash target', () => {
+      restore(null, { ...traverse, from: { ...START, path: '/from' } })
+      expect(window.scrollX).toBe(0)
+      expect(window.scrollY).toBe(0)
+    })
+
+    it.each(['', '#not-found'])(
+      'keeps the position on the first navigation with hash "%s"',
+      hash => {
+        restore(null, { ...traverse, to: { ...START, hash } })
+        expect(window.scrollX).toBe(50)
+        expect(window.scrollY).toBe(60)
+      }
+    )
 
     it.each([
       ['#not-found', 'VUE_ROUTER_R0042'],
