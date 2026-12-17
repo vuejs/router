@@ -28,6 +28,7 @@ import type { createFixedResolver } from './resolver-fixed'
 import { createRouteTree } from '../../unplugin/core/tree'
 import { EditableTreeNode } from '../../unplugin/core/extendRoutes'
 import { extractDefinePageInfo } from '../../unplugin/core/definePage'
+import { generateResolverModule } from '../../unplugin/codegen/generateResolverModule'
 import {
   compileHashMatcher,
   compileQueryMatcher,
@@ -561,6 +562,67 @@ definePage({
       tags: new Set(['a']),
       section: 3,
     })
+  })
+})
+
+describe('generated resolver module', () => {
+  function evaluateModule(code: string) {
+    const body = code
+      .replace(/^import .*$/gm, '')
+      .replaceAll('import.meta.hot', 'undefined')
+      .replaceAll('export ', '')
+    return new Function(
+      ...Object.keys(experimental),
+      `${body}\nreturn resolver`
+    )(...Object.values(experimental)) as ReturnType<
+      typeof createDynamicResolver
+    >
+  }
+
+  it('resolves the routes of an edited route tree', () => {
+    const tree = createRouteTree()
+    tree.insert('index', '/pages/index.vue')
+    const user = new EditableTreeNode(
+      tree.insert('users/[id]', '/pages/users/[id].vue')
+    )
+    user.addAlias(['/u/:id'])
+    user.name = 'user'
+
+    const resolver = evaluateModule(
+      generateResolverModule(tree, { resolver: 'dynamic' })
+    )
+    resolver.addRoute({ name: 'added', path: '/added', components: {} })
+
+    expect(resolver.resolve('/u/2')).toMatchObject({
+      name: 'user',
+      params: { id: '2' },
+    })
+    expect(resolver.resolve('/users/1').name).toBe('user')
+    expect(resolver.resolve('/added').name).toBe('added')
+  })
+
+  it('creates a resolver for each app from the generated records', () => {
+    const tree = createRouteTree({ caseSensitive: true })
+    new EditableTreeNode(
+      tree.insert('users/[id]', '/pages/users/[id].vue')
+    ).addAlias(['/u/:id'])
+    const resolver = evaluateModule(generateResolverModule(tree))
+
+    const first = createDynamicResolver(resolver.getRoutes(), {
+      caseSensitive: true,
+    })
+    const second = createDynamicResolver(resolver.getRoutes(), {
+      caseSensitive: true,
+    })
+    first.addRoute({ name: 'added', path: '/added', components: {} })
+
+    expect(second.resolve('/u/2')).toMatchObject({
+      name: '/users/[id]',
+      params: { id: '2' },
+    })
+    expect(first.resolve('/added').name).toBe('added')
+    expect(second.resolve('/added').name).not.toBe('added')
+    expect(second.resolve('/U/2').name).not.toBe('/users/[id]')
   })
 })
 

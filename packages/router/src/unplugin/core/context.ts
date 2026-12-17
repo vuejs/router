@@ -20,8 +20,8 @@ import {
   MACRO_DEFINE_PAGE_QUERY,
 } from './definePage'
 import { EditableTreeNode } from './extendRoutes'
-import { toStringLiteral, ts } from '../utils'
-import { generateRouteResolver } from '../codegen/generateRouteResolver'
+import { ts } from '../utils'
+import { generateResolverModule } from '../codegen/generateResolverModule'
 import {
   generateReplacedFilesWarnings,
   warnDeprecatedDefaultViews,
@@ -32,7 +32,6 @@ import { type FSWatcher, watch as fsWatch } from 'chokidar'
 import type { ParamParserRegistry } from '../codegen/generateParamParsers'
 import {
   scanParamParserFiles,
-  collectMissingParamParsers,
   addParamParserToMap,
   warnMissingParamParsers,
 } from '../codegen/generateParamParsers'
@@ -303,100 +302,13 @@ export function createRoutesContext(options: ResolvedOptions) {
   }
 
   function generateResolver() {
-    const importsMap = new ImportsMap()
-
-    const resolverCode = generateRouteResolver(
-      routeTree.root,
-      options,
-      importsMap,
-      paramParsersMap
-    )
-
-    // generate the list of imports
-    let imports = importsMap.toString()
-    // add an empty line for readability
-    if (imports) {
-      imports += '\n'
-    }
-
-    // collect missing param parsers and generate runtime errors
-    const missingParsers = collectMissingParamParsers(
-      routeTree.root,
-      paramParsersMap
-    )
-    let missingParserErrors = ''
-    if (missingParsers.length > 0) {
-      missingParserErrors =
-        '\n' +
-        missingParsers
-          .map(
-            ({ parser, routePath, filePaths }) =>
-              `console.error(${toStringLiteral(`[vue-router] Parameter parser "${parser}" not found for route "${routePath}". File: ${filePaths.join(', ')}`)})`
-          )
-          .join('\n') +
-        '\n'
-    }
-
     warnReplacedFiles(routeTree)
     warnSameUrlPages(routeTree)
     warnDeprecatedDefaultViews(routeTree)
-    const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
-
-    const dynamicResolver = options.resolver === 'dynamic'
-    const hmr = ts`
-export function handleHotUpdate(_router, _hotUpdateCallback) {
-  if (import.meta.hot) {
-    import.meta.hot.data.router = _router
-    import.meta.hot.data.router_hotUpdateCallback = _hotUpdateCallback
-  }
-}
-
-if (import.meta.hot) {${
-      dynamicResolver
-        ? `
-  const generatedRecords = new Set(resolver.getRoutes())`
-        : ''
-    }
-  import.meta.hot.accept((mod) => {
-    const router = import.meta.hot.data.router
-    if (!router) {
-      import.meta.hot.invalidate('[vue-router:HMR] Cannot replace the resolver because there is no active router. Reloading.')
-      return
-    }${
-      dynamicResolver
-        ? `
-    // keep the routes added at runtime
-    for (const record of resolver.getRoutes()) {
-      if (!generatedRecords.has(record)) {
-        // point to the new version of a page parent or alias
-        for (const key of ['parent', 'aliasOf']) {
-          const target = record[key]
-          if (generatedRecords.has(target)) {
-            record[key] = mod.resolver.getRoute(target.name) || target
-          }
-        }
-        mod.resolver.addRoute(record)
-      }
-    }`
-        : ''
-    }
-    router._hmrReplaceResolver(mod.resolver)
-    // call the hotUpdateCallback for custom updates
-    import.meta.hot.data.router_hotUpdateCallback?.(mod.resolver)
-    const route = router.currentRoute.value
-    router.replace({
-      path: route.path,
-      query: route.query,
-      hash: route.hash,
-      force: true
+    return generateResolverModule(routeTree, {
+      resolver: options.resolver,
+      paramParsers: paramParsersMap,
     })
-  })
-}`
-
-    const newAutoResolver = `${imports}${replacedFilesWarns}\n${missingParserErrors}${resolverCode}\n${hmr}`
-
-    // prepend it to the code
-    return newAutoResolver
   }
 
   function generateRoutes() {

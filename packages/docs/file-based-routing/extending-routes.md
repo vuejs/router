@@ -268,9 +268,28 @@ const plugin = {
 
 `transformPageComponent(code, filename, options)` returns `{ code, map }`, or `undefined` if there is nothing to change or if it cannot parse the file. A parse error warns (`VUE_ROUTER_B0001`) and leaves the code unchanged, so `undefined` does not mean that the call was removed. It removes the whole call, including the properties that only exist at runtime. It adds `routeProps` to `defineProps()`, even if the file has no `definePage()` call, and does not change a runtime declaration like `defineProps(['id'])`. `sourcemap: false` skips the sourcemap (`map` is `null`).
 
+### Generating the resolver
+
+`generateResolverModule()` returns the code of the module that the plugin generates for `vue-router/auto-resolver`. Write it to a virtual module and import it in your app:
+
+```ts
+import { generateResolverModule } from 'vue-router/unplugin'
+
+const code = generateResolverModule(tree, {
+  resolver: 'dynamic',
+  paramParsers,
+  // the code of a view component, `undefined` imports the file with `importMode`
+  pageComponent: (filePath, viewName, node) => undefined,
+})
+```
+
+The module exports `resolver`, to pass to `createRouter()` of `vue-router/experimental`, and `handleHotUpdate(router, callback?)`, which replaces the resolver of the router when the module changes in development. It uses the edits done with [`EditableTreeNode`](#Extending-routes-in-config) and the `caseSensitive` and `trailingSlash` options of the tree. `resolver: 'dynamic'` (default `'fixed'`) creates a resolver that accepts routes at runtime with `addRoute()`, and the module keeps them on hot updates. For `paramParsers`, see [Custom param parsers](#Custom-param-parsers).
+
+A `resolver` exported by the module is shared by every app that imports it. To create one resolver for each app, e.g. for each request in SSR, pass its records to a new resolver: `createDynamicResolver(resolver.getRoutes(), { caseSensitive, trailingSlash })`.
+
 ### Compiling the matchers
 
-Each matchable node gives the `path`, `query` and `hash` matchers of a record for `createFixedResolver()`:
+To write the records yourself instead, each matchable node gives the `path`, `query` and `hash` matchers of a record for `createFixedResolver()`:
 
 ```ts
 import {
