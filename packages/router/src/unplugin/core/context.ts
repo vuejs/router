@@ -201,9 +201,16 @@ export function createRoutesContext(options: ResolvedOptions) {
     const content = await fs.readFile(filePath, 'utf8')
     // TODO: track if it changed and to not always trigger HMR
     const definedPageInfo = extractDefinePageInfo(content, filePath)
+    const {
+      meta: definePageMeta,
+      runtimeMetaKeys,
+      hasRemainingProperties,
+      ...definePageOverrides
+    } = definedPageInfo ?? {}
     node.setDefinePageImport(
       filePath,
-      definedPageInfo?.hasRemainingProperties ?? false
+      hasRemainingProperties ?? false,
+      runtimeMetaKeys
     )
     // TODO: track if it changed and if generateRoutes should be called again
     const routeBlock = getRouteBlock(filePath, content, options)
@@ -212,8 +219,10 @@ export function createRoutesContext(options: ResolvedOptions) {
 
     node.setCustomRouteBlock(filePath, {
       ...routeBlock,
-      ...definedPageInfo,
+      ...definePageOverrides,
     })
+    // like at runtime, `definePage()` meta wins over the `<route>` block
+    node.setDefinePageMeta(filePath, definePageMeta)
 
     server?.invalidatePage(filePath)
   }
@@ -528,14 +537,21 @@ if (import.meta.hot) {
       transformOptions?: { sourcemap?: boolean }
     ) {
       let routeProps: string[] | undefined
-      if (!MACRO_DEFINE_PAGE_QUERY.test(id) && routeTree.getChild(id)) {
-        routeProps = routeTree.getPropParamNames(id)
-        declaredRoutePropNames.set(id, routeProps.join())
+      let metaReplaced = false
+      if (!MACRO_DEFINE_PAGE_QUERY.test(id)) {
+        if (routeTree.getChild(id)) {
+          routeProps = routeTree.getPropParamNames(id)
+          declaredRoutePropNames.set(id, routeProps.join())
+        }
+      } else {
+        metaReplaced =
+          routeTree.getChild(id.split('?')[0]!)?.value._metaReplaced ?? false
       }
       return definePageTransform({
         code,
         id,
         routeProps,
+        metaReplaced,
         ...transformOptions,
       })
     },

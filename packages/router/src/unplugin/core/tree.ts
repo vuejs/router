@@ -59,11 +59,11 @@ export class TreeNode {
   options: ResolvedOptions
 
   /**
-   * Set of file paths that use `definePage()` with runtime properties (meta, props, etc.) that require a `?definePage`
-   * import at build time. Tracked per-file to avoid race conditions when multiple files (e.g. named views) map to the
-   * same node.
+   * File paths that use `definePage()` with runtime properties (meta, props, etc.) that require a `?definePage`
+   * import at build time, with the `meta` keys whose values only exist at runtime. Tracked per-file to avoid race
+   * conditions when multiple files (e.g. named views) map to the same node.
    */
-  protected _needsDefinePageImport: Set<string> = new Set()
+  protected _needsDefinePageImport: Map<string, string[]> = new Map()
 
   /**
    * View names set by a `_parent` file. They take precedence over a sibling
@@ -83,10 +83,18 @@ export class TreeNode {
 
   /**
    * Mark whether a file needs a `?definePage` import.
+   *
+   * @param filePath - file path of the page
+   * @param needsImport - whether `definePage()` has properties that only exist at runtime
+   * @param runtimeMetaKeys - `meta` keys whose values only exist at runtime
    */
-  setDefinePageImport(filePath: string, needsImport: boolean) {
+  setDefinePageImport(
+    filePath: string,
+    needsImport: boolean,
+    runtimeMetaKeys: string[] = []
+  ) {
     if (needsImport) {
-      this._needsDefinePageImport.add(filePath)
+      this._needsDefinePageImport.set(filePath, runtimeMetaKeys)
     } else {
       this._needsDefinePageImport.delete(filePath)
     }
@@ -97,6 +105,25 @@ export class TreeNode {
    */
   fileNeedsDefinePageImport(filePath: string): boolean {
     return this._needsDefinePageImport.has(filePath)
+  }
+
+  /**
+   * Returns the file whose `definePage()` sets `meta[key]` to a value that
+   * only exists at runtime and is not set at build time.
+   *
+   * @internal
+   */
+  getRuntimeMetaFile(key: string): string | undefined {
+    if (
+      this.value._metaReplaced ||
+      Object.hasOwn(this.value.edits?.meta ?? {}, key)
+    ) {
+      return undefined
+    }
+    for (const [filePath, keys] of this._needsDefinePageImport) {
+      if (keys.includes(key)) return filePath
+    }
+    return undefined
   }
 
   /**
@@ -202,6 +229,16 @@ export class TreeNode {
     routeBlock: CustomRouteBlock | undefined
   ) {
     this.value.setOverride(filePath, routeBlock)
+  }
+
+  /**
+   * Set the static `meta` extracted from the `definePage()` of a file.
+   *
+   * @param filePath - file path of the page
+   * @param meta - static meta entries of `definePage()`
+   */
+  setDefinePageMeta(filePath: string, meta: CustomRouteBlock['meta']) {
+    this.value.setDefinePageMeta(filePath, meta)
   }
 
   /**
@@ -322,6 +359,22 @@ export class TreeNode {
   }
 
   /**
+   * Removes a view from this node along with the metadata its file contributed.
+   * The node can survive if other views or children remain.
+   *
+   * @param viewName - name of the view to remove
+   */
+  protected removeView(viewName: string) {
+    const filePath = this.value.components.get(viewName)
+    this.value.components.delete(viewName)
+    this._parentViews.delete(viewName)
+    if (filePath != null) {
+      this.setDefinePageImport(filePath, false)
+      this.value.removeDefinePageMeta(filePath)
+    }
+  }
+
+  /**
    * Remove a route from the tree. The path shouldn't start with a `/` but it can be a nested one. e.g. `foo/bar`.
    * The `path` should be relative to the page folder.
    *
@@ -333,8 +386,7 @@ export class TreeNode {
 
     // nested/_parent.vue is stored in the nested/ node
     if (segment === '_parent' && !tail) {
-      this.value.components.delete(viewName)
-      this._parentViews.delete(viewName)
+      this.removeView(viewName)
       return
     }
 
@@ -347,17 +399,14 @@ export class TreeNode {
 
     if (tail) {
       child.remove(tail)
-      // if the child doesn't create any route
-      if (child.children.size === 0 && child.value.components.size === 0) {
-        this.children.delete(segment)
-      }
     } else {
       // it can only be component because we only listen for removed files, not folders
-      child.value.components.delete(viewName)
-      // this is the file we wanted to remove
-      if (child.children.size === 0 && child.value.components.size === 0) {
-        this.children.delete(segment)
-      }
+      child.removeView(viewName)
+    }
+
+    // if the child doesn't create any route
+    if (child.children.size === 0 && child.value.components.size === 0) {
+      this.children.delete(segment)
     }
   }
 
@@ -421,8 +470,9 @@ export class TreeNode {
   }
 
   /**
-   * Static `meta` of the route, from `<route>` blocks and `extendRoute()`.
-   * `meta` in `definePage()` only exists at runtime.
+   * Static `meta` of the route, from `<route>` blocks, `extendRoute()`, and
+   * the static values of `meta` in `definePage()`. Other `definePage()` meta
+   * values, e.g. imported variables, only exist at runtime.
    */
   get meta(): Readonly<RouteMeta> {
     // copy so mutations do not leak into the cached overrides
@@ -784,6 +834,7 @@ export class RouteTree {
       }
 
       node.setDefinePageImport(filePath, false)
+      node.value.removeDefinePageMeta(filePath)
       this.files.delete(filePath)
 
       if (node.children.size === 0 && node.value.components.size === 0) {

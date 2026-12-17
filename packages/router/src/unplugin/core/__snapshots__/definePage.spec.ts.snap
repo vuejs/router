@@ -75,6 +75,6 @@ const b = 1
 
 exports[`definePage > works with jsx 1`] = `
 "export default {
-      meta: { a: 1 },
+      redirect: '/',
     }"
 `;

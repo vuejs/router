@@ -130,11 +130,13 @@ export function mergeRouteRecord(
  *
  * @param record - route record generated from the file structure
  * @param pages - `definePage()` data, indexed by view name
+ * @param edits - `meta` and `props` set at build time, e.g. in `extendRoute()`. They are merged last so they always win.
  * @returns the merged route record
  */
 export function mergeRouteRecordViews<TRecord extends object>(
   record: TRecord,
-  pages: Record<string, DefinePage>
+  pages: Record<string, DefinePage>,
+  edits?: Pick<DefinePage, 'meta' | 'props'>
 ): TRecord {
   const r = record as { meta?: object; props?: Record<string, unknown> }
   const meta = assign({}, r.meta)
@@ -147,6 +149,8 @@ export function mergeRouteRecordViews<TRecord extends object>(
     assign(meta, page.meta)
     props[view] ??= page.props
   }
+  // build-time edits always win over the `definePage()` values
+  assign(meta, edits?.meta)
   r.meta = meta
   r.props = props
   return record

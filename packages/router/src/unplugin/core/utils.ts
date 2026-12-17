@@ -192,7 +192,8 @@ export function getFileBasedRouteName(node: TreeNode): string {
 
 export function mergeRouteRecordOverride(
   a: RouteRecordOverride,
-  b: RouteRecordOverride
+  b: RouteRecordOverride,
+  deepMeta = false
 ): RouteRecordOverride {
   const merged: RouteRecordOverride = {}
   const keys = [
@@ -207,7 +208,10 @@ export function mergeRouteRecordOverride(
       const newAlias: string[] = []
       merged[key] = newAlias.concat(a.alias || [], b.alias || [])
     } else if (key === 'meta') {
-      merged[key] = mergeDeep(a[key] || {}, b[key] || {})
+      merged[key] = deepMeta
+        ? mergeDeep(a[key] || {}, b[key] || {})
+        : // file overrides replace each other, like named views at runtime
+          { ...a[key], ...b[key] }
     } else if (key === 'params') {
       merged[key] = {
         path: {
