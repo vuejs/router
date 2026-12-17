@@ -283,9 +283,9 @@ const code = generateResolverModule(tree, {
 })
 ```
 
-The module exports `resolver`, to pass to `createRouter()` of `vue-router/experimental`, and `handleHotUpdate(router, callback?)`, which replaces the resolver of the router when the module changes in development. It uses the edits done with [`EditableTreeNode`](#Extending-routes-in-config) and the `caseSensitive` and `trailingSlash` options of the tree. `resolver: 'dynamic'` (default `'fixed'`) creates a resolver that accepts routes at runtime with `addRoute()`, and the module keeps them on hot updates. For `paramParsers`, see [Custom param parsers](#Custom-param-parsers).
+The module exports `resolver`, to pass to `createRouter()` of `vue-router/experimental`, and `handleHotUpdate(router, callback?)`, which replaces the resolver of the router when the module changes in development. It uses the edits done with [`EditableTreeNode`](#Extending-routes-in-config) and the `caseSensitive` and `trailingSlash` options of the tree. `resolver: 'dynamic'` (default `'fixed'`) creates a resolver that accepts routes at runtime with `addRoute()`, and the module keeps the routes added to its `resolver` on hot updates. For `paramParsers`, see [Custom param parsers](#Custom-param-parsers).
 
-A `resolver` exported by the module is shared by every app that imports it. To create one resolver for each app, e.g. for each request in SSR, pass its records to a new resolver: `createDynamicResolver(resolver.getRoutes(), { caseSensitive, trailingSlash })`.
+A `resolver` exported by the module is shared by every app that imports it. To create one resolver for each app, e.g. for each request in SSR, pass its records to a new resolver: `createDynamicResolver(resolver.getRoutes(), { caseSensitive, trailingSlash })`. The new resolver shares the route records, e.g. the leave guards of the components, with the exported `resolver`. Routes added to it are not kept on hot updates: add them again in the [callback of `handleHotUpdate()`](./hmr#Runtime-routes).
 
 ### Compiling the matchers
 
