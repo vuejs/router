@@ -11,7 +11,7 @@ Before you start, check [limitations.md](limitations.md).
 Follow the Installation section of the docs. Then check these points:
 
 - Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
-- Replace `useLink` imports from `vue-router` with `vue-router/experimental`. Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
+- Import `useLink` from `vue-router/experimental`, also in the auto-import config ([rule 9](../SKILL.md#rules)). Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
 - Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `link-class`.
 - UI libraries: components that call `useLink()` on the registered `RouterLink` (Vuetify) use the experimental one. Components that import `RouterLink` from `vue-router` (Nuxt UI) use the stable one: links navigate, but check the active classes.
 - Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
