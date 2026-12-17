@@ -234,10 +234,6 @@ function sidebarFileBasedRouting(): SidebarGroup {
         link: '/experimental/param-parsers',
       },
       {
-        text: 'Query Parsing 🧪',
-        link: '/experimental/query-parsing',
-      },
-      {
         text: 'Vapor Mode 🧪',
         link: '/experimental/vapor',
       },
