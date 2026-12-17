@@ -10,7 +10,8 @@ Before you start, check [limitations.md](limitations.md).
 
 Follow the Installation section of the docs. Then check these points:
 
-- Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
+- Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`.
+- Change the routers in tests and stories too: see [tests.md](tests.md).
 - Import `useLink` from `vue-router/experimental`, also in the auto-import config ([rule 9](../SKILL.md#rules)). Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
 - Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `:link-class`. It takes a function that receives the state of the link: `0` inactive, `1` active, `2` exact active. A class name string is a runtime `TypeError`. For `active-class="active"`, write `:link-class="state => (state > 0 ? 'active' : null)"`, and use `state > 1` for `exact-active-class`.
 - UI libraries: components that call `useLink()` on the registered `RouterLink` (Vuetify) use the experimental one. Components that import `RouterLink` from `vue-router` (Nuxt UI) use the stable one: links navigate, but check the active classes.
@@ -34,8 +35,9 @@ Router options:
 
 Every value in `route.query` is an array: `?q=vue` gives `['vue']`, and a missing key is `undefined`.
 
-- Reads: `route.query.q` becomes `route.query.q?.[0]`, or `String(route.query.q ?? '')`, which also works with the stable router.
+- Reads: `route.query.q` becomes `route.query.q?.[0]`, or `String(route.query.q ?? '')`, which also works with the stable router. The item type includes `null`: where the code expects `string | undefined`, write `route.query.q?.[0] ?? undefined`.
 - Writes: `{ q: ['vue'] }`. A string still works but warns `D0002`.
+- Change one key: `router.push({ query: { q: ['vue'] } })` keeps the other keys, and `{ query: { q: undefined } }` removes only `q`. This replaces `{ query: { ...route.query, q } }`.
 - Typed or parsed values: move them to query params in phase 3 ([Migrate query reads](param-parsers.md#3-migrate-query-reads)). They go to `route.params`.
 
 ### Relative and named navigation
@@ -103,6 +105,9 @@ The router has no `addRoute()`. **Avoid runtime routes**: they have no types, an
 | routes from a package or module | `beforeWriteFiles(root)` with `root.insertRoute()` or `root.insertFile()` |
 | redirects added at runtime      | a page with `definePage({ redirect })`, or a `beforeEach` guard           |
 | content pages (CMS)             | one catch-all page that loads the content from the path                   |
+| routes for one build only       | all pages in all builds, a `meta` flag, reject in `router.beforeEach()`   |
+
+When one path needs a different component per build, switch with the build flag in the page: `const View = FLAG ? defineAsyncComponent(() => import('./A.vue')) : defineAsyncComponent(() => import('./B.vue'))`. The other builds emit the unused chunks but never load them. Tell the user.
 
 Use a dynamic resolver only for routes that are not known at build time, for example when route paths come from a server and need their own components. Tell the user why. Then call `addRoute()`, `removeRoute()`, and `clearRoutes()` on the resolver. See Dynamic routing in the docs.
 
