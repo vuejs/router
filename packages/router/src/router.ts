@@ -106,7 +106,7 @@ export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
 
   /**
    * Custom implementation to parse a query. See its counterpart,
-   * {@link EXPERIMENTAL_RouterOptions_Base.stringifyQuery}.
+   * {@link RouterOptions.stringifyQuery}.
    *
    * @example
    * Let's say you want to use the [qs package](https://github.com/ljharb/qs)
@@ -125,6 +125,12 @@ export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
   parseQuery?: (
     search: string
   ) => Record<string, LocationQueryValue | LocationQueryValue[] | undefined>
+
+  /**
+   * Custom implementation to stringify a query object. Should not prepend a leading `?`.
+   * {@link parseQuery} counterpart to handle query parsing.
+   */
+  stringifyQuery?: typeof originalStringifyQuery
 
   /**
    * Allows Nuxt and SSR apps to pass a prebuilt matcher created with
