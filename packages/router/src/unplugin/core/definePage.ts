@@ -16,7 +16,6 @@ import type {
   ObjectProperty,
   Program,
   Statement,
-  StringLiteral,
 } from '@babel/types'
 import { walkAST } from 'ast-walker-scope'
 import { diagnostics } from '../diagnostics'
