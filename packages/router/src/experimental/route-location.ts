@@ -11,6 +11,7 @@ import type {
 import type { _RouteLocationBase, RouteLocationOptions } from '../types'
 import type { _Awaitable } from '../types/utils'
 import type { LocationQuery } from './query'
+import type { MatcherParamsFormatted } from './route-resolver/matchers/matcher-pattern'
 import type { EXPERIMENTAL_RouteRecordNormalized } from './router'
 
 // These types fork the classic route locations: only `query`, `matched`, and
@@ -45,12 +46,28 @@ export interface EXPERIMENTAL_RouteLocationNormalizedGeneric extends Omit<
 }
 
 /**
+ * Route record info of the experimental router. Params can be any parsed value
+ * (e.g. numbers), not only strings.
+ *
+ * @internal
+ */
+export interface EXPERIMENTAL_RouteRecordInfoGeneric extends Omit<
+  RouteRecordInfoGeneric,
+  'paramsRaw' | 'params'
+> {
+  paramsRaw: MatcherParamsFormatted
+  params: MatcherParamsFormatted
+}
+
+/**
  * Type safe version of {@link EXPERIMENTAL_RouteLocationNormalized}.
  */
 export interface EXPERIMENTAL_RouteLocationNormalizedTyped<
-  RouteMap extends { [K in keyof RouteMap]: RouteRecordInfoGeneric },
+  RouteMap extends {
+    [K in keyof RouteMap]: EXPERIMENTAL_RouteRecordInfoGeneric
+  },
   Name extends keyof RouteMap,
-> extends EXPERIMENTAL_RouteLocationNormalizedGeneric {
+> extends Omit<EXPERIMENTAL_RouteLocationNormalizedGeneric, 'params'> {
   // Extract is needed because keyof can produce numbers
   name: Extract<Name, string | symbol>
   params: RouteMap[Name]['params']
@@ -72,7 +89,9 @@ export interface EXPERIMENTAL_RouteLocationResolvedGeneric
  * Type safe version of {@link EXPERIMENTAL_RouteLocationResolved}.
  */
 export interface EXPERIMENTAL_RouteLocationResolvedTyped<
-  RouteMap extends { [K in keyof RouteMap]: RouteRecordInfoGeneric },
+  RouteMap extends {
+    [K in keyof RouteMap]: EXPERIMENTAL_RouteRecordInfoGeneric
+  },
   Name extends keyof RouteMap,
 >
   extends

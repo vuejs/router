@@ -1,6 +1,8 @@
 import { describe, it, expectTypeOf } from 'vitest'
 import type {
   EXPERIMENTAL_ResolverDynamic,
+  EXPERIMENTAL_RouteLocationNormalizedTyped,
+  EXPERIMENTAL_RouteLocationResolvedTyped,
   EXPERIMENTAL_Router,
   EXPERIMENTAL_RouterOptions,
 } from 'vue-router/experimental'
@@ -11,6 +13,7 @@ import {
   MatcherPatternPathStatic,
   onRouteRendered,
   type LinkClass,
+  type RouterLinkSlotScope,
   type MatcherPatternPath,
 } from 'vue-router/experimental'
 import {
@@ -235,6 +238,15 @@ describe('route locations', () => {
     const to = router.resolve({ name: 'user', params: { id: 1 } })
     expectTypeOf(to.params).toEqualTypeOf<{ id: number; page: number }>()
     expectTypeOf(to.href).toEqualTypeOf<string>()
+  })
+
+  it('accepts maps with numeric params in the typed helpers', () => {
+    expectTypeOf<
+      EXPERIMENTAL_RouteLocationNormalizedTyped<RouteNamedMap, 'user'>['params']
+    >().toEqualTypeOf<{ id: number; page: number }>()
+    expectTypeOf<
+      EXPERIMENTAL_RouteLocationResolvedTyped<RouteNamedMap, 'user'>['params']
+    >().toEqualTypeOf<{ id: number; page: number }>()
   })
 
   it('resolves against the current route or a resolved location', () => {
@@ -480,6 +492,23 @@ describe('definePage props', () => {
       // @ts-expect-error: id is required
       props: { page: 1 },
     })
+  })
+})
+
+describe('RouterLinkSlotScope', () => {
+  it('contains experimental records in matched', () => {
+    expectTypeOf(
+      ({} as RouterLinkSlotScope).route.matched[0]!.path
+    ).toEqualTypeOf<MatcherPatternPath | undefined>()
+  })
+
+  it('narrows by name', () => {
+    expectTypeOf<
+      RouterLinkSlotScope<'user'>['route']['params']
+    >().toEqualTypeOf<{
+      id: number
+      page: number
+    }>()
   })
 })
 

@@ -14,6 +14,7 @@ import type {
   RouteLocationNormalizedLoaded,
   RouteLocationResolved,
 } from '../src/typed-routes'
+import type { RouterLinkSlotScope } from '../src/experimental'
 
 // NOTE: A type allows us to make it work only in this test file
 // https://github.com/microsoft/TypeScript/issues/15300
@@ -215,5 +216,13 @@ describe('without an experimental router in TypesConfig', () => {
     expectTypeOf<
       RouteLocationResolved['matched'][number]['path']
     >().toEqualTypeOf<string>()
+  })
+
+  it('keeps string paths in the experimental RouterLink slot', () => {
+    const path = ({} as RouterLinkSlotScope).route.matched[0]!.path
+    expectTypeOf(path).toEqualTypeOf<string>()
+    path.startsWith('/')
+    // @ts-expect-error: a classic path is not a matcher
+    path.build
   })
 })

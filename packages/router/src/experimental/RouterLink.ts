@@ -30,7 +30,11 @@ import {
   type UseLinkDevtoolsContext,
 } from '../RouterLink'
 import type { NavigationFailure } from '../errors'
-import type { RouteLocationRaw, RouteMap } from '../typed-routes'
+import type {
+  RouteLocationRaw,
+  RouteLocationResolved,
+  RouteMap,
+} from '../typed-routes'
 import type {
   EXPERIMENTAL_Router,
   EXPERIMENTAL_RouteRecordNormalized,
@@ -61,10 +65,13 @@ export interface UseLinkReturn<Name extends keyof RouteMap = keyof RouteMap> {
 
 /**
  * Scope passed to the default slot of {@link RouterLink}. Same as the return
- * of {@link useLink} with refs unwrapped.
+ * of {@link useLink} with refs unwrapped. `route` is the classic location
+ * unless `TypesConfig['Router']` is an experimental router.
  */
 export type RouterLinkSlotScope<Name extends keyof RouteMap = keyof RouteMap> =
-  UnwrapRef<UseLinkReturn<Name>>
+  Omit<UnwrapRef<UseLinkReturn<Name>>, 'route'> & {
+    route: RouteLocationResolved<Name>
+  }
 
 /**
  * Props of the experimental {@link RouterLink}.
