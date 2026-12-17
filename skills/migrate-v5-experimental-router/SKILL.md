@@ -35,7 +35,7 @@ Do only the phases that the user asks for. For a full migration, use this order.
 
 The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone. Skip it if the app has no `scrollBehavior`.
 
-If the app cannot use file-based routing, skip phase 1 and build the resolver in code. See [references/manual-resolver.md](references/manual-resolver.md).
+Always use file-based routing. It generates a fixed resolver at build time: the lightest resolver, with typed routes. Do not write a resolver by hand. Do phase 1 before phase 2.
 
 Before phase 2, read [references/limitations.md](references/limitations.md). If the app needs a feature that has no workaround, stop and tell the user. Do not invent an API and do not patch `node_modules`.
 
@@ -50,7 +50,7 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
    - `vue-router`: `useRoute`, `useRouter`, history factories, navigation guards.
 2. **Install plugins before the router.** `app.use(DataLoaderPlugin, { router })` and `app.use(ScrollRestoration, { router, ... })` come before `app.use(router)`.
 3. **Register `RouterLink` and `RouterView` yourself.** The experimental router `install()` does not register them. Import both from `vue-router/experimental` (from `vue-router/experimental/vapor` in a Vapor app).
-4. **Prefer build-time routes.** Move `addRoute()` calls to files, `meta` and guards, or `beforeWriteFiles()`. Use a dynamic resolver (`resolver: 'dynamic'` plugin option) only when no build-time option fits, and tell the user why.
+4. **Prefer build-time routes.** Move `addRoute()` calls to files, `meta` and guards, or `beforeWriteFiles()`. The generated fixed resolver is much smaller than a dynamic one. Use a dynamic resolver (`resolver: 'dynamic'` plugin option) only for routes that are not known at build time, and tell the user why.
 5. **Use arrays for query values.** `router.push({ query: { q: ['vue'] } })`. Other values warn (`D0002`).
 6. **Add `path` to replace the query.** A location with only `query` is relative: it merges with the current query. `router.push({ query: {} })` does not clear it. Use `router.push({ path: route.path, query: {} })`.
 7. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
