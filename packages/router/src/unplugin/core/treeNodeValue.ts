@@ -25,16 +25,6 @@ export type RouteRecordOverride = CustomRouteBlock
 
 export type PathSubSegment = string | TreePathParam
 
-/**
- * `definePage()` properties set at build time. See {@link _TreeNodeValueBase.edits}.
- *
- * @internal
- */
-export interface DefinePageEdits {
-  props: boolean
-  meta: true | string[]
-}
-
 // internal name used for overrides set by file-based conventions (e.g. _parent)
 export const CONVENTION_OVERRIDE_NAME = '@@convention'
 // internal name used for overrides done by the user at build time
@@ -412,26 +402,22 @@ class _TreeNodeValueBase {
   }
 
   /**
-   * Whether `meta` was replaced at build time, e.g. `route.meta = {}` in
-   * `extendRoute()`.
+   * Whether `meta` was replaced at build time, e.g. with `route.meta = {}` in
+   * `extendRoute()`. The runtime `definePage()` meta must then be dropped.
    *
    * @internal
    */
   _metaReplaced = false
 
   /**
-   * `props` and `meta` keys set at build time, e.g. in `extendRoute()`. They
-   * win over the runtime values of `definePage()`. `meta` is `true` if it was
-   * replaced.
+   * `props` and `meta` set at build time, e.g. in `extendRoute()`. They are
+   * merged after the runtime `definePage()` data so they always win.
    *
    * @internal
    */
-  get edits(): DefinePageEdits {
-    const edits = this._overrides.get(EDITS_OVERRIDE_NAME)
-    return {
-      props: edits?.props != null,
-      meta: this._metaReplaced || Object.keys(edits?.meta ?? {}),
-    }
+  get edits(): Pick<RouteRecordOverride, 'meta' | 'props'> | undefined {
+    const { meta, props } = this._overrides.get(EDITS_OVERRIDE_NAME) ?? {}
+    return meta || props != null ? { meta, props } : undefined
   }
 
   setOverride(filePath: string, routeBlock: CustomRouteBlock | undefined) {

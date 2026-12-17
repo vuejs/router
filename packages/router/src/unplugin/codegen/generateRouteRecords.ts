@@ -105,9 +105,15 @@ ${startIndent}}`
     // remove one tab
     const mergeCallIndent = startIndent.slice(2)
     importsMap.add('vue-router/experimental', '_mergeRouteRecord')
+    // Build-time edits, e.g. `addToMeta()`, are merged last so they always win
+    // over the runtime `definePage()` values, whatever their shape.
+    const edits = node.value.edits
+    const mergeList = edits
+      ? [...definePageDataList, JSON.stringify(edits)]
+      : definePageDataList
     return `${mergeCallIndent}_mergeRouteRecord(
 ${routeRecord},
-${definePageDataList.map(s => startIndent + s).join(',\n')}
+${mergeList.map(s => startIndent + s).join(',\n')}
 ${mergeCallIndent})`
   }
 

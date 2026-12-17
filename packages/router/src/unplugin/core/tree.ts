@@ -114,8 +114,12 @@ export class TreeNode {
    * @internal
    */
   getRuntimeMetaFile(key: string): string | undefined {
-    const { meta } = this.value.edits
-    if (meta === true || meta.includes(key)) return undefined
+    if (
+      this.value._metaReplaced ||
+      Object.hasOwn(this.value.edits?.meta ?? {}, key)
+    ) {
+      return undefined
+    }
     for (const [filePath, keys] of this._needsDefinePageImport) {
       if (keys.includes(key)) return filePath
     }

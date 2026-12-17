@@ -192,7 +192,7 @@ export function generateRouteRecord({
       definePageDataList.length > 0
         ? `
 const ${varName} = normalizeRouteRecord(
-  ${generateRouteRecordMerge(routeRecordObject, definePageDataList, importsMap)}
+  ${generateRouteRecordMerge(routeRecordObject, definePageDataList, importsMap, node.value.edits)}
 )
 `
         : `
@@ -486,7 +486,8 @@ function generateRouteRecordProps(node: TreeNode): string {
 function generateRouteRecordMerge(
   routeRecordObject: string,
   definePageDataList: Array<[viewName: string, importName: string]>,
-  importsMap: ImportsMap
+  importsMap: ImportsMap,
+  edits: TreeNode['value']['edits']
 ): string {
   if (definePageDataList.length === 0) {
     return routeRecordObject
@@ -508,7 +509,7 @@ ${indentedRouteObject},
 ${definePageDataList
   .map(([viewName, name]) => `      ${toStringLiteral(viewName)}: ${name},`)
   .join('\n')}
-    }
+    }${edits ? `,\n    ${JSON.stringify(edits)}` : ''}
   )`
 }
 

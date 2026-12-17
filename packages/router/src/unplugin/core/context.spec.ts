@@ -266,7 +266,10 @@ ${page(definePageArg)}`
     /**
      * Evaluates the generated routes with their `?definePage` modules.
      */
-    async function evaluateRoutes(ctx: ReturnType<typeof createRoutesContext>) {
+    async function evaluateRoutes(
+      ctx: ReturnType<typeof createRoutesContext>,
+      pageGlobals: Record<string, unknown> = {}
+    ) {
       const code = ctx.generateRoutes()
       const names: string[] = []
       const pages: unknown[] = []
@@ -280,7 +283,10 @@ ${page(definePageArg)}`
         )) as { code: string }
         names.push(name!)
         pages.push(
-          new Function(result.code.replace('export default', 'return'))()
+          new Function(
+            ...Object.keys(pageGlobals),
+            result.code.replace('export default', 'return')
+          )(...Object.values(pageGlobals))
         )
       }
       const js = code
@@ -296,9 +302,13 @@ ${page(definePageArg)}`
 
     async function loadRoutes(
       definePageArg: string,
-      extendRoute: (route: EditableTreeNode) => void
+      extendRoute: (route: EditableTreeNode) => void,
+      pageGlobals?: Record<string, unknown>
     ) {
-      return evaluateRoutes(await createContext(definePageArg, extendRoute))
+      return evaluateRoutes(
+        await createContext(definePageArg, extendRoute),
+        pageGlobals
+      )
     }
 
     it('is visible in extendRoute()', async () => {
@@ -393,6 +403,28 @@ ${page(definePageArg)}`
           title: 'edit',
           kept: 'str',
         })
+      })
+
+      it('lose against addToMeta() whatever their shape', async () => {
+        const runtimeMeta = { title: 'runtime', kept: 'runtime' }
+        for (const meta of [
+          'runtimeMeta',
+          '{ ...runtimeMeta }',
+          '{ title: "static", ...runtimeMeta }',
+        ]) {
+          const [route] = await loadRoutes(
+            `{ meta: ${meta} }`,
+            route => route.addToMeta({ title: 'edit' }),
+            { runtimeMeta }
+          )
+
+          expect(route!.meta).toEqual({
+            shared: 'block',
+            block: 1,
+            title: 'edit',
+            kept: 'runtime',
+          })
+        }
       })
 
       it('are discarded when extendRoute() replaces meta', async () => {

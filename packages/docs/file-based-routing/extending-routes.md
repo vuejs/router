@@ -112,7 +112,7 @@ If you are using ESLint, you will need [to declare it as a global variable](./es
 
 The static values of `meta` are read at build time like a `<route>` block: strings, numbers, booleans, `null`, and arrays and objects of them. `extendRoute()` and `beforeWriteFiles()` can read them in [`route.meta`](#Extending-routes-in-config). Other values, e.g. an imported variable or a function, only exist at runtime: they are missing from `route.meta`, and reading them at build time warns (`VUE_ROUTER_B0039`). With a spread (`...`) in `meta`, no value is read at build time.
 
-The `meta` of a route merges in this order, the last one wins: `<route>` block, `definePage()`, then `extendRoute()` and `beforeWriteFiles()`. A runtime value of `definePage()` is removed when `extendRoute()` or `beforeWriteFiles()` sets its key or replaces `meta`. A computed key, e.g. `[KEY]: true`, cannot be known at build time and always applies at runtime.
+The `meta` of a route merges in this order, the last one wins: `<route>` block, `definePage()`, then `extendRoute()` and `beforeWriteFiles()`. Values set by `extendRoute()` or `beforeWriteFiles()` are merged after the runtime `definePage()` meta, so they always win, even when the page defines them with an imported value or a spread. This merge is shallow: an edited key replaces the value from `definePage()`. Replacing `meta` with `route.meta = {}` discards the `definePage()` meta. A computed key, e.g. `[KEY]: true`, cannot be known at build time, so it only applies at runtime.
 
 ::: danger
 

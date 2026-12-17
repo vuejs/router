@@ -192,6 +192,15 @@ describe('mergeRouteRecordViews', () => {
     expect(record.meta).toEqual({ a: 1, b: 2, c: 3 })
   })
 
+  it('merges the build-time edits last', () => {
+    const record = mergeRouteRecordViews(
+      { meta: { a: 1, title: 'block' } },
+      { default: { meta: { b: 2, title: 'page' } } },
+      { meta: { title: 'edit' } }
+    )
+    expect(record.meta).toEqual({ a: 1, b: 2, title: 'edit' })
+  })
+
   it('keeps other properties of the page', () => {
     const redirect = () => '/'
     const record = mergeRouteRecordViews({}, { default: { redirect } })

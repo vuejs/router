@@ -1,6 +1,5 @@
 import type { ResolvedOptions } from '../options'
 import type { TreeNode } from './tree'
-import type { DefinePageEdits } from './treeNodeValue'
 import { RouteTree } from './tree'
 import { promises as fs } from 'node:fs'
 import { asRoutePath, ImportsMap, logTree, throttle } from './utils'
@@ -540,20 +539,21 @@ if (import.meta.hot) {
       transformOptions?: { sourcemap?: boolean }
     ) {
       let routeProps: string[] | undefined
-      let edits: DefinePageEdits | undefined
+      let metaReplaced = false
       if (!MACRO_DEFINE_PAGE_QUERY.test(id)) {
         if (routeTree.getChild(id)) {
           routeProps = routeTree.getPropParamNames(id)
           declaredRoutePropNames.set(id, routeProps.join())
         }
       } else {
-        edits = routeTree.getChild(id.split('?')[0]!)?.value.edits
+        metaReplaced =
+          routeTree.getChild(id.split('?')[0]!)?.value._metaReplaced ?? false
       }
       return definePageTransform({
         code,
         id,
         routeProps,
-        edits,
+        metaReplaced,
         ...transformOptions,
       })
     },

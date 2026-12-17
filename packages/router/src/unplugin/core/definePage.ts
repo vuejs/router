@@ -22,7 +22,6 @@ import { walkAST } from 'ast-walker-scope'
 import { diagnostics } from '../diagnostics'
 import type { ParsedStaticImport } from 'mlly'
 import { findStaticImports, parseStaticImport } from 'mlly'
-import type { DefinePageEdits } from './treeNodeValue'
 import type {
   CustomRouteBlock,
   CustomRouteBlockPathParamOptions,
@@ -194,16 +193,18 @@ export function definePageTransform({
   code,
   id,
   routeProps,
-  edits,
+  metaReplaced = false,
   sourcemap = true,
 }: {
   code: string
   id: string
   /**
-   * Properties set at build time, e.g. in `extendRoute()`. They win, so their
-   * runtime values are removed. Only used with `?definePage`.
+   * Whether `meta` was replaced at build time, e.g. with `route.meta = {}` in
+   * `extendRoute()`. Partial edits are merged after the runtime `definePage()`
+   * data, so only a replacement requires removing the runtime `meta`. Only
+   * used with `?definePage`.
    */
-  edits?: DefinePageEdits
+  metaReplaced?: boolean
   /**
    * Names of the params passed as props to the page component. Only used
    * without `?definePage`.
@@ -308,11 +309,7 @@ export function definePageTransform({
       new Set(
         routeRecord.properties.filter(prop => {
           const key = getStaticKey(prop)
-          return (
-            isStaticProperty(prop) ||
-            (key === 'props' && edits?.props) ||
-            (key === 'meta' && edits?.meta === true)
-          )
+          return isStaticProperty(prop) || (key === 'meta' && metaReplaced)
         })
       )
     )
@@ -325,15 +322,10 @@ export function definePageTransform({
     ) {
       const { staticProps } = extractStaticMeta(meta)
       // a replaced `meta` is already removed
-      const editedKeys = (edits?.meta || []) as string[]
       removeProperties(
         meta.value,
         new Set(
-          meta.value.properties.filter(
-            prop =>
-              staticProps.includes(prop) ||
-              editedKeys.includes(getStaticKey(prop)!)
-          )
+          meta.value.properties.filter(prop => staticProps.includes(prop))
         )
       )
     }

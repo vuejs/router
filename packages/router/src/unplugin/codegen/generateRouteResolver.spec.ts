@@ -1393,6 +1393,22 @@ describe('generateRouteResolver', () => {
     `)
   })
 
+  it('merges build-time edits after the definePage data', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    const profileNode = tree.insert('profile', 'profile.vue')
+    profileNode.value.addEditOverride({ meta: { title: 'edit' } })
+    profileNode.setDefinePageImport('profile.vue', true)
+
+    const resolver = generateRouteResolver(
+      tree,
+      DEFAULT_OPTIONS,
+      new ImportsMap(),
+      new Map()
+    )
+
+    expect(resolver).toContain(`    },\n    {"meta":{"title":"edit"}}\n  )`)
+  })
+
   it('only imports definePage for files that need it in named views', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('dashboard', 'dashboard.vue')
