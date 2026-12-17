@@ -76,12 +76,6 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Cannot resolve a relative location before the initial navigation. This throws in production.\nLocation: ${stringifyRoute(p.location)}`,
       fix: 'Use a "name" or an absolute "path", or await router.isReady() before mounting the app.',
     },
-    // TODO: remove in v6 with the $router and $route getters
-    VUE_ROUTER_R0135: {
-      why: '$router and $route are part of the Options API, which the experimental router does not include.',
-      fix: 'With the Composition API, use useRouter() and useRoute(). With the Options API, install the OptionsApiPlugin from vue-router/options-api.',
-      docs: 'https://router.vuejs.org/experimental/router-resolver.html#Options-API',
-    },
     // --- experimental/route-resolver/resolver-fixed.ts ---
     VUE_ROUTER_D0002: {
       why: (p: { values: { key: string; value: string }[] }) =>
