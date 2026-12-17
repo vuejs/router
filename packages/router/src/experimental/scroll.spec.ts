@@ -103,10 +103,10 @@ describe('scroll', () => {
     })
 
     it.each([
-      ['#details', 'details'],
-      ['#%C3%A9t%C3%A9', 'été'],
-      ['#%E0', '%E0'],
-    ])('scrolls to the target of the hash %s', (hash, id) => {
+      { from: 'an encoded hash', hash: '#%C3%A9t%C3%A9', id: 'été' },
+      { from: 'a decoded hash', hash: '#a%20b', id: 'a%20b' },
+      { from: 'a malformed hash', hash: '#%E0', id: '%E0' },
+    ])('scrolls to the target of $from', ({ hash, id }) => {
       document.body.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`)
       vi.spyOn(
         document.getElementById(id)!,
