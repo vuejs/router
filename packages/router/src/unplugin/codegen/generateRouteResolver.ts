@@ -1,6 +1,7 @@
 import { getDefinePageImportId } from '../core/moduleConstants'
 import { createRootTreeNode, TreeNode } from '../core/tree'
 import { joinPath, type ImportsMap } from '../core/utils'
+import type { TreePathParam } from '../core/treeNodeValue'
 import { type ResolvedOptions } from '../options'
 import {
   encodeImportIdentifierPart,
@@ -236,7 +237,8 @@ const ${aliasVarName} = normalizeRouteRecord({
   ${
     aliasParentVar && aliasParentNode?.regexp === pathNode.regexp
       ? `path: ${aliasParentVar}.path,`
-      : generatePathCode(pathNode, importsMap, paramParsersMap)
+      : // alias paths have no parser syntax
+        generatePathCode(pathNode, importsMap, paramParsersMap, node.pathParams)
   }${aliasParent?.parentVar ? `\n  parent: ${aliasParent.parentVar},` : ''}
   aliasOf: ${varName},
 })`
@@ -348,17 +350,20 @@ ${indentStr}},`
 
 /**
  * Generates the `new MatcherPatternPath*()` expression of a TreeNode.
+ *
+ * @param parserParams - params to take the parsers from, by name
  */
 export function generatePathMatcher(
   node: TreeNode,
   importsMap: ImportsMap,
-  paramParsersMap: ParamParserRegistry
+  paramParsersMap: ParamParserRegistry,
+  parserParams?: TreePathParam[]
 ): string {
   const { trailingSlash } = node.options
   if (node.isDynamicPath) {
     return `new MatcherPatternPathDynamic(
     ${node.regexp},
-    ${generatePathParamsOptions(node.pathParams, importsMap, paramParsersMap)},
+    ${generatePathParamsOptions(node.pathParams, importsMap, paramParsersMap, parserParams)},
     ${JSON.stringify(node.matcherPatternPathDynamicParts)},
     ${node.endsWithSplat || trailingSlash === 'ignore' ? 'null,' : trailingSlash === 'always' ? 'true,' : '/* trailingSlash */'}
   )`
@@ -388,9 +393,10 @@ export function generatePathMatcher(
 function generatePathCode(
   node: TreeNode,
   importsMap: ImportsMap,
-  paramParsersMap: ParamParserRegistry
+  paramParsersMap: ParamParserRegistry,
+  parserParams?: TreePathParam[]
 ): string {
-  return `path: ${generatePathMatcher(node, importsMap, paramParsersMap)},`
+  return `path: ${generatePathMatcher(node, importsMap, paramParsersMap, parserParams)},`
 }
 
 /**

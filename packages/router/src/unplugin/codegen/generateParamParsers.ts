@@ -453,12 +453,17 @@ export function generateCustomParamParsersList(
 export function generatePathParamsOptions(
   params: TreePathParam[],
   importsMap: ImportsMap,
-  paramParsers: ParamParserRegistry
+  paramParsers: ParamParserRegistry,
+  parserParams?: TreePathParam[]
 ) {
   const paramOptions = params.map(param => {
     // build a lean option list without any optional value
     const optionList: string[] = []
-    const parser = generateParamParserOptions(param, importsMap, paramParsers)
+    const parser = generateParamParserOptions(
+      parserParams?.find(p => p.paramName === param.paramName) ?? param,
+      importsMap,
+      paramParsers
+    )
     optionList.push(parser || `/* no parser */`)
     if (param.optional || param.repeatable) {
       optionList.push(

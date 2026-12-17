@@ -794,6 +794,34 @@ describe('generated aliases', () => {
       originals: ['/users', '/users/[id]'],
     })
   })
+
+  it('uses the param parsers of the route in its aliases', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree.insert('users', 'users.vue')
+    tree
+      .insert('users/[id=int]', 'users/[id=int].vue')
+      .setCustomRouteBlock('users/[id=int].vue', {
+        alias: ['/people/:id', ':id/profile', '/members/:id(\\d+)'],
+      })
+    tree.insert('users/[id=int]/posts', 'users/[id=int]/posts.vue')
+
+    expect(resolve(tree, '/people/1').params).toEqual({ id: 1 })
+    expect(resolve(tree, '/users/1/profile').params).toEqual({ id: 1 })
+    expect(resolve(tree, '/people/1/posts').params).toEqual({ id: 1 })
+    expect(resolve(tree, '/members/1').params).toEqual({ id: 1 })
+    expect(resolve(tree, '/members/a').originals).toEqual([])
+  })
+
+  it('uses the param parsers changed in extendRoutes in aliases', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    const route = new EditableTreeNode(
+      tree.insert('users/[id]', 'users/[id].vue')
+    )
+    route.addAlias(['/people/:id'])
+    route.params[0]!.parser = 'int'
+
+    expect(resolve(tree, '/people/1').params).toEqual({ id: 1 })
+  })
 })
 
 describe('generated route props', () => {
