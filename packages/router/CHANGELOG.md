@@ -1,3 +1,24 @@
+## [5.7.3](https://github.com/vuejs/router/compare/v5.7.2...v5.7.3) (2026-12-17)
+
+### Bug Fixes
+
+- allow meta in extendRoute ([#3044](https://github.com/vuejs/router/issues/3044)) ([bd6ddab](https://github.com/vuejs/router/commit/bd6ddabbfa3d27d3b614714377331ff728187c89))
+- allow ts only in definepage ([#3048](https://github.com/vuejs/router/issues/3048)) ([979c313](https://github.com/vuejs/router/commit/979c3138b4788ea63346c7b68e5166fa2ef0c964))
+- **experimental:** add missing base to history ([#3041](https://github.com/vuejs/router/issues/3041)) ([91bd3c8](https://github.com/vuejs/router/commit/91bd3c820973a0f7e67ceae536bc2e444b83c189))
+- **experimental:** decode hash before scrolling ([#3050](https://github.com/vuejs/router/issues/3050)) ([6116863](https://github.com/vuejs/router/commit/6116863c4f45571e6bad790c4cab0ebd1246d387))
+- **experimental:** improve scroll restoration defaults ([#3053](https://github.com/vuejs/router/issues/3053)) ([6bcdd74](https://github.com/vuejs/router/commit/6bcdd74c7d4dc20acb4e4d554ab8bb6340edcc9b))
+- **experimental:** nested scroll restoration with manual ([#3052](https://github.com/vuejs/router/issues/3052)) ([db7a2d1](https://github.com/vuejs/router/commit/db7a2d1c6caf3a48b261b8caf9f54cfd2ed5e53e))
+- **experimental:** report route names in component warnings ([#3045](https://github.com/vuejs/router/issues/3045)) ([f1cf633](https://github.com/vuejs/router/commit/f1cf6332a71174684df0289d26ba8b89f1f11d7c))
+- **types:** do not rely on node methods in the typed router Volar plugin (fix [#3038](https://github.com/vuejs/router/issues/3038)) ([#3039](https://github.com/vuejs/router/issues/3039)) ([432107d](https://github.com/vuejs/router/commit/432107d3508164a22814cedb955976f4f18adc56))
+
+### Features
+
+- **experimental:** copy children of aliased routes in file-based routing ([#3042](https://github.com/vuejs/router/issues/3042)) ([59e45b9](https://github.com/vuejs/router/commit/59e45b944dbdfc8a525f9e9fe66d187d3681bdba))
+- **experimental:** expose getLinkState ([#3040](https://github.com/vuejs/router/issues/3040)) ([ddeb777](https://github.com/vuejs/router/commit/ddeb777817c9213b20493f23dba8cf18cd5549e5))
+- **experimental:** less warnings ([a3b3fb5](https://github.com/vuejs/router/commit/a3b3fb5c6c714f4ea28bbe578c3280e1a8807b9a))
+- **unplugin:** add parsersFrom option to compileStringPathMatcher ([#3047](https://github.com/vuejs/router/issues/3047)) ([768ed9c](https://github.com/vuejs/router/commit/768ed9ced7ee674d5e863823f20b01f338342471))
+- **unplugin:** export generateResolverModule for route trees ([fc6bbe9](https://github.com/vuejs/router/commit/fc6bbe9b64162772ecde9b20417b4945c2d102d7))
+
 ## [5.7.2](https://github.com/vuejs/router/compare/v5.7.1...v5.7.2) (2026-12-16)
 
 - feat(experimental)! linkClass to replace activeLinkClass (#3032) ([974c68e](https://github.com/vuejs/router/commit/974c68e86af26f3f79e37d255a10b18b345cf8f6)), closes [#3032](https://github.com/vuejs/router/issues/3032)
