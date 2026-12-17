@@ -207,29 +207,29 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       docs: 'https://router.vuejs.org/guide/essentials/nested-routes.html',
     },
     VUE_ROUTER_R0027: {
-      why: (p: { name: string; path: string; received: string }) =>
-        `Component "${p.name}" in record with path "${p.path}" is not` +
+      why: (p: { name: string; record: string; received: string }) =>
+        `Component "${p.name}" in ${p.record} is not` +
         ` a valid component. Received "${p.received}".`,
       fix: 'Pass a component or a function returning a Promise that resolves to one.',
     },
     VUE_ROUTER_R0028: {
-      why: (p: { name: string; path: string }) =>
-        `Component "${p.name}" in record with path "${p.path}" is a ` +
+      why: (p: { name: string; record: string }) =>
+        `Component "${p.name}" in ${p.record} is a ` +
         `Promise instead of a function that returns a Promise. This will break in ` +
         `production if not fixed.`,
       fix: `Defer the import in an arrow function so it loads lazily: write "() => import('./MyPage.vue')", not "import('./MyPage.vue')".`,
       docs: 'https://router.vuejs.org/guide/advanced/lazy-loading.html',
     },
     VUE_ROUTER_R0029: {
-      why: (p: { name: string; path: string }) =>
-        `Component "${p.name}" in record with path "${p.path}" is defined ` +
+      why: (p: { name: string; record: string }) =>
+        `Component "${p.name}" in ${p.record} is defined ` +
         `using "defineAsyncComponent()".`,
       fix: `Drop the wrapper and pass "() => import('./MyPage.vue')" directly; the router handles lazy components itself.`,
       docs: 'https://router.vuejs.org/guide/advanced/lazy-loading.html#Relationship-to-async-components',
     },
     VUE_ROUTER_R0030: {
-      why: (p: { name: string; path: string }) =>
-        `Component "${p.name}" in record with path "${p.path}" is a function that does not return a Promise. This will break in production if not fixed.`,
+      why: (p: { name: string; record: string }) =>
+        `Component "${p.name}" in ${p.record} is a function that does not return a Promise. This will break in production if not fixed.`,
       fix: 'Return a dynamic import (`() => import("./MyPage.vue")`) from the function, or add a `displayName` if it is a functional component.',
       docs: 'https://router.vuejs.org/guide/advanced/lazy-loading.html',
     },

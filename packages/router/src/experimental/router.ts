@@ -82,7 +82,6 @@ import type {
 import type { DataLoaderExtensions } from './data-loaders/meta-extensions'
 import { diagnostics } from '../diagnostics'
 import type { PathParserOptions } from '../matcher'
-import type { RouteRecordNormalized } from '../matcher/types'
 import type {
   EXPERIMENTAL_RouteRecordPropsOption,
   RouteLocationForRecordName,
@@ -1035,21 +1034,12 @@ export function experimental_createRouter(
           return runGuardQueue(guards)
         })
         .then(() => {
-          guards = loadRecordsComponents(
-            // TODO: type with the experimental records
-            enteringRecords as unknown as RouteRecordNormalized[]
-          )
+          guards = loadRecordsComponents(enteringRecords)
           // after the components are loaded
           if (router._enterGuards) {
             // loading can take a while
             guards.push(canceledNavigationCheck)
-            guards.push(() =>
-              router._enterGuards!(
-                to,
-                from,
-                enteringRecords as unknown as EXPERIMENTAL_RouteRecordNormalized[]
-              )
-            )
+            guards.push(() => router._enterGuards!(to, from, enteringRecords))
           }
           guards.push(canceledNavigationCheck)
 

@@ -14,10 +14,10 @@ import type {
   EXPERIMENTAL_NavigationGuard,
   EXPERIMENTAL_RouteLocationNormalized,
 } from './route-location'
+import type { EXPERIMENTAL_RouteRecordNormalized } from './router'
 import type { Lazy, RouteComponent } from '../types'
 import { isRouteLocation } from '../types'
 import { isESModule, isRouteComponent } from '../utils'
-import type { RouteRecordNormalized } from '../matcher/types'
 
 // TODO: in v6, remove the classic guardToPromiseFn() and
 // extractComponentsGuards() and keep these
@@ -114,11 +114,18 @@ export function guardToPromiseFn(
  * @internal
  */
 export function loadRecordsComponents(
-  records: RouteRecordNormalized[]
+  records: EXPERIMENTAL_RouteRecordNormalized[]
 ): Array<() => Promise<void>> {
   const loaders: Array<() => Promise<void>> = []
 
   for (const record of records) {
+    let recordLabel = ''
+    if (__DEV__) {
+      recordLabel =
+        record.name == null
+          ? 'an unnamed group record'
+          : `route "${String(record.name)}"`
+    }
     for (const name in record.components) {
       let rawComponent = record.components[name]
       if (__DEV__) {
@@ -129,14 +136,14 @@ export function loadRecordsComponents(
         ) {
           diagnostics.VUE_ROUTER_R0027({
             name,
-            path: record.path,
+            record: recordLabel,
             received: String(rawComponent),
           })
           // the warning makes sure the message isn't missed
           throw new Error('Invalid route component')
         } else if ('then' in rawComponent) {
           // import('./component.vue') instead of () => import('./component.vue')
-          diagnostics.VUE_ROUTER_R0028({ name, path: record.path })
+          diagnostics.VUE_ROUTER_R0028({ name, record: recordLabel })
           const promise = rawComponent
           rawComponent = () => promise
         } else if (
@@ -145,7 +152,7 @@ export function loadRecordsComponents(
           !(rawComponent as any).__warnedDefineAsync
         ) {
           ;(rawComponent as any).__warnedDefineAsync = true
-          diagnostics.VUE_ROUTER_R0029({ name, path: record.path })
+          diagnostics.VUE_ROUTER_R0029({ name, record: recordLabel })
         }
       }
 
@@ -156,7 +163,7 @@ export function loadRecordsComponents(
         > = (rawComponent as Lazy<RouteComponent>)()
 
         if (__DEV__ && !('catch' in componentPromise)) {
-          diagnostics.VUE_ROUTER_R0030({ name, path: record.path })
+          diagnostics.VUE_ROUTER_R0030({ name, record: recordLabel })
           componentPromise = Promise.resolve(componentPromise as RouteComponent)
         }
 

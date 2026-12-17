@@ -316,7 +316,7 @@ export function extractComponentsGuards(
         ) {
           diagnostics.VUE_ROUTER_R0027({
             name,
-            path: record.path,
+            record: `record with path "${record.path}"`,
             received: String(rawComponent),
           })
           // throw to ensure we stop here but warn to ensure the message isn't
@@ -325,7 +325,10 @@ export function extractComponentsGuards(
         } else if ('then' in rawComponent) {
           // warn if user wrote import('/component.vue') instead of () =>
           // import('./component.vue')
-          diagnostics.VUE_ROUTER_R0028({ name, path: record.path })
+          diagnostics.VUE_ROUTER_R0028({
+            name,
+            record: `record with path "${record.path}"`,
+          })
           const promise = rawComponent
           rawComponent = () => promise
         } else if (
@@ -334,7 +337,10 @@ export function extractComponentsGuards(
           !(rawComponent as any).__warnedDefineAsync
         ) {
           ;(rawComponent as any).__warnedDefineAsync = true
-          diagnostics.VUE_ROUTER_R0029({ name, path: record.path })
+          diagnostics.VUE_ROUTER_R0029({
+            name,
+            record: `record with path "${record.path}"`,
+          })
         }
       }
 
@@ -358,7 +364,10 @@ export function extractComponentsGuards(
         > = (rawComponent as Lazy<RouteComponent>)()
 
         if (__DEV__ && !('catch' in componentPromise)) {
-          diagnostics.VUE_ROUTER_R0030({ name, path: record.path })
+          diagnostics.VUE_ROUTER_R0030({
+            name,
+            record: `record with path "${record.path}"`,
+          })
           componentPromise = Promise.resolve(componentPromise as RouteComponent)
         }
 
