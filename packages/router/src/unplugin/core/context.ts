@@ -28,7 +28,6 @@ import {
   warnReplacedFiles,
   warnSameUrlPages,
 } from '../codegen/generateReplacedFilesWarnings'
-import { generateAliasWarnings } from '../codegen/generateAliasWarnings'
 import { type FSWatcher, watch as fsWatch } from 'chokidar'
 import type { ParamParserRegistry } from '../codegen/generateParamParsers'
 import {
@@ -333,7 +332,6 @@ export function createRoutesContext(options: ResolvedOptions) {
     warnSameUrlPages(routeTree)
     warnDeprecatedDefaultViews(routeTree)
     const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
-    const aliasWarns = generateAliasWarnings(routeTree.root)
 
     const dynamicResolver = options.resolver === 'dynamic'
     const hmr = ts`
@@ -386,7 +384,7 @@ if (import.meta.hot) {${
   })
 }`
 
-    const newAutoResolver = `${imports}${replacedFilesWarns}\n${aliasWarns}\n${missingParserErrors}${resolverCode}\n${hmr}`
+    const newAutoResolver = `${imports}${replacedFilesWarns}\n${missingParserErrors}${resolverCode}\n${hmr}`
 
     // prepend it to the code
     return newAutoResolver

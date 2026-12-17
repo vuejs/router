@@ -173,6 +173,22 @@ describe('Tree', () => {
     })
   })
 
+  it('copies a node under another parent', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('users/[id=int]', 'users/[id=int].vue')
+    const parent = tree.insert('people', 'people.vue')
+
+    const copy = node.copyUnder(parent)
+
+    expect(copy.fullPath).toBe('/people/:id')
+    expect(copy.pathParams.map(p => [p.paramName, p.parser])).toEqual([
+      ['id', 'int'],
+    ])
+    expect(copy.isMatchable()).toBe(true)
+    expect(parent.children.size).toBe(0)
+    expect(node.fullPath).toBe('/users/:id')
+  })
+
   describe('special character encoding [x+hh]', () => {
     it('parses single hex character code', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)

@@ -9,7 +9,6 @@ import {
 } from './generateRouteResolver'
 import { ImportsMap } from '../core/utils'
 import type { ParamParserRegistry } from './generateParamParsers'
-import { generateAliasWarnings } from './generateAliasWarnings'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import type { CustomRouteBlockHashParamOptions } from '../core/customBlock'
 
@@ -1676,6 +1675,59 @@ describe('generateRouteResolver', () => {
   })
 
   describe('aliases', () => {
+    it('copies the children of an aliased parent under the alias', () => {
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
+      tree
+        .insert('users', 'users.vue')
+        .setCustomRouteBlock('users.vue', { alias: ['/people'] })
+      tree.insert('users/index', 'users/index.vue')
+
+      const resolver = generateRouteResolver(
+        tree,
+        DEFAULT_OPTIONS,
+        new ImportsMap(),
+        new Map()
+      )
+
+      expect(resolver).toMatchInlineSnapshot(`
+        "
+        const __route_0 = normalizeRouteRecord({
+          name: '/users',
+          path: new MatcherPatternPathStatic('/users'),
+          components: {
+            'default': () => import('users.vue')
+          },
+        })
+        const __route_1 = normalizeRouteRecord({
+          ...__route_0,
+          path: new MatcherPatternPathStatic('/people'),
+          aliasOf: __route_0,
+        })
+        const __route_2 = normalizeRouteRecord({
+          name: '/users/',
+          path: __route_0.path,
+          components: {
+            'default': () => import('users/index.vue')
+          },
+          parent: __route_0,
+        })
+        const __route_3 = normalizeRouteRecord({
+          ...__route_2,
+          path: __route_1.path,
+          parent: __route_1,
+          aliasOf: __route_2,
+        })
+
+        export const resolver = createFixedResolver([
+          __route_2,  // /users
+          __route_3,  // /people
+          __route_0,  // /users
+          __route_1,  // /people
+        ])
+        "
+      `)
+    })
+
     it('generates alias records for static alias paths', () => {
       const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const importsMap = new ImportsMap()
@@ -1796,43 +1848,6 @@ describe('generateRouteResolver', () => {
       // Both records should be in the createFixedResolver array
       expect(resolver).toMatch(/createFixedResolver\(\[[\s\S]*__route_0/)
       expect(resolver).toMatch(/createFixedResolver\(\[[\s\S]*__route_1/)
-    })
-
-    it('warns on relative aliases', () => {
-      const tree = createRootTreeNode(DEFAULT_OPTIONS)
-      const node = tree.insert('admin/users', 'admin/users.vue')
-      node.setCustomRouteBlock('admin/users.vue', { alias: ['users'] })
-
-      const warnings = generateAliasWarnings(tree)
-
-      expect(warnings).toContain('console.warn')
-      expect(warnings).toContain('Alias "users"')
-      expect(warnings).toContain('must be absolute')
-    })
-
-    it('does not warn on absolute aliases', () => {
-      const tree = createRootTreeNode(DEFAULT_OPTIONS)
-      const node = tree.insert('users', 'users.vue')
-      node.setCustomRouteBlock('users.vue', { alias: ['/people'] })
-
-      const warnings = generateAliasWarnings(tree)
-
-      expect(warnings).toBe('')
-    })
-
-    it('warns on each relative alias individually', () => {
-      const tree = createRootTreeNode(DEFAULT_OPTIONS)
-      const node = tree.insert('users', 'users.vue')
-      node.setCustomRouteBlock('users.vue', {
-        alias: ['people', '/members', 'folks'],
-      })
-
-      const warnings = generateAliasWarnings(tree)
-
-      expect(warnings).toContain('"people"')
-      expect(warnings).toContain('"folks"')
-      expect(warnings).not.toContain('"members"')
-      expect(warnings).not.toContain('"/members"')
     })
   })
 

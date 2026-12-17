@@ -1,8 +1,13 @@
 import { getDefinePageImportId } from '../core/moduleConstants'
-import { createRootTreeNode, type TreeNode } from '../core/tree'
+import { createRootTreeNode, TreeNode } from '../core/tree'
 import { joinPath, type ImportsMap } from '../core/utils'
 import { type ResolvedOptions } from '../options'
-import { encodeImportIdentifierPart, toStringLiteral, ts } from '../utils'
+import {
+  encodeImportIdentifierPart,
+  isAbsolutePath,
+  toStringLiteral,
+  ts,
+} from '../utils'
 import type { ParamParserRegistry } from './generateParamParsers'
 import {
   generatePathParamsOptions,
@@ -24,6 +29,17 @@ interface GenerateRouteResolverState {
 }
 
 const ROUTE_RECORD_VAR_PREFIX = '__route_'
+
+/**
+ * An alias path of an ancestor. Descendants get a copy of their record under it.
+ */
+interface AliasParent {
+  /** node with the path of the ancestor in this alias */
+  pathNode: TreeNode
+  /** nearest record in this alias */
+  parentVar: string | null | undefined
+  parentNode: TreeNode | null | undefined
+}
 
 export function generateRouteResolver(
   tree: TreeNode,
@@ -112,10 +128,12 @@ export function generateRouteRecord({
   options,
   importsMap,
   paramParsersMap,
+  aliasParents = [],
 }: {
   node: TreeNode
   parentVar: string | null | undefined
   parentNode: TreeNode | null | undefined
+  aliasParents?: AliasParent[]
   state: GenerateRouteResolverState
   options: ResolvedOptions
   importsMap: ImportsMap
@@ -205,38 +223,60 @@ const ${varName} = normalizeRouteRecord(${routeRecordObject})
             .join('\n')
   }
 
-  // Generate alias records for each alias path
   let aliasDeclarations = ''
-  const aliases = node.value.overrides.alias
-  if (varName && isMatchable && aliases && aliases.length > 0) {
-    for (const aliasPath of aliases) {
+  const childAliasParents: AliasParent[] = []
+  const addAlias = (pathNode: TreeNode, aliasParent?: AliasParent) => {
+    let aliasParentVar = aliasParent ? aliasParent.parentVar : parentVar
+    let aliasParentNode = aliasParent ? aliasParent.parentNode : parentNode
+    if (varName) {
       const aliasVarName = `${ROUTE_RECORD_VAR_PREFIX}${state.id++}`
-
-      const tempTree = createRootTreeNode(options)
-      // FIXME: should always remove the first character since they all must start with a slash
-      const strippedAlias = aliasPath.replace(/^\//, '')
-      // TODO: allow the new file based syntax
-      const tempNode = tempTree.insertParsedPath(strippedAlias)
-
-      const aliasPathCode = generatePathCode(
-        tempNode,
-        importsMap,
-        paramParsersMap
-      )
-
-      const aliasRecordObject = `{
+      aliasDeclarations += `
+const ${aliasVarName} = normalizeRouteRecord({
   ...${varName},
-  ${aliasPathCode}
+  ${
+    aliasParentVar && aliasParentNode?.regexp === pathNode.regexp
+      ? `path: ${aliasParentVar}.path,`
+      : generatePathCode(pathNode, importsMap, paramParsersMap)
+  }${aliasParent?.parentVar ? `\n  parent: ${aliasParent.parentVar},` : ''}
   aliasOf: ${varName},
-}`
+})`
+      if (isMatchable) {
+        state.matchableRecords.push({
+          path: pathNode.fullPath,
+          varName: aliasVarName,
+          score: pathNode.score,
+        })
+      }
+      aliasParentVar = aliasVarName
+      aliasParentNode = pathNode
+    }
+    childAliasParents.push({
+      pathNode,
+      parentVar: aliasParentVar,
+      parentNode: aliasParentNode,
+    })
+  }
+  const createAliasNode = (alias: string, parent: TreeNode | undefined) => {
+    const isAbsolute = isAbsolutePath(alias)
+    return new TreeNode(
+      options,
+      isAbsolute ? alias.slice(1) : alias,
+      isAbsolute ? createRootTreeNode(options) : parent,
+      { ...options.pathParser, format: 'path' }
+    )
+  }
 
-      aliasDeclarations += `\nconst ${aliasVarName} = normalizeRouteRecord(${aliasRecordObject})`
-
-      state.matchableRecords.push({
-        path: tempNode.fullPath,
-        varName: aliasVarName,
-        score: tempNode.score,
-      })
+  // this node under each alias of its ancestors
+  for (const aliasParent of aliasParents) {
+    addAlias(node.copyUnder(aliasParent.pathNode), aliasParent)
+  }
+  // the aliases of this node, relative ones also under each alias of its ancestors
+  for (const alias of node.value.alias) {
+    addAlias(createAliasNode(alias, node.parent))
+    if (!isAbsolutePath(alias)) {
+      for (const aliasParent of aliasParents) {
+        addAlias(createAliasNode(alias, aliasParent.pathNode), aliasParent)
+      }
     }
   }
 
@@ -251,6 +291,7 @@ const ${varName} = normalizeRouteRecord(${routeRecordObject})
       options,
       importsMap,
       paramParsersMap,
+      aliasParents: childAliasParents,
     })
   )
   return (

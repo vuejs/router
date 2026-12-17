@@ -720,6 +720,82 @@ describe('generated dynamic resolver', () => {
   })
 })
 
+describe('generated aliases', () => {
+  function resolve(tree: TreeNode, path: `/${string}`) {
+    const code = generateRouteResolver(
+      tree,
+      tree.options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const resolver = new Function(
+      'createFixedResolver',
+      'normalizeRouteRecord',
+      'MatcherPatternPathDynamic',
+      'MatcherPatternPathStatic',
+      'PARAM_PARSER_INT',
+      code
+    )(
+      experimental.createFixedResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathDynamic,
+      MatcherPatternPathStatic,
+      PARAM_PARSER_INT
+    ) as ReturnType<typeof createFixedResolver>
+    const { matched, params } = resolver.resolve(path)
+    return {
+      params,
+      matched: matched.map(r => r.path.build(params)),
+      originals: matched.map(r => (r.aliasOf ?? r).name),
+    }
+  }
+
+  it('matches the children of an aliased parent', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree
+      .insert('users', 'users.vue')
+      .setCustomRouteBlock('users.vue', { alias: ['/people'] })
+    tree.insert('users/index', 'users/index.vue')
+    tree.insert('users/[id=int]', 'users/[id=int].vue')
+
+    expect(resolve(tree, '/people/1')).toEqual({
+      params: { id: 1 },
+      matched: ['/people', '/people/1'],
+      originals: ['/users', '/users/[id=int]'],
+    })
+    expect(resolve(tree, '/people').matched).toEqual(['/people', '/people'])
+  })
+
+  it('resolves relative aliases against the parent path', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree.insert('admin', 'admin.vue')
+    tree
+      .insert('admin/users', 'admin/users.vue')
+      .setCustomRouteBlock('admin/users.vue', { alias: ['people'] })
+
+    expect(resolve(tree, '/admin/people')).toMatchObject({
+      matched: ['/admin', '/admin/people'],
+      originals: ['/admin', '/admin/users'],
+    })
+  })
+
+  it('resolves relative aliases of children under an aliased parent', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree
+      .insert('users', 'users.vue')
+      .setCustomRouteBlock('users.vue', { alias: ['/people'] })
+    tree
+      .insert('users/[id]', 'users/[id].vue')
+      .setCustomRouteBlock('users/[id].vue', { alias: [':id/profile'] })
+
+    expect(resolve(tree, '/people/1/profile')).toEqual({
+      params: { id: '1' },
+      matched: ['/people', '/people/1/profile'],
+      originals: ['/users', '/users/[id]'],
+    })
+  })
+})
+
 describe('generated route props', () => {
   mockWarn()
 

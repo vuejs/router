@@ -275,6 +275,26 @@ export class TreeNode {
   }
 
   /**
+   * Creates a copy of this node under another parent, without its children.
+   * The parent is not modified. The copy shares the segment, components, and
+   * overrides of this node, and its path, params, and score include the new
+   * parent. Used to compute the paths of records copied under an alias.
+   *
+   * @param parent - new parent of the copy
+   *
+   * @internal
+   */
+  copyUnder(parent: TreeNode): TreeNode {
+    const copy = new TreeNode(this.options, '', parent)
+    copy.value = Object.assign(
+      Object.create(Object.getPrototypeOf(this.value)),
+      this.value,
+      { parent: parent.value }
+    )
+    return copy
+  }
+
+  /**
    * Delete and detach itself from the tree.
    */
   delete(): void {
