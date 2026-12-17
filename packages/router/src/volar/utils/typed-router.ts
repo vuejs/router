@@ -39,6 +39,7 @@ export function createTypedRouter(ts: typeof TS, filePath: string) {
             ts.SyntaxKind.TrueKeyword
       )
 
+    // `ts.*` helpers instead of node methods, missing in `vue-tsc` (#3038)
     ts.forEachChild(ast, function visit(node) {
       if (
         ts.isCallExpression(node) &&

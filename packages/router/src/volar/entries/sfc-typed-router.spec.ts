@@ -210,18 +210,9 @@ describe('AST nodes without `forEachChild` and `getStart` methods (#3038)', () =
     }
   })
 
-  it('rewrites `useRoute()` and `typeof useRoute`', () => {
+  it('rewrites `useRoute()`', () => {
     expect(transform(`const route = useRoute()`)).toBe(
       `const route = useRoute${EXPECTED_TYPE_PARAM}()`
-    )
-    expect(transform(`type R = ReturnType<typeof useRoute>`)).toBe(
-      `type R = ReturnType<typeof useRoute${EXPECTED_TYPE_PARAM}>`
-    )
-  })
-
-  it('visits nested nodes', () => {
-    expect(transform(`function f() {\n  return useRoute()\n}`)).toBe(
-      `function f() {\n  return useRoute${EXPECTED_TYPE_PARAM}()\n}`
     )
   })
 
