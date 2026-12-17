@@ -17,6 +17,8 @@ The experimental APIs are the base of Vue Router 6. Each phase that you complete
 
 Links to `references/` are relative to this skill's directory. App paths such as `src/pages/` and `src/router.ts` are examples. Find the actual source directories and plugin configuration of the app first. In a monorepo, use the root of the target app.
 
+This skill targets Vue Router **5.7.2 or later**. Upgrade first, then check the peer dependencies (for example `vue`). If the project cannot upgrade (for example a minimum release age policy), use the APIs of the installed version: before 5.7.2, import `RouterView` from `vue-router`, and `linkClass` and `OptionsApiPlugin` do not exist.
+
 Check APIs against the **installed** Vue Router version: its exported types and the docs. The docs describe the latest release. For an older version, check the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag. If you cannot check a feature, tell the user before you say that it works.
 
 ## Migration phases
@@ -26,12 +28,12 @@ Do only the phases that the user asks for. For a full migration, use this order.
 | Phase | What changes                                                    | Router                 | Reference                                                              |
 | ----- | --------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
 | 0     | Audit the app                                                   | any                    | [references/audit.md](references/audit.md)                             |
-| 1     | `routes` array to `src/pages/` files                            | stable                 | [references/file-based-routing.md](references/file-based-routing.md)   |
+| 1     | `routes` array to `src/pages/` files, or fix the existing setup | stable                 | [references/file-based-routing.md](references/file-based-routing.md)   |
 | 2     | `createRouter` to `experimental_createRouter` + `auto-resolver` | experimental           | [references/experimental-router.md](references/experimental-router.md) |
 | 3     | Manual coercion and `:id(\\d+)` to param parsers                | experimental           | [references/param-parsers.md](references/param-parsers.md)             |
-| 4     | `scrollBehavior` to `ScrollRestoration`                         | stable or experimental | [references/scroll-restoration.md](references/scroll-restoration.md)   |
+| 4     | `scrollBehavior` to `useScrollRestoration()`                    | stable or experimental | [references/scroll-restoration.md](references/scroll-restoration.md)   |
 
-The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone.
+The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone. Skip it if the app has no `scrollBehavior`.
 
 If the app cannot use file-based routing, skip phase 1 and build the resolver in code. See [references/manual-resolver.md](references/manual-resolver.md).
 
@@ -50,9 +52,11 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
 3. **Register `RouterLink` and `RouterView` yourself.** The experimental router `install()` does not register them. Import both from `vue-router/experimental` (from `vue-router/experimental/vapor` in a Vapor app).
 4. **Prefer build-time routes.** Move `addRoute()` calls to files, `meta` and guards, or `beforeWriteFiles()`. Use a dynamic resolver (`resolver: 'dynamic'` plugin option) only when no build-time option fits, and tell the user why.
 5. **Use arrays for query values.** `router.push({ query: { q: ['vue'] } })`. Other values warn (`D0002`).
-6. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
-7. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values are allowed.
-8. **Let the diagnostics guide you.** If this skill does not cover a case, run the app and read the warnings and diagnostics in the browser console, the dev server, and the build output. Each diagnostic gives a `why` and a `fix`: apply the fix. See [references/diagnostics.md](references/diagnostics.md).
+6. **Add `path` to replace the query.** A location with only `query` is relative: it merges with the current query. `router.push({ query: {} })` does not clear it. Use `router.push({ path: route.path, query: {} })`.
+7. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
+8. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values are allowed.
+9. **Disable router auto imports during the migration.** Auto imports (for example the `vue-router` preset of `unplugin-auto-import`, or `VueRouterAutoImports`) hide which entry an API comes from, and text search does not find them. Remove the router entries from the auto import config and write explicit imports. Add them back after the migration only if the user asks, with the entries of rule 1.
+10. **Let the diagnostics guide you.** If this skill does not cover a case, run the app and read the warnings and diagnostics in the browser console, the dev server, and the build output. Each diagnostic gives a `why` and a `fix`: apply the fix. See [references/diagnostics.md](references/diagnostics.md).
 
 ## Verification
 
@@ -61,5 +65,5 @@ After each phase, use the scripts and test tools of the project:
 1. Start the dev server. For file-based routing, make sure that the plugin writes the route map `.d.ts`.
 2. Run the type check (`vue-tsc --noEmit` or the project script).
 3. Run the related unit and e2e tests.
-4. Open the changed routes. Test dynamic params, the 404 page, redirects, and back/forward. For scroll changes, test capture and restore.
+4. Open the changed routes. Test dynamic params, unknown URLs, redirects, and back/forward. For scroll changes, test capture and restore.
 5. Read the browser console and the build output. Fix the warnings and errors that the migration causes. See [references/diagnostics.md](references/diagnostics.md).

@@ -13,6 +13,7 @@ Follow the Installation section of the docs. Then check these points:
 - Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`. Do this in the test setup too (`global.components`).
 - Replace `useLink` imports from `vue-router` with `vue-router/experimental`. Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
 - Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `link-class`.
+- UI libraries: components that call `useLink()` on the registered `RouterLink` (Vuetify) use the experimental one. Components that import `RouterLink` from `vue-router` (Nuxt UI) use the stable one: links navigate, but check the active classes.
 - Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
 - Install `DataLoaderPlugin` and `ScrollRestoration` before `app.use(router)`. If `DataLoaderPlugin` gives a type error with the experimental router, cast at the call and tell the user.
 
@@ -44,7 +45,7 @@ Every value in `route.query` is an array: `?q=vue` gives `['vue']`, and a missin
 | `{ query }` or `{ hash }` without `name` or `path` | replaces the query       | **merges** with the current query, keeps the hash |
 | `{ name }`                                         | keeps the current params | does **not** keep params, query, or hash          |
 
-- To replace the whole query, use a named location: `{ name: route.name, params: route.params, query: {...} }`.
+- To replace the whole query, add the current path: `router.push({ path: route.path, query: {} })` clears it. `router.push({ query: {} })` keeps it.
 - Pass every required param in named locations: `{ name: '/users/[id]', params: { id: route.params.id } }`.
 
 Check `<RouterLink :to>` and `useLink()` too.

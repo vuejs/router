@@ -20,27 +20,34 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | Param patterns    | custom regexps such as `:id(\\d+)`; `Number()`, `parseInt()`, or type casts on `route.params`                                      |
 | Options API       | `$router`, `$route`, `beforeRouteEnter`, `beforeRouteUpdate`, `beforeRouteLeave` component options                                 |
 | Links             | `active-class`, `exact-active-class`, `<RouterLink custom>`                                                                        |
+| Generated routes  | loops or other code that change `routes` from `vue-router/auto-routes` (for example to set `meta`)                                 |
+| Setup             | every `VueRouter()` call (one per Vite config) and every `app.use(router)` (one per entry)                                         |
+| Auto imports      | `unplugin-auto-import` config with the `vue-router` preset or `VueRouterAutoImports`                                               |
+| UI libraries      | components with a `to` prop from Vuetify, Nuxt UI, Quasar, or others                                                               |
 | Query reads       | `route.query` and `$route.query`                                                                                                   |
 | Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params      |
 
 ## 3. Classify the findings
 
-| Finding                                           | Status                                      | Where to fix                                                                   |
-| ------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `router.addRoute()` / `removeRoute()`             | needs change in phase 2: move to build time | [experimental-router.md](experimental-router.md#dynamic-routing)               |
-| `setupLayouts(routes)`, changes to `routes`       | blocker for phase 2                         | [limitations.md](limitations.md)                                               |
-| `beforeEnter`                                     | needs change in phase 2                     | [experimental-router.md](experimental-router.md#beforeenter)                   |
-| `strict`, `sensitive`                             | needs change in phase 2                     | [experimental-router.md](experimental-router.md#case-and-trailing-slash)       |
-| `$router`, `$route`, `beforeRoute*` options       | needs change in phase 2                     | [experimental-router.md](experimental-router.md#options-api)                   |
-| `linkActiveClass`, `active-class`, `custom` link  | needs change in phase 2                     | [experimental-router.md](experimental-router.md#1-setup)                       |
-| `parseQuery`, `route.query.x` read as string      | needs change in phase 2                     | [experimental-router.md](experimental-router.md#query-values-are-arrays)       |
-| object location with `query` and no `name`        | check in phase 2                            | [experimental-router.md](experimental-router.md#relative-and-named-navigation) |
-| `push({ name })` that relies on current params    | needs change in phase 2                     | [experimental-router.md](experimental-router.md#relative-and-named-navigation) |
-| relative `redirect` on a record                   | needs change in phase 2                     | [experimental-router.md](experimental-router.md#redirects)                     |
-| `:id(\\d+)` or `Number(route.params.id)`          | optional, phase 3                           | [param-parsers.md](param-parsers.md)                                           |
-| `scrollBehavior`                                  | optional, phase 4                           | [scroll-restoration.md](scroll-restoration.md)                                 |
-| `children`, `alias`, named views, `meta`, `props` | OK, files cover them                        | [file-based-routing.md](file-based-routing.md)                                 |
-| `onBeforeRouteLeave()`, global guards             | OK                                          |                                                                                |
+| Finding                                              | Status                                      | Where to fix                                                                       |
+| ---------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `router.addRoute()` / `removeRoute()`                | needs change in phase 2: move to build time | [experimental-router.md](experimental-router.md#dynamic-routing)                   |
+| `setupLayouts(routes)`, changes to `routes`          | blocker for phase 2                         | [limitations.md](limitations.md)                                                   |
+| a loop that sets `meta` on the generated routes      | needs change in phase 1: `definePage()`     | [file-based-routing.md](file-based-routing.md#3-move-route-options-into-the-pages) |
+| router auto imports                                  | needs change: remove during the migration   | [SKILL.md rule 9](../SKILL.md#rules)                                               |
+| UI library links                                     | check in phase 2                            | [experimental-router.md](experimental-router.md#1-setup)                           |
+| `beforeEnter`                                        | needs change in phase 2                     | [experimental-router.md](experimental-router.md#beforeenter)                       |
+| `strict`, `sensitive`                                | needs change in phase 2                     | [experimental-router.md](experimental-router.md#case-and-trailing-slash)           |
+| `$router`, `$route`, `beforeRoute*` options          | needs change in phase 2                     | [experimental-router.md](experimental-router.md#options-api)                       |
+| `linkActiveClass`, `active-class`, `custom` link     | needs change in phase 2                     | [experimental-router.md](experimental-router.md#1-setup)                           |
+| `parseQuery`, `route.query.x` read as string         | needs change in phase 2                     | [experimental-router.md](experimental-router.md#query-values-are-arrays)           |
+| object location with `query` and no `name` or `path` | needs change in phase 2                     | [experimental-router.md](experimental-router.md#relative-and-named-navigation)     |
+| `push({ name })` that relies on current params       | needs change in phase 2                     | [experimental-router.md](experimental-router.md#relative-and-named-navigation)     |
+| relative `redirect` on a record                      | needs change in phase 2                     | [experimental-router.md](experimental-router.md#redirects)                         |
+| `:id(\\d+)` or `Number(route.params.id)`             | optional, phase 3                           | [param-parsers.md](param-parsers.md)                                               |
+| `scrollBehavior`                                     | optional, phase 4                           | [scroll-restoration.md](scroll-restoration.md)                                     |
+| `children`, `alias`, named views, `meta`, `props`    | OK, files cover them                        | [file-based-routing.md](file-based-routing.md)                                     |
+| `onBeforeRouteLeave()`, global guards                | OK                                          |                                                                                    |
 
 ## 4. Make a route map
 

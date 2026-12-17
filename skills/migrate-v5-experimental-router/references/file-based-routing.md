@@ -6,11 +6,15 @@ Docs: [Getting started](https://router.vuejs.org/file-based-routing.md), [File c
 
 ## 1. Set up the plugin
 
+If the app already uses file-based routing, check the points below, move the runtime changes to `routes` to the pages (sections 3 and 4), and continue with phase 2.
+
 Follow [Getting started](https://router.vuejs.org/file-based-routing.md). Check these points:
 
 - `VueRouter()` comes before `Vue()` in the bundler plugins.
 - Set `caseSensitive: false` to keep the matching of the stable router. Without this option the build warns `B0030`.
-- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`).
+- If the project has more than one Vite config, give the same options to each `VueRouter()` call. They write the same route map.
+- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`). They need `vue-tsc` 3. Set `compilerOptions.rootDir` (or the `rootDir` plugin option), or `sfc-typed-router` warns and types each page as all routes.
+- With `watch: false`, the plugin sees new and moved files only after a restart of the dev server.
 - Use the generated routes:
 
 ```ts
@@ -41,11 +45,14 @@ Use the route map from the audit. Move each component to `src/pages/`:
 | `/users_:id` (param inside a segment)         | `users_[id].vue`                                |
 | `/users/create` not inside the `users` layout | `users.create.vue`                              |
 | layout without a URL segment                  | `(admin)/_parent.vue` + `(admin)/dashboard.vue` |
+| layout for all pages (`setupLayouts()`)       | `(default)/_parent.vue` + pages in `(default)/` |
 | named view `aux`                              | `index@aux.vue`                                 |
 
 Notes:
 
 - The catch-all param gets the file name: `route.params.path`, not `pathMatch`.
+- If the app has no 404 page, do not add one unless the user asks. An unknown URL then warns `R0004`, as before.
+- When you move pages into a group folder, also move the folders that they import with relative paths. Group folders are part of the default name: `(admin)/dashboard.vue` gives `/(admin)/dashboard`. For routes from another `routesFolder`, add the group to its `path` prefix: `path: '(default)/stacks/'`.
 - Prefer `users/_parent.vue` to a sibling `users.vue`: a route from `_parent.vue` has no name, so nobody can navigate to an empty layout. Do not create both (`B0032`).
 - The default name is the file path, for example `/users/[id]`. To keep the old names, use `definePage({ name: 'user' })`. Or keep the generated names and fix the `push({ name })` calls: TypeScript shows them.
 - To keep a custom regexp such as `:id(\\d+)`, use `definePage({ path: '/users/:id(\\d+)' })`. In phase 3 you can replace it with a param parser.
@@ -77,5 +84,5 @@ Changes to the `routes` array and `router.addRoute()` still work with the stable
 
 - Every old URL shows the same component.
 - Every `push({ name })` compiles.
-- An unknown URL shows the 404 page.
+- An unknown URL shows the 404 page, or the same result as before if the app has none.
 - No `B0030`, `B0032`, or `B0036` in the build output.
