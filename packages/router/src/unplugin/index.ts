@@ -65,6 +65,9 @@ export type {
   ParamParserRegistry,
 } from './codegen/generateParamParsers'
 export { generateRouteTypes } from './codegen/generateDTS'
+export { generateResolverModule } from './codegen/generateResolverModule'
+export type { GenerateResolverModuleOptions } from './codegen/generateResolverModule'
+export type { PageComponentCodeGetter } from './codegen/generateRouteResolver'
 export {
   extractDefinePageInfo,
   transformPageComponent,

@@ -32,6 +32,20 @@ interface GenerateRouteResolverState {
 const ROUTE_RECORD_VAR_PREFIX = '__route_'
 
 /**
+ * Returns the code of the component of a view, e.g. `() => import('./page.vue')`,
+ * or `undefined` to use the default one.
+ *
+ * @param filePath - file path of the view
+ * @param viewName - name of the view, e.g. `default`
+ * @param node - tree node that renders the view
+ */
+export type PageComponentCodeGetter = (
+  filePath: string,
+  viewName: string,
+  node: TreeNode
+) => string | undefined
+
+/**
  * An alias path of an ancestor. Descendants get a copy of their record under it.
  */
 interface AliasParent {
@@ -46,7 +60,8 @@ export function generateRouteResolver(
   tree: TreeNode,
   options: ResolvedOptions,
   importsMap: ImportsMap,
-  paramParsersMap: ParamParserRegistry
+  paramParsersMap: ParamParserRegistry,
+  pageComponent?: PageComponentCodeGetter
 ): string {
   const state: GenerateRouteResolverState = { id: 0, matchableRecords: [] }
   const records = tree.getChildrenSorted().map(node =>
@@ -58,6 +73,7 @@ export function generateRouteResolver(
       options,
       importsMap,
       paramParsersMap,
+      pageComponent,
     })
   )
 
@@ -129,6 +145,7 @@ export function generateRouteRecord({
   options,
   importsMap,
   paramParsersMap,
+  pageComponent,
   aliasParents = [],
 }: {
   node: TreeNode
@@ -139,6 +156,7 @@ export function generateRouteRecord({
   options: ResolvedOptions
   importsMap: ImportsMap
   paramParsersMap: ParamParserRegistry
+  pageComponent?: PageComponentCodeGetter
 }): string {
   const isMatchable = node.isMatchable()
 
@@ -172,7 +190,8 @@ export function generateRouteRecord({
       node,
       '  ',
       options.importMode,
-      importsMap
+      importsMap,
+      pageComponent
     )
 
     if (isMatchable) {
@@ -293,6 +312,7 @@ const ${aliasVarName} = normalizeRouteRecord({
       options,
       importsMap,
       paramParsersMap,
+      pageComponent,
       aliasParents: childAliasParents,
     })
   )
@@ -330,7 +350,8 @@ function generateRouteRecordComponent(
   node: TreeNode,
   indentStr: string,
   importMode: ResolvedOptions['importMode'],
-  importsMap: ImportsMap
+  importsMap: ImportsMap,
+  pageComponent?: PageComponentCodeGetter
 ): string {
   // avoid generating an empty components object
   if (!node.hasComponents) {
@@ -342,7 +363,7 @@ function generateRouteRecordComponent(
 ${files
   .map(
     ([key, path]) =>
-      `${indentStr + '  '}${toStringLiteral(key)}: ${generatePageImport(path, importMode, importsMap)}`
+      `${indentStr + '  '}${toStringLiteral(key)}: ${pageComponent?.(path, key, node) ?? generatePageImport(path, importMode, importsMap)}`
   )
   .join(',\n')}
 ${indentStr}},`
