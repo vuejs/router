@@ -52,7 +52,21 @@ The default `capture` and `restore` functions do these steps:
 - Save the window scroll position when you leave a page
 - If a position is saved for the key, restore it
 - Else, scroll to the element with the id in the hash, if it exists
-- Else, scroll to the top of the page
+- Else, scroll to the top of the page. On the first displayed route, keep the current position instead: the document loads at the top, and the user can scroll before the app is mounted
+
+Like native navigations, the scroll to the hash target follows the CSS `scroll-behavior`, `scroll-margin`, and `scroll-padding` properties. The other scrolls are instant, unless the saved position has a `behavior`. Smooth scrolling then only applies to hash links. For other cases, write a [custom restore](#Custom-restore):
+
+```css
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+```
 
 When a `<RouterLink>` goes to the current location and it has a hash (e.g. a click on `#comments` while already at `#comments`), the restore ignores the saved position and scrolls to the hash again.
 
@@ -274,7 +288,7 @@ Return `null` from `capture()` to remove the saved entry.
 `restore(saved, context)` receives the context of the navigation:
 
 - `to`: the route that is displayed
-- `from`: the previous route. It is `START_LOCATION` for the first navigation
+- `from`: the previously displayed route. It is `START_LOCATION` for the first displayed route, also when other navigations finish before the app is mounted
 - `navigationType`: `traverse` for Back, Forward, and `router.go()`. `push` for all other navigations, including `router.replace()`. These are the names of the [Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/NavigateEvent/navigationType)
 
 For example, with a key that is shared between visits, restore the position only on Back and Forward:

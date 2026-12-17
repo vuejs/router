@@ -189,6 +189,89 @@ for (const history of ['web', 'navigation'] as const) {
       })
     })
 
+    test.describe('scroll-margin-top', () => {
+      const marginTargetTop = (page: Page) =>
+        page.evaluate(() =>
+          Math.round(
+            document.getElementById('margin-target')!.getBoundingClientRect()
+              .top
+          )
+        )
+
+      test('is used by a router-link to a hash', async ({ page }) => {
+        await page.goto('/scroll-restoration/anchors')
+        await expect(page.locator('.anchors')).toBeVisible()
+
+        await click(page.locator('#margin-link'))
+        await expect.poll(() => marginTargetTop(page)).toBe(40)
+      })
+
+      test('is used when a page opens with a hash', async ({ page }) => {
+        await page.goto('/scroll-restoration/neutral')
+        await expect(page.locator('.neutral')).toBeVisible()
+        await page.evaluate(() =>
+          window.vm.$router.push('/anchors#margin-target')
+        )
+
+        await expect(page.locator('.anchors')).toBeVisible()
+        await expect.poll(() => marginTargetTop(page)).toBe(40)
+      })
+    })
+
+    test.describe('smooth scroll-behavior', () => {
+      // positions seen by scroll events since the last call
+      const scrolledPositions = (page: Page) =>
+        page.evaluate(() => window.__scrolled!.splice(0))
+
+      test.beforeEach(async ({ page }) => {
+        await page.goto('/scroll-restoration/other')
+        await expect(page.locator('.other')).toBeVisible()
+        await page.evaluate(() => {
+          document.documentElement.style.scrollBehavior = 'smooth'
+          window.__scrolled = []
+          window.addEventListener('scroll', () =>
+            window.__scrolled!.push(window.scrollY)
+          )
+          window.scrollTo({ top: 1000, behavior: 'instant' })
+        })
+        // the scroll event is async
+        await expect.poll(() => scrolledPositions(page)).toEqual([1000])
+      })
+
+      test('does not animate a new page or a restore', async ({ page }) => {
+        await click(link(page, 'anchors'))
+        await expect(page.locator('.anchors')).toBeVisible()
+        await expect.poll(() => scrollY(page)).toBe(0)
+        await expect.poll(() => scrolledPositions(page)).toEqual([0])
+
+        await page.evaluate(() => window.history.back())
+        await expect(page.locator('.other')).toBeVisible()
+        await expect.poll(() => scrollY(page)).toBe(1000)
+        await expect.poll(() => scrolledPositions(page)).toEqual([1000])
+      })
+
+      test('animates a hash link', async ({ page }) => {
+        await click(link(page, 'anchors'))
+        await expect(page.locator('.anchors')).toBeVisible()
+        await expect.poll(() => scrollY(page)).toBe(0)
+        await scrolledPositions(page)
+
+        await click(page.locator('#margin-link'))
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              Math.round(
+                document
+                  .getElementById('margin-target')!
+                  .getBoundingClientRect().top
+              )
+            )
+          )
+          .toBe(40)
+        expect((await scrolledPositions(page)).length).toBeGreaterThan(1)
+      })
+    })
+
     test('keeps the position on a query only push with a path key', async ({
       page,
     }) => {

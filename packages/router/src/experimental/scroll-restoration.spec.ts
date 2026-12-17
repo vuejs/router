@@ -60,6 +60,12 @@ function mockWindowScroll() {
 
   vi.spyOn(window, 'scrollX', 'get').mockImplementation(() => left)
   vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top)
+  // happy-dom does not scroll
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+    this: Element
+  ) {
+    ;({ left, top } = this.getBoundingClientRect())
+  })
 
   return (newLeft: number, newTop: number) => {
     left = newLeft
@@ -72,6 +78,8 @@ interface MountRouterOptions extends Partial<ScrollRestorationPluginOptions> {
   attachTo?: Element
   // mount the app after this initial navigation
   initialPath?: string
+  // navigations after the initial one, before mount
+  beforeMount?: (router: ReturnType<typeof createRouter>) => Promise<unknown>
   history?: RouterHistory
 }
 
@@ -82,6 +90,7 @@ async function mountRouter(
     attachTo,
     storageKeyPrefix,
     initialPath,
+    beforeMount,
     history = createMemoryHistory(),
     setupListeners,
     capture = SCROLL_RESTORATION_CAPTURE_DEFAULT,
@@ -102,6 +111,7 @@ async function mountRouter(
     await router.push(initialPath)
     await router.isReady()
   }
+  await beforeMount?.(router)
 
   const wrapper = mount(root, {
     attachTo,
@@ -1186,6 +1196,33 @@ describe('useScrollRestoration', () => {
 
     expect(wrapper.text()).toBe('Page')
     expect(window.scrollY).toBe(70)
+  })
+
+  it('keeps the position on the first navigation without a saved entry', async () => {
+    const { setScroll } = await mountRouter(
+      [{ path: '/page', component: ScrollPage }],
+      { initialPath: '/page' }
+    )
+    // e.g. the user scrolled before hydration
+    setScroll(0, 90)
+    await flushPromises()
+
+    expect(window.scrollY).toBe(90)
+  })
+
+  it('keeps the position after a replace before mount', async () => {
+    const { setScroll, wrapper } = await mountRouter(
+      [{ path: '/page', component: ScrollPage }],
+      {
+        initialPath: '/page',
+        beforeMount: router => router.replace('/page?replaced'),
+      }
+    )
+    setScroll(0, 90)
+    await flushPromises()
+
+    expect(wrapper.text()).toBe('Page')
+    expect(window.scrollY).toBe(90)
   })
 
   it('removes the saved entry when capture returns null', async () => {

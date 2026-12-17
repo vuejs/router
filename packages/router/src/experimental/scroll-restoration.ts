@@ -114,7 +114,9 @@ export interface ScrollRestorationContext<
   to: RouteLocationNormalized<Name>
 
   /**
-   * The previous route. It is `START_LOCATION` for the first navigation.
+   * The previously displayed route. It is `START_LOCATION` for the first
+   * displayed route, also after navigations that finish before the app is
+   * mounted.
    */
   from: RouteLocationNormalized
 
@@ -243,19 +245,42 @@ export const SCROLL_RESTORATION_CAPTURE_DEFAULT =
 
 /**
  * Restores the saved window position, scrolls to the route hash target, or
- * scrolls to the top when there is no saved position or hash target.
+ * scrolls to the top. On the first displayed route, without a saved position
+ * or hash target, it keeps the current position.
+ *
+ * Like native navigations, the scroll to the hash target follows the CSS
+ * `scroll-behavior`, `scroll-margin`, and `scroll-padding`, while other
+ * scrolls are instant unless the saved position has a `behavior`.
  *
  * @see {@link ScrollRestoration}
  */
 export function SCROLL_RESTORATION_RESTORE_DEFAULT(
   saved: ScrollRestorationSessionEntry | null | undefined,
-  { to }: ScrollRestorationContext
+  { to, from }: ScrollRestorationContext
 ): void {
   const position = saved?.default
-  let options: ScrollToOptions = position || { left: 0, top: 0 }
   let element: Element | null | undefined
 
-  if (position?.el) {
+  if (!position) {
+    if (to.hash) {
+      // TODO(v6): temporary, the experimental router encodes the hash but the
+      // stable one decodes it. This code is simplified in v6
+      const id = to.hash.slice(1)
+      element = document.getElementById(id)
+      try {
+        element ||= document.getElementById(decodeURIComponent(id))
+      } catch {}
+    }
+    if (element) element.scrollIntoView()
+    // the document loads at the top: keep where the user scrolled
+    else if (from !== START_LOCATION_NORMALIZED)
+      window.scrollTo({ left: 0, top: 0, behavior: 'instant' })
+    return
+  }
+
+  let options: ScrollToOptions = { behavior: 'instant', ...position }
+
+  if (position.el) {
     const { el } = position
     element = el.startsWith('#')
       ? document.getElementById(el.slice(1))
@@ -301,24 +326,14 @@ export function SCROLL_RESTORATION_RESTORE_DEFAULT(
       __DEV__ && diagnostics.VUE_ROUTER_R0042({ el })
       return
     }
-  } else if (!position && to.hash) {
-    // TODO(v6): temporary, the experimental router encodes the hash but the
-    // stable one decodes it. This code is simplified in v6
-    const id = to.hash.slice(1)
-    element = document.getElementById(id)
-    try {
-      element ||= document.getElementById(decodeURIComponent(id))
-    } catch {}
-  }
 
-  if (element) {
     const docRect = document.documentElement.getBoundingClientRect()
     const elRect = element.getBoundingClientRect()
 
     options = {
-      behavior: position?.behavior,
-      left: elRect.left - docRect.left - (position?.left || 0),
-      top: elRect.top - docRect.top - (position?.top || 0),
+      behavior: options.behavior,
+      left: elRect.left - docRect.left - (position.left || 0),
+      top: elRect.top - docRect.top - (position.top || 0),
     }
   }
 
@@ -579,7 +594,8 @@ function ScrollRestorationClient(
     if (!failure) {
       setEntry(to)
       context = {
-        from,
+        // nothing is displayed before mount, e.g. a replace before `app.mount()`
+        from: app._container ? from : START_LOCATION_NORMALIZED,
         navigationType: traversing ? 'traverse' : 'push',
       }
     }
