@@ -163,6 +163,7 @@ export function createNavigationHistory(
   window.addEventListener('pagehide', onPageHide)
 
   return {
+    base,
     get location() {
       return currentLocation
     },
