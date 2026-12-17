@@ -394,6 +394,12 @@ class _TreeNodeValueBase {
     this._resetOverrides()
   }
 
+  deleteOverride(filePath: string) {
+    if (this._overrides.delete(filePath)) {
+      this._resetOverrides()
+    }
+  }
+
   /**
    * Remove all overrides for a given key.
    *

@@ -123,10 +123,12 @@ export function generateRouteRecord({
 }): string {
   const isMatchable = node.isMatchable()
 
-  // we want to skip adding routes that add no options (components, meta, props, etc)
-  // that simplifies the generated tree
+  // Children inherit meta and query matchers from componentless parents.
   const shouldSkipNode =
-    !isMatchable && !Object.keys(node.meta).length && !node.hasComponents
+    !isMatchable &&
+    !Object.keys(node.meta).length &&
+    !node.value.queryParams.length &&
+    !node.hasComponents
 
   let varName: string | null = null
   let recordDeclaration = ''
@@ -352,6 +354,11 @@ function generatePathCode(
   return `path: ${generatePathMatcher(node, importsMap, paramParsersMap)},`
 }
 
+// A parent kept for its meta or query matchers can lack a path.
+function hasOwnPathMatcher(node: TreeNode): boolean {
+  return node.isMatchable() || !node.name
+}
+
 /**
  * Generates the `path` property of a route record for the static resolver.
  */
@@ -368,16 +375,16 @@ export function generateRouteRecordPath({
   parentVar?: string | null | undefined
   parentNode?: TreeNode | null | undefined
 }) {
-  if (!node.isMatchable() && node.name) {
-    return ''
-  }
+  if (!hasOwnPathMatcher(node)) return ''
 
-  // reuse the parent path matcher if it's exactly the same
-  // this allows defining index pages and letting the router
-  // recognize them by just checking the recorde.path === record.parent.path
-  // it's used for active route matching
-  // Compare against parentNode (which corresponds to parentVar) instead of node.parent
-  if (parentVar && parentNode && node.regexp === parentNode.regexp) {
+  // Index pages share their parent's matcher for active link checks.
+  // When intermediate nodes are skipped, parentVar can refer to an ancestor.
+  if (
+    parentVar &&
+    parentNode &&
+    hasOwnPathMatcher(parentNode) &&
+    node.regexp === parentNode.regexp
+  ) {
     return `path: ${parentVar}.path,`
   }
 

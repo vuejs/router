@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createRootTreeNode, type TreeNode } from '../core/tree'
+import { createRootTreeNode, RouteTree, type TreeNode } from '../core/tree'
 import { resolveOptions } from '../options'
 import {
   generateRouteResolver,
@@ -1312,6 +1312,85 @@ describe('generateRouteResolver', () => {
       "
     `)
   })
+
+  it('gives the index page its own matcher when removing a layout with meta', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    const parent = tree.insert('users/_parent', 'users/_parent.vue')
+    tree.insert('users/index', 'users/index.vue')
+    parent.value.addEditOverride({ meta: { requiresAuth: true } })
+    tree.removeChild('users/_parent.vue')
+
+    const resolver = generateRouteResolver(
+      tree.root,
+      DEFAULT_OPTIONS,
+      new ImportsMap(),
+      new Map()
+    )
+
+    expect(resolver).toContain('"requiresAuth": true')
+    expect(resolver).toContain("path: new MatcherPatternPathStatic('/users')")
+    expect(resolver).not.toContain('path: __route_0.path')
+  })
+
+  it('keeps parent query edits after removing the layout and its meta', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    const parent = tree.insert('users/_parent', 'users/_parent.vue')
+    tree.insert('users/index', 'users/index.vue')
+    parent.setCustomRouteBlock('users/_parent.vue', { meta: { layout: true } })
+    parent.value.addEditOverride({
+      params: { query: { tab: { required: true } } },
+    })
+    tree.removeChild('users/_parent.vue')
+
+    const resolver = generateRouteResolver(
+      tree.root,
+      DEFAULT_OPTIONS,
+      new ImportsMap(),
+      new Map()
+    )
+
+    expect(resolver).toMatchInlineSnapshot(`
+      "
+      const __route_0 = normalizeRouteRecord({
+        /* (internal) name: '/users' */
+        query: [
+          new MatcherPatternQueryParam('tab', 'tab', 'value', {}, undefined, true)
+        ],
+      })
+      const __route_1 = normalizeRouteRecord({
+        name: '/users/',
+        path: new MatcherPatternPathStatic('/users'),
+        components: {
+          'default': () => import('users/index.vue')
+        },
+        parent: __route_0,
+      })
+
+      export const resolver = createFixedResolver([
+        __route_1,  // /users
+      ])
+      "
+    `)
+  })
+
+  it.each([false, ''] as const)(
+    'shares the matcher of a componentless parent with name %j',
+    name => {
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
+      const parent = tree.insert('users/index', 'users/index.vue').parent!
+      parent.value.addEditOverride({ name, meta: { requiresAuth: true } })
+
+      const resolver = generateRouteResolver(
+        tree,
+        DEFAULT_OPTIONS,
+        new ImportsMap(),
+        new Map()
+      )
+
+      expect(resolver).toContain("path: new MatcherPatternPathStatic('/users')")
+      expect(resolver).toContain('path: __route_0.path')
+    }
+  )
 
   it('includes meta in route records with components', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)

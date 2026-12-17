@@ -543,6 +543,50 @@ describe('Tree', () => {
     expect(tree.children.get('index')).toBeUndefined()
   })
 
+  it('clears the overrides and definePage import of a removed named view', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const node = tree.insert('index', 'index.vue')
+    tree.insert('index@sidebar', 'index@sidebar.vue')
+    node.setCustomRouteBlock('index@sidebar.vue', { alias: ['/panel'] })
+    node.setDefinePageImport('index@sidebar.vue', true)
+
+    tree.remove('index@sidebar')
+
+    expect(node.components).toEqual({ default: 'index.vue' })
+    expect(node.alias).toEqual([])
+    expect(node.needsDefinePageImport).toBe(false)
+  })
+
+  it('keeps file overrides and definePage until the last view using the file is removed', () => {
+    const tree = createRootTreeNode(RESOLVED_OPTIONS)
+    const filePath = '/project/pages/users.vue'
+    const node = tree.insert('users', filePath)
+    tree.insert('users@aside', filePath)
+    tree.insert('users/index', 'users/index.vue')
+    node.setCustomRouteBlock(filePath, {
+      name: 'members',
+      path: '/members',
+      props: true,
+      meta: { requiresAuth: true },
+    })
+    node.setDefinePageImport(filePath, true)
+
+    tree.remove('users@aside')
+
+    expect(node.components).toEqual({ default: filePath })
+    expect(node.name).toBe('members')
+    expect(node.path).toBe('/members')
+    expect(node.props).toEqual({ default: true })
+    expect(node.meta).toEqual({ requiresAuth: true })
+    expect(node.needsDefinePageImport).toBe(true)
+
+    tree.remove('users')
+
+    expect(node.components).toEqual({})
+    expect(node.value.overrides).toEqual({})
+    expect(node.needsDefinePageImport).toBe(false)
+  })
+
   it('can remove itself from the tree', () => {
     const tree = createRootTreeNode(RESOLVED_OPTIONS)
     tree
@@ -2244,6 +2288,46 @@ describe('Tree', () => {
       expect(admin.children.has('dashboard')).toBe(true)
     })
 
+    it('clears the overrides and definePage import of a removed _parent', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const node = tree.insert('users/_parent', 'users/_parent.vue')
+      tree.insert('users/index', 'users/index.vue')
+      node.setCustomRouteBlock('users/_parent.vue', { path: '/members' })
+      node.setDefinePageImport('users/_parent.vue', true)
+
+      tree.remove('users/_parent')
+
+      expect(node.path).toBe('/users')
+      expect(node.name).toBe('/users')
+      expect(node.needsDefinePageImport).toBe(false)
+    })
+
+    it('restores the route name only after removing the last _parent view', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const node = tree.insert('users/_parent', 'users/_parent.vue')
+      tree.insert('users/_parent@sidebar', 'users/_parent@sidebar.vue')
+      tree.insert('users/index', 'users/index.vue')
+
+      tree.remove('users/_parent')
+      expect(node.components).toEqual({ sidebar: 'users/_parent@sidebar.vue' })
+      expect(node.name).toBe(false)
+
+      tree.remove('users/_parent@sidebar')
+      expect(node.name).toBe('/users')
+    })
+
+    it('keeps the active view when removing its same-name counterpart', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const users = tree.insert('users', 'users.vue')
+      const admin = tree.insert('admin/_parent', 'admin/_parent.vue')
+
+      tree.remove('users/_parent')
+      tree.remove('admin')
+
+      expect(users.components).toEqual({ default: 'users.vue' })
+      expect(admin.components).toEqual({ default: 'admin/_parent.vue' })
+    })
+
     it('removes folder when _parent and all children removed', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)
       tree.insert('admin/_parent', 'admin/_parent.vue')
@@ -2549,6 +2633,145 @@ describe('createRouteTree', () => {
       '/users/:id'
     )
   })
+  describe('removeChild', () => {
+    it.each([
+      ['users', 'users@aside', 'users.vue'],
+      ['users@aside', 'users', 'users.vue'],
+      ['users/_parent', 'users/_parent@aside', 'users/_parent.vue'],
+    ])('removes both %s and %s for one file', (first, second, filePath) => {
+      const tree = createRouteTree()
+      const node = tree.insert(first, filePath)
+      tree.insert('users@sidebar', 'users@sidebar.vue')
+      tree.insert(second, filePath)
+      node.setCustomRouteBlock(filePath, { meta: { shared: true } })
+      node.setCustomRouteBlock('users@sidebar.vue', { meta: { sidebar: true } })
+      node.setDefinePageImport(filePath, true)
+      expect(node.components).toEqual({
+        default: filePath,
+        aside: filePath,
+        sidebar: 'users@sidebar.vue',
+      })
+
+      tree.removeChild(filePath)
+
+      expect(tree.getChild(filePath)).toBeUndefined()
+      expect(node.components).toEqual({ sidebar: 'users@sidebar.vue' })
+      expect(node._parentViews.size).toBe(0)
+      expect(node.name).toBe('/users')
+      expect(node.meta).toEqual({ sidebar: true })
+      expect(node.needsDefinePageImport).toBe(false)
+    })
+
+    it('keeps the other views and extendRoute edits when removing a named view', () => {
+      const tree = createRouteTree()
+      const node = tree.insert('index', 'index.vue')
+      tree.insert('index@sidebar', 'index@sidebar.vue')
+      node.setCustomRouteBlock('index.vue', {
+        meta: { title: 'Home' },
+        alias: ['/home'],
+        props: false,
+      })
+      node.setCustomRouteBlock('index@sidebar.vue', {
+        meta: { sidebar: true },
+        alias: ['/panel'],
+        path: '/panel/:id',
+        name: 'panel',
+        props: true,
+        params: { query: { tab: {} } },
+      })
+      node.setDefinePageImport('index.vue', true)
+      node.setDefinePageImport('index@sidebar.vue', true)
+      node.value.addEditOverride({ meta: { requiresAuth: true } })
+      node.value.setEditOverride('alias', ['/start'])
+      expect(node.params.map(p => p.paramName)).toEqual(['id', 'tab'])
+      expect(node.props).toEqual({ default: false, sidebar: true })
+
+      tree.removeChild('index@sidebar.vue')
+
+      expect(node.components).toEqual({ default: 'index.vue' })
+      expect(node.value.overrides).toEqual({
+        meta: { title: 'Home', requiresAuth: true },
+        alias: ['/home', '/start'],
+        props: false,
+      })
+      expect(node.params).toEqual([])
+      expect(node.props).toEqual({ default: false })
+      expect(node.fileNeedsDefinePageImport('index@sidebar.vue')).toBe(false)
+      expect(node.needsDefinePageImport).toBe(true)
+    })
+
+    it('keeps edits to path params when removing another view', () => {
+      const tree = createRouteTree()
+      const node = tree.insert('users/[id]', 'users/[id].vue')
+      tree.insert('users/[id]@aside', 'users/[id]@aside.vue')
+      node.setCustomRouteBlock('users/[id]@aside.vue', {
+        params: { query: { tab: {} } },
+      })
+      const route = new EditableTreeNode(node)
+      const id = route.params[0]!
+      id.paramName = 'userId'
+      id.parser = 'int'
+      id.re = '\\d+'
+
+      tree.removeChild('users/[id]@aside.vue')
+
+      expect(node.queryParams).toEqual([])
+      const edited = route.params[0]!
+      expect(edited.parser).toBe('int')
+      expect(edited.re).toBe('\\d+')
+      expect(edited.paramName).toBe('userId')
+    })
+
+    it('makes a route matchable after renaming _parent.vue to a sibling file', () => {
+      const tree = createRouteTree()
+      const node = tree.insert('users/_parent', 'users/_parent.vue')
+      tree.insert('users/index', 'users/index.vue')
+      node.setCustomRouteBlock('users/_parent.vue', { meta: { layout: true } })
+      expect(node.name).toBe(false)
+
+      tree.removeChild('users/_parent.vue')
+      const users = tree.insert('users', 'users.vue')
+
+      expect(users).toBe(node)
+      expect(users.name).toBe('/users')
+      expect(users.isMatchable()).toBe(true)
+      expect(users.meta).toEqual({})
+    })
+
+    it('keeps the parent anonymous until the last _parent view is removed', () => {
+      const tree = createRouteTree()
+      const node = tree.insert('users/_parent', 'users/_parent.vue')
+      tree.insert('users/_parent@sidebar', 'users/_parent@sidebar.vue')
+      tree.insert('users/index', 'users/index.vue')
+      node.setCustomRouteBlock('users/_parent.vue', { meta: { layout: true } })
+      node.setCustomRouteBlock('users/_parent@sidebar.vue', {
+        meta: { sidebar: true },
+      })
+
+      tree.removeChild('users/_parent.vue')
+      expect(node.name).toBe(false)
+      expect(node.meta).toEqual({ sidebar: true })
+
+      tree.removeChild('users/_parent@sidebar.vue')
+      expect(node.name).toBe('/users')
+      expect(node.meta).toEqual({})
+    })
+
+    it('drops the overrides of a file replaced by _parent in the same view', () => {
+      const tree = createRouteTree()
+      const node = tree.insert('nested', 'nested.vue')
+      node.setCustomRouteBlock('nested.vue', { name: 'Nested' })
+      tree.insert('nested/_parent', 'nested/_parent.vue')
+      node.setCustomRouteBlock('nested/_parent.vue', { meta: { layout: true } })
+
+      tree.removeChild('nested.vue')
+
+      expect(node.components).toEqual({ default: 'nested/_parent.vue' })
+      expect(node.name).toBe(false)
+      expect(node.meta).toEqual({ layout: true })
+    })
+  })
+
   describe('props', () => {
     it('reads the props of the file of each view', () => {
       const tree = createRouteTree()

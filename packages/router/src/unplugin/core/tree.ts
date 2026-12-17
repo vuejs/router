@@ -301,6 +301,17 @@ export class TreeNode {
     this._parentViews.clear()
   }
 
+  private removeComponent(viewName: string) {
+    const filePath = this.value.components.get(viewName)
+    if (filePath != null) {
+      this.value.components.delete(viewName)
+      if (!Array.from(this.value.components.values()).includes(filePath)) {
+        this.setDefinePageImport(filePath, false)
+        this.value.deleteOverride(filePath)
+      }
+    }
+  }
+
   /**
    * Remove a route from the tree. The path shouldn't start with a `/` but it can be a nested one. e.g. `foo/bar`.
    * The `path` should be relative to the page folder.
@@ -313,8 +324,12 @@ export class TreeNode {
 
     // nested/_parent.vue is stored in the nested/ node
     if (segment === '_parent' && !tail) {
-      this.value.components.delete(viewName)
-      this._parentViews.delete(viewName)
+      if (this._parentViews.delete(viewName)) {
+        this.removeComponent(viewName)
+        if (this._parentViews.size === 0) {
+          this.value.deleteOverride(CONVENTION_OVERRIDE_NAME)
+        }
+      }
       return
     }
 
@@ -327,17 +342,11 @@ export class TreeNode {
 
     if (tail) {
       child.remove(tail)
-      // if the child doesn't create any route
-      if (child.children.size === 0 && child.value.components.size === 0) {
-        this.children.delete(segment)
-      }
-    } else {
-      // it can only be component because we only listen for removed files, not folders
-      child.value.components.delete(viewName)
-      // this is the file we wanted to remove
-      if (child.children.size === 0 && child.value.components.size === 0) {
-        this.children.delete(segment)
-      }
+    } else if (!child._parentViews.has(viewName)) {
+      child.removeComponent(viewName)
+    }
+    if (child.children.size === 0 && child.value.components.size === 0) {
+      this.children.delete(segment)
     }
   }
 
@@ -759,10 +768,13 @@ export class RouteTree {
         if (componentPath === filePath) {
           components.delete(viewName)
           node._parentViews.delete(viewName)
-          break
         }
       }
 
+      if (node._parentViews.size === 0) {
+        node.value.deleteOverride(CONVENTION_OVERRIDE_NAME)
+      }
+      node.value.deleteOverride(filePath)
       node.setDefinePageImport(filePath, false)
       this.files.delete(filePath)
 

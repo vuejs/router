@@ -25,7 +25,7 @@ import {
 import type { MatcherQueryParamsValue } from './matchers/matcher-pattern'
 import * as experimental from '../index'
 import type { createFixedResolver } from './resolver-fixed'
-import { createRouteTree } from '../../unplugin/core/tree'
+import { createRouteTree, RouteTree } from '../../unplugin/core/tree'
 import { EditableTreeNode } from '../../unplugin/core/extendRoutes'
 import { extractDefinePageInfo } from '../../unplugin/core/definePage'
 import {
@@ -563,6 +563,81 @@ definePage({
     })
   })
 })
+
+it.each(['fixed', 'dynamic'] as const)(
+  'resolves an index page after removing its layout with the %s resolver',
+  type => {
+    const options = resolveOptions({ resolver: type })
+    const tree = new RouteTree(options)
+    const parent = tree.insert('users/_parent', 'users/_parent.vue')
+    tree.insert('users/index', 'users/index.vue')
+    parent.value.addEditOverride({ meta: { requiresAuth: true } })
+    tree.removeChild('users/_parent.vue')
+
+    const code = generateRouteResolver(
+      tree.root,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const scope = {
+      createFixedResolver: experimental.createFixedResolver,
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathStatic,
+    }
+    const resolver = new Function(...Object.keys(scope), code)(
+      ...Object.values(scope)
+    ) as ReturnType<typeof createFixedResolver>
+
+    const expected = {
+      name: '/users/',
+      fullPath: '/users',
+      matched: [{ meta: { requiresAuth: true } }, { name: '/users/' }],
+    }
+    expect(resolver.resolve('/users')).toMatchObject(expected)
+    expect(resolver.resolve({ name: '/users/', params: {} })).toMatchObject(
+      expected
+    )
+  }
+)
+
+it.each(['fixed', 'dynamic'] as const)(
+  'keeps a required parent query after removing the layout with the %s resolver',
+  type => {
+    const options = resolveOptions({ resolver: type })
+    const tree = new RouteTree(options)
+    const parent = tree.insert('users/_parent', 'users/_parent.vue')
+    tree.insert('users/index', 'users/index.vue')
+    parent.setCustomRouteBlock('users/_parent.vue', { meta: { layout: true } })
+    new EditableTreeNode(parent).addParams({
+      query: { tab: { required: true } },
+    })
+    tree.removeChild('users/_parent.vue')
+
+    const code = generateRouteResolver(
+      tree.root,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const scope = {
+      createFixedResolver: experimental.createFixedResolver,
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathStatic,
+      MatcherPatternQueryParam,
+    }
+    const resolver = new Function(...Object.keys(scope), code)(
+      ...Object.values(scope)
+    ) as ReturnType<typeof createFixedResolver>
+
+    const named = { name: '/users/', params: { tab: 'x' } }
+    expect(resolver.resolve('/users').matched).toEqual([])
+    expect(resolver.resolve('/users?tab=x')).toMatchObject(named)
+    expect(resolver.resolve(named).fullPath).toBe('/users?tab=x')
+  }
+)
 
 describe('generated dynamic resolver', () => {
   it('matches added string paths like the generated ones', () => {
