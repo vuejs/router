@@ -155,7 +155,14 @@ export interface RouterHistory {
  */
 export type EXPERIMENTAL_RouterHistory = Pick<
   RouterHistory,
-  'location' | 'push' | 'replace' | 'go' | 'listen' | 'createHref' | 'destroy'
+  | 'base'
+  | 'location'
+  | 'push'
+  | 'replace'
+  | 'go'
+  | 'listen'
+  | 'createHref'
+  | 'destroy'
 >
 
 // Generic utils
