@@ -211,6 +211,27 @@ describe('compileStringPathMatcher', () => {
       }).code
     ).toBe(`new MatcherPatternPathStatic('/about/')`)
   })
+
+  it('takes the parsers of the params of parsersFrom by name', () => {
+    const node = createRouteTree().insert(
+      'users/[id=int]/[when=my-date]',
+      'users/[id=int]/[when=my-date].vue'
+    )
+    const { code, imports, paramParsers } = compileStringPathMatcher(
+      '/people/:when/:id/:other',
+      {
+        parsersFrom: node,
+        paramParsers: new Map([
+          ['my-date', { filePath: '/app/params/my-date.ts' }],
+        ]),
+      }
+    )
+    expect(code).toContain('when: [_normalized_PARAM_PARSER__myDate]')
+    expect(code).toContain('id: [PARAM_PARSER_INT]')
+    expect(code).toContain('other: [/* no parser */]')
+    expect(imports).toEqual(['MatcherPatternPathDynamic', 'PARAM_PARSER_INT'])
+    expect(paramParsers).toEqual(['my-date'])
+  })
 })
 
 describe('comparePathScore', () => {
