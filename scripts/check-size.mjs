@@ -62,6 +62,10 @@ async function checkFileSize(filePath) {
       ),
       path.resolve(
         __dirname,
+        '../packages/router/size-checks/dist/webRouter_scroll_restoration.js'
+      ),
+      path.resolve(
+        __dirname,
         '../packages/router/size-checks/dist/webRouter_vapor.js'
       ),
       path.resolve(
