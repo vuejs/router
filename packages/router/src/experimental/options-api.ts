@@ -44,9 +44,8 @@ const routerApps = new WeakMap<EXPERIMENTAL_Router, Set<App>>()
 
 /**
  * Adds the Options API of the router to an app that uses the experimental
- * router: `$router`, `$route`, and the `beforeRouteEnter()`,
- * `beforeRouteUpdate()`, and `beforeRouteLeave()` options of route
- * components.
+ * router: the `beforeRouteEnter()`, `beforeRouteUpdate()`, and
+ * `beforeRouteLeave()` options of route components.
  *
  * @example
  * ```ts
@@ -65,13 +64,6 @@ export function OptionsApiPlugin(
     if (__DEV__) diagnostics.VUE_ROUTER_R0134()
     return
   }
-
-  // replaces the warning getters of the router
-  // TODO: in v6, the router no longer defines them: assign them directly
-  Object.defineProperties(app.config.globalProperties, {
-    $router: { enumerable: true, value: router },
-    $route: { enumerable: true, get: () => router.currentRoute.value },
-  })
 
   let apps = routerApps.get(router)
   if (!apps) {

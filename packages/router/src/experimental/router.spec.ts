@@ -30,7 +30,14 @@
  * - ✅ Param validation/casting (works differently)
  */
 
-import { computed, effectScope } from 'vue'
+import {
+  computed,
+  createApp,
+  defineComponent,
+  effectScope,
+  h,
+  nextTick,
+} from 'vue'
 import type { RouteComponent } from '../types'
 import {
   experimental_createRouter,
@@ -339,6 +346,27 @@ describe('Experimental Router', () => {
     const resolver = createFixedResolver(experimentalRoutes)
     const router = experimental_createRouter({ history, resolver })
     expect(router.currentRoute.value).toEqual(START_LOCATION_NORMALIZED)
+  })
+
+  it('exposes $router and $route on the app and in components', async () => {
+    const { router } = await newRouter()
+    const Page = defineComponent({
+      render(this: any) {
+        return h('p', `${this.$route.fullPath} ${!!this.$router.push}`)
+      },
+    })
+    const app = createApp(Page)
+    const root = document.createElement('div')
+    app.use(router)
+    app.mount(root)
+    expect(app.config.globalProperties.$router).toBe(router)
+    expect(app.config.globalProperties.$route).toBe(router.currentRoute.value)
+    expect(root.textContent).toBe('/ true')
+
+    await router.push('/foo')
+    await nextTick()
+    expect(app.config.globalProperties.$route.fullPath).toBe('/foo')
+    expect(root.textContent).toBe('/foo true')
   })
 
   it('calls history.push with router.push', async () => {

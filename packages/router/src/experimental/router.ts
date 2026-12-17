@@ -7,7 +7,7 @@ import {
   type NavigationFailure,
 } from '../errors'
 import type { ShallowRef } from 'vue'
-import { nextTick, shallowRef, warn, type App } from 'vue'
+import { nextTick, shallowRef, unref, warn, type App } from 'vue'
 import {
   NavigationType,
   type HistoryState,
@@ -1329,8 +1329,6 @@ export function experimental_createRouter(
 
   let started: boolean | undefined
   const installedApps = new Set<App>()
-  // TODO: remove in v6 with the $router and $route getters
-  let warnedOptionsApi: boolean | undefined
 
   const router: EXPERIMENTAL_Router = {
     currentRoute,
@@ -1391,31 +1389,12 @@ export function experimental_createRouter(
         currentRoute as unknown as ShallowRef<ClassicLocation>
       )
 
-      // TODO: remove in v6, only to ease the migration from the classic router.
-      // The OptionsApiPlugin can be installed before the router, in which case
-      // it already defines $router and $route: keep them.
-      const installedRouter: unknown = app.config.globalProperties.$router
-      if (installedRouter !== router) {
-        // Overridden by the OptionsApiPlugin
-        const warnOptionsApi = () => {
-          if (__DEV__ && !warnedOptionsApi) {
-            warnedOptionsApi = true
-            diagnostics.VUE_ROUTER_R0135()
-          }
-        }
-        Object.defineProperties(app.config.globalProperties, {
-          $router: {
-            enumerable: true,
-            configurable: true,
-            get: () => (warnOptionsApi(), router),
-          },
-          $route: {
-            enumerable: true,
-            configurable: true,
-            get: () => (warnOptionsApi(), currentRoute.value),
-          },
-        })
-      }
+      // @ts-expect-error: $router is typed with the classic router
+      app.config.globalProperties.$router = router
+      Object.defineProperty(app.config.globalProperties, '$route', {
+        enumerable: true,
+        get: () => unref(currentRoute),
+      })
 
       installedApps.add(app)
       app.onUnmount(() => {

@@ -116,6 +116,21 @@ describe('Router conditional via TypesConfig', () => {
   })
 })
 
+describe('Instance types', () => {
+  it('follows the augmented router in $router and $route', () => {
+    defineComponent({
+      methods: {
+        check() {
+          expectTypeOf(this.$router).toEqualTypeOf<EXPERIMENTAL_Router>()
+          expectTypeOf(this.$route.matched[0]!.path).toEqualTypeOf<
+            MatcherPatternPath | undefined
+          >()
+        },
+      },
+    })
+  })
+})
+
 describe('optional path params', () => {
   const router = useRouter()
 
