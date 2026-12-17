@@ -60,7 +60,8 @@ export function OptionsApiPlugin(
   { router }: OptionsApiPluginOptions
 ) {
   // without the Options API, Vue ignores mixins and options
-  if (!__FEATURE_OPTIONS_API__) {
+  // there is no bundler to define __VUE_OPTIONS_API__ in Node
+  if (!(typeof __VUE_OPTIONS_API__ === 'undefined' || __VUE_OPTIONS_API__)) {
     if (__DEV__) diagnostics.VUE_ROUTER_R0134()
     return
   }
