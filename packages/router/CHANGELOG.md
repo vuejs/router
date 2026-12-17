@@ -1,3 +1,10 @@
+## [5.7.4](https://github.com/vuejs/router/compare/v5.7.3...v5.7.4) (2026-12-17)
+
+### Bug Fixes
+
+- **types:** support TS 7 AST in the content mapper typed router ([#3054](https://github.com/vuejs/router/issues/3054)) ([40669e0](https://github.com/vuejs/router/commit/40669e0618ef7d6295a7561fb06fe9f012d58b2d))
+- **volar:** use ts.idText for identifiers in vue-tsc ([4c1f1fb](https://github.com/vuejs/router/commit/4c1f1fbd5bc9dd82cbdbf473e770450f1a7de234))
+
 ## [5.7.3](https://github.com/vuejs/router/compare/v5.7.2...v5.7.3) (2026-12-17)
 
 ### Bug Fixes
