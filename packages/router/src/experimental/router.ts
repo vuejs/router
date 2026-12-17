@@ -13,10 +13,7 @@ import {
   type HistoryState,
   type EXPERIMENTAL_RouterHistory,
 } from '../history/common'
-// `stringifyQuery` is only read by the classic router, so it is typed after
-// the classic query, whose values can also be scalars
-import { stringifyQuery as originalStringifyQuery } from '../query'
-import type { experimental_parseQuery } from './query'
+import { stringifyQuery } from '../query'
 import type { Router } from '../router'
 import {
   type _ScrollPositionNormalized,
@@ -148,13 +145,6 @@ export interface EXPERIMENTAL_RouterOptions_Base extends PathParserOptions {
    * [migration guide](https://router.vuejs.org/experimental/scroll-restoration.html#migrating-from-scrollbehavior).
    */
   scrollBehavior?: RouterScrollBehavior
-
-  /**
-   * Custom implementation to stringify a query object. Should not prepend a leading `?`.
-   * {@link parseQuery} counterpart to handle query parsing.
-   */
-
-  stringifyQuery?: typeof originalStringifyQuery
 }
 
 /**
@@ -430,15 +420,6 @@ export interface EXPERIMENTAL_RouterOptions extends EXPERIMENTAL_RouterOptions_B
   resolver: EXPERIMENTAL_RouterResolver
 
   /**
-   * Custom implementation to parse a query. Every value must be an array.
-   *
-   * @deprecated this option is ignored in favor of using a custom resolver
-   * that handles query parsing and adds a `$query` property to the params. See
-   * the [TODO: migration guide](https://router.vuejs.org/experimental/query-parsing.html#migrating-from-parsequery-and-stringifyquery).
-   */
-  parseQuery?: typeof experimental_parseQuery
-
-  /**
    * Computes the class of {@link RouterLink}. It receives the active state of
    * the link (`0` is inactive, `1` is active, `2` is exact active), the
    * resolved target, and the current route. The `linkClass` prop of a link
@@ -675,14 +656,7 @@ export interface EXPERIMENTAL_Router
 export function experimental_createRouter(
   options: EXPERIMENTAL_RouterOptions
 ): EXPERIMENTAL_Router {
-  let {
-    resolver,
-    // TODO: document that a custom parsing can be handled with a custom param that parses the whole query
-    // and adds a $query property to the params added at the root record, parent of all records
-    // parseQuery = originalParseQuery,
-    stringifyQuery = originalStringifyQuery,
-    history: routerHistory,
-  } = options
+  let { resolver, history: routerHistory } = options
 
   const beforeGuards = useCallbacks<EXPERIMENTAL_NavigationGuard>()
   const beforeResolveGuards = useCallbacks<EXPERIMENTAL_NavigationGuard>()

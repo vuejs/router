@@ -97,21 +97,22 @@ describe('experimental_createRouter', () => {
     })
   })
 
-  describe('parseQuery', () => {
-    it('accepts the experimental parseQuery', () => {
+  describe('query codecs', () => {
+    it('rejects parseQuery', () => {
       experimental_createRouter({
         history: createMemoryHistory(),
         resolver: createFixedResolver([]),
-        parseQuery: experimental_parseQuery,
+        // @ts-expect-error: the experimental router always parses queries itself
+        parseQuery: _search => ({}),
       })
     })
 
-    it('rejects the classic parseQuery', () => {
+    it('rejects stringifyQuery', () => {
       experimental_createRouter({
         history: createMemoryHistory(),
         resolver: createFixedResolver([]),
-        // @ts-expect-error: values are arrays
-        parseQuery,
+        // @ts-expect-error: the experimental router always stringifies queries itself
+        stringifyQuery: _query => '',
       })
     })
   })

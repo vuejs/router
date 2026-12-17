@@ -402,15 +402,9 @@ describe('Experimental Router', () => {
     expect(history.replace).toHaveBeenCalledTimes(1)
   })
 
-  it.skip('allows to customize parseQuery', async () => {})
-
-  it.skip('allows to customize stringifyQuery', async () => {})
-
   it('creates an empty query with no query', async () => {
-    const stringifyQuery = vi.fn(_ => '')
-    const { router } = await newRouter({ stringifyQuery })
+    const { router } = await newRouter()
     const to = router.resolve({ path: '/', hash: '#a' })
-    expect(stringifyQuery).not.toHaveBeenCalled()
     expect(to.query).toEqual({})
   })
 
