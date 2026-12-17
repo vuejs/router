@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mockWarn } from '../../../__tests__/vitest-mock-warn'
 import { createRootTreeNode, type TreeNode } from '../../unplugin/core/tree'
 import { ImportsMap } from '../../unplugin/core/utils'
@@ -7,7 +7,10 @@ import {
   generateRouteRecordPath,
   generateRouteResolver,
 } from '../../unplugin/codegen/generateRouteResolver'
-import { createDynamicResolver } from './resolver-dynamic'
+import {
+  createDynamicResolver,
+  type EXPERIMENTAL_ResolverDynamic,
+} from './resolver-dynamic'
 import { normalizeRouteRecord } from '../router'
 import {
   MatcherPatternPathDynamic,
@@ -566,63 +569,77 @@ definePage({
 })
 
 describe('generated resolver module', () => {
-  function evaluateModule(code: string) {
-    const body = code
-      .replace(/^import .*$/gm, '')
-      .replaceAll('import.meta.hot', 'undefined')
-      .replaceAll('export ', '')
-    return new Function(
-      ...Object.keys(experimental),
-      `${body}\nreturn resolver`
-    )(...Object.values(experimental)) as ReturnType<
-      typeof createDynamicResolver
-    >
+  interface HotContext {
+    data: Record<string, unknown>
+    accept(
+      callback: (mod: { resolver: EXPERIMENTAL_ResolverDynamic }) => void
+    ): void
+    invalidate(message: string): void
   }
 
-  it('resolves the routes of an edited route tree', () => {
+  /**
+   * Evaluates a generated resolver module like Vite does.
+   */
+  function loadModule(code: string, hot: HotContext) {
+    const body = code
+      .replace(/^import .*$/gm, '')
+      .replaceAll('import.meta.hot', '__hot')
+      .replaceAll('export ', '')
+    return new Function(
+      '__hot',
+      ...Object.keys(experimental),
+      `${body}\nreturn resolver`
+    )(hot, ...Object.values(experimental)) as EXPERIMENTAL_ResolverDynamic
+  }
+
+  it('keeps the routes added at runtime on hot updates', () => {
     const tree = createRouteTree()
-    tree.insert('index', '/pages/index.vue')
-    const user = new EditableTreeNode(
-      tree.insert('users/[id]', '/pages/users/[id].vue')
-    )
-    user.addAlias(['/u/:id'])
-    user.name = 'user'
-
-    const resolver = evaluateModule(
-      generateResolverModule(tree, { resolver: 'dynamic' })
-    )
-    resolver.addRoute({ name: 'added', path: '/added', components: {} })
-
-    expect(resolver.resolve('/u/2')).toMatchObject({
-      name: 'user',
-      params: { id: '2' },
+    tree.insert('about', '/pages/about.vue')
+    const code = generateResolverModule(tree, { resolver: 'dynamic' })
+    const router = {
+      currentRoute: { value: { path: '/', query: {}, hash: '' } },
+      _hmrReplaceResolver: vi.fn(),
+      replace: vi.fn(),
+    }
+    let accept!: Parameters<HotContext['accept']>[0]
+    const data = { router }
+    const resolver = loadModule(code, {
+      data,
+      accept: cb => (accept = cb),
+      invalidate() {},
     })
-    expect(resolver.resolve('/users/1').name).toBe('user')
-    expect(resolver.resolve('/added').name).toBe('added')
-  })
-
-  it('creates a resolver for each app from the generated records', () => {
-    const tree = createRouteTree({ caseSensitive: true })
-    new EditableTreeNode(
-      tree.insert('users/[id]', '/pages/users/[id].vue')
-    ).addAlias(['/u/:id'])
-    const resolver = evaluateModule(generateResolverModule(tree))
-
-    const first = createDynamicResolver(resolver.getRoutes(), {
-      caseSensitive: true,
+    const about = resolver.getRoute('/about')!
+    const alias = resolver.addRoute({
+      name: about.name,
+      path: '/about-alias',
+      components: {},
+      aliasOf: about,
     })
-    const second = createDynamicResolver(resolver.getRoutes(), {
-      caseSensitive: true,
+    const child = resolver.addRoute({
+      name: 'about-child',
+      path: '/about-child',
+      components: {},
+      parent: about,
     })
-    first.addRoute({ name: 'added', path: '/added', components: {} })
 
-    expect(second.resolve('/u/2')).toMatchObject({
-      name: '/users/[id]',
-      params: { id: '2' },
+    // Vite evaluates the new module and calls the old module's accept callback
+    const newResolver = loadModule(code, {
+      data,
+      accept() {},
+      invalidate() {},
     })
-    expect(first.resolve('/added').name).toBe('added')
-    expect(second.resolve('/added').name).not.toBe('added')
-    expect(second.resolve('/U/2').name).not.toBe('/users/[id]')
+    accept({ resolver: newResolver })
+
+    expect(router._hmrReplaceResolver).toHaveBeenCalledWith(newResolver)
+    expect(newResolver.resolve('/about-child').name).toBe('about-child')
+    expect(newResolver.resolve('/about-alias').name).toBe('/about')
+    expect(child.parent).toBe(newResolver.getRoute('/about'))
+    expect(alias.aliasOf).toBe(newResolver.getRoute('/about'))
+    // removeRoute() also removes the records whose parent or aliasOf chain
+    // includes it
+    newResolver.removeRoute('/about')
+    expect(newResolver.getRoutes()).not.toContain(alias)
+    expect(newResolver.getRoutes()).not.toContain(child)
   })
 })
 

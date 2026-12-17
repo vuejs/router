@@ -54,6 +54,20 @@ describe('createDynamicResolver', () => {
     expect(resolver.resolve('/search?q=vue').params).toEqual({ q: 'vue' })
   })
 
+  it('shares the records of a resolver without sharing its added routes', () => {
+    const source = createDynamicResolver([
+      { name: 'home', path: '/', components },
+    ])
+    const first = createDynamicResolver(source.getRoutes())
+    const second = createDynamicResolver(source.getRoutes())
+    first.addRoute({ name: 'added', path: '/added', components })
+
+    expect(second.resolve('/').name).toBe('home')
+    expect(first.resolve('/added').name).toBe('added')
+    expect(second.resolve('/added').name).not.toBe('added')
+    expect(source.resolve('/added').name).not.toBe('added')
+  })
+
   it('adds and removes routes', () => {
     const resolver = createDynamicResolver()
     const about = resolver.addRoute({
