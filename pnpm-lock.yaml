@@ -423,9 +423,6 @@ importers:
       mlly:
         specifier: ^1.8.2
         version: 1.8.2
-      muggle-string:
-        specifier: ^1.0.6
-        version: 1.0.6
       nostics:
         specifier: ^1.4.0
         version: 1.4.0
@@ -499,6 +496,9 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      muggle-string:
+        specifier: ^1.0.6
+        version: 1.0.6
       pinia:
         specifier: ^4.1.0
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.6.0-rc.18(typescript@6.0.3))

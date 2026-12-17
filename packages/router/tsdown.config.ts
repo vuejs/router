@@ -230,7 +230,7 @@ const volar = {
   },
   deps: {
     // these are part of volar core
-    neverBundle: ['@vue/language-core', 'muggle-string', 'pathe'],
+    neverBundle: ['@vue/language-core', 'pathe'],
   },
   // Use VueCodegenPlugin from the installed mapper for TypeScript 7.
   dts: { entry: 'src/volar/entries/*.ts' },

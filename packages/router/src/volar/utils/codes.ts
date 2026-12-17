@@ -1,5 +1,4 @@
 import type { Code } from '@vue/language-core'
-import { createSourceRewrite } from 'muggle-string'
 
 export function toString(codes: Code[]): string {
   return codes.map(code => (typeof code === 'string' ? code : code[0])).join('')
@@ -18,26 +17,29 @@ export function replaceSourceRange(
       typeof code === 'string' ||
       code[1] !== source ||
       start < code[2] ||
-      end > code[2] + code[0].length
+      end > code[2] + code[0].length ||
+      start > end
     ) {
       continue
     }
 
-    const rewrite = createSourceRewrite({ content: code[0] })
-    rewrite.replace(start - code[2], end - code[2], text)
+    const relStart = start - code[2]
+    const relEnd = end - code[2]
     const replacement: Code[] = []
-    rewrite.render(0, code[0].length, piece => {
-      replacement.push(
-        typeof piece === 'string'
-          ? piece
-          : [
-              code[0].slice(piece.start, piece.end),
-              code[1],
-              code[2] + piece.start,
-              code[3],
-            ]
-      )
-    })
+    if (relStart > 0) {
+      replacement.push([code[0].slice(0, relStart), code[1], code[2], code[3]])
+    }
+    if (text) {
+      replacement.push(text)
+    }
+    if (relEnd < code[0].length) {
+      replacement.push([
+        code[0].slice(relEnd),
+        code[1],
+        code[2] + relEnd,
+        code[3],
+      ])
+    }
     codes.splice(i, 1, ...replacement)
     return true
   }
