@@ -148,7 +148,6 @@
   },
   "dependencies": {
     "@vue-macros/common": "^3.1.4",
-    "@vue/devtools-api": "^8.2.1",
     "ast-walker-scope": "^0.10.0",
     "chokidar": "^6.0.0",
     "confbox": "^0.3.2",
@@ -176,6 +175,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/compiler-sfc": "^3.6.0-rc.18",
+    "@vue/devtools-api": "^8.2.1",
     "@vue/language-core": "^3.4.1",
     "@vue/server-renderer": "^3.6.0-rc.18",
     "@vue/test-utils": "^2.6.0",
@@ -193,6 +193,7 @@
   "peerDependencies": {
     "@pinia/colada": "^2.0.2",
     "@vue/compiler-sfc": "^3.5.34 || ^3.6.0-0 || ^4.0.0-0",
+    "@vue/devtools-api": "^8.2.1",
     "pinia": "^3.0.4 || ^4.0.2",
     "vite": "^7.3.0 || ^8.0.0",
     "vue": "^3.5.34 || ^3.6.0-0 || ^4.0.0-0"

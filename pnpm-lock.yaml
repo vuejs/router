@@ -402,9 +402,6 @@ importers:
       '@vue-macros/common':
         specifier: ^3.1.4
         version: 3.1.4(vue@3.6.0-rc.18(typescript@6.0.3))
-      '@vue/devtools-api':
-        specifier: ^8.2.1
-        version: 8.2.1
       ast-walker-scope:
         specifier: ^0.10.0
         version: 0.10.0
@@ -481,6 +478,9 @@ importers:
       '@vue/compiler-sfc':
         specifier: ^3.6.0-rc.18
         version: 3.6.0-rc.18
+      '@vue/devtools-api':
+        specifier: ^8.2.1
+        version: 8.2.1
       '@vue/language-core':
         specifier: ^3.4.1
         version: 3.4.1
