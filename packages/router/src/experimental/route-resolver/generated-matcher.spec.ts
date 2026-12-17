@@ -733,6 +733,8 @@ describe('generated aliases', () => {
       'normalizeRouteRecord',
       'MatcherPatternPathDynamic',
       'MatcherPatternPathStatic',
+      'MatcherPatternQueryParam',
+      'MatcherPatternHashParam',
       'PARAM_PARSER_INT',
       code
     )(
@@ -740,6 +742,8 @@ describe('generated aliases', () => {
       normalizeRouteRecord,
       MatcherPatternPathDynamic,
       MatcherPatternPathStatic,
+      MatcherPatternQueryParam,
+      MatcherPatternHashParam,
       PARAM_PARSER_INT
     ) as ReturnType<typeof createFixedResolver>
     const { matched, params } = resolver.resolve(path)
@@ -821,6 +825,26 @@ describe('generated aliases', () => {
     route.params[0]!.parser = 'int'
 
     expect(resolve(tree, '/people/1').params).toEqual({ id: 1 })
+  })
+
+  it('keeps the query and hash params in aliases', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree.insert('users', 'users.vue').setCustomRouteBlock('users.vue', {
+      alias: ['/people'],
+      params: { query: { page: 'int' } },
+    })
+    tree
+      .insert('users/[id]', 'users/[id].vue')
+      .setCustomRouteBlock('users/[id].vue', {
+        alias: [':id/profile'],
+        params: { hash: { section: 'int' } },
+      })
+
+    expect(resolve(tree, '/people/1/profile?page=2#3').params).toEqual({
+      id: '1',
+      page: 2,
+      section: 3,
+    })
   })
 })
 
