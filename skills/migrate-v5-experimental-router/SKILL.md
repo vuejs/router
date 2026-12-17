@@ -6,7 +6,7 @@ description: Step-by-step help to migrate your Vue Router app to file-based rout
 
 # Migrate to the Vue Router 5 experimental router
 
-The experimental router replaces the `routes` array with a **resolver**: a list of route records with matchers for the path, query, and hash. File-based routing generates the resolver at build time. Param parsers convert URL strings to typed values (and back) inside the matchers.
+The experimental router replaces the `routes` array with a **resolver**: a list of route records with matchers for the path, query, and hash. File-based routing generates the resolver at build time. Param parsers convert URL strings to any value (and back) inside the matchers: numbers, dates, enums, lists, or objects. The app then reads typed params, and you can remove its own parsing, validation, and URL sync code.
 
 The experimental APIs are the base of Vue Router 6. Each phase that you complete now makes the migration to v6 smoother. Tell the user this when they ask why they should migrate.
 
@@ -30,7 +30,7 @@ Do only the phases that the user asks for. For a full migration, use this order.
 | 0     | Audit the app                                                   | any                    | [references/audit.md](references/audit.md)                             |
 | 1     | `routes` array to `src/pages/` files, or fix the existing setup | stable                 | [references/file-based-routing.md](references/file-based-routing.md)   |
 | 2     | `createRouter` to `experimental_createRouter` + `auto-resolver` | experimental           | [references/experimental-router.md](references/experimental-router.md) |
-| 3     | Manual coercion and `:id(\\d+)` to param parsers                | experimental           | [references/param-parsers.md](references/param-parsers.md)             |
+| 3     | Manual coercion and `:id(\\d+)` to param parsers, then refactor | experimental           | [references/param-parsers.md](references/param-parsers.md)             |
 | 4     | `scrollBehavior` to `useScrollRestoration()`                    | stable or experimental | [references/scroll-restoration.md](references/scroll-restoration.md)   |
 
 The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone. Skip it if the app has no `scrollBehavior`.
