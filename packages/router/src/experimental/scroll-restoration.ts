@@ -302,7 +302,12 @@ export function SCROLL_RESTORATION_RESTORE_DEFAULT(
       return
     }
   } else if (!position && to.hash) {
-    element = document.getElementById(to.hash.slice(1))
+    // TODO(v6): temporary decode of the encoded hash, this code is simplified in v6
+    let id = to.hash.slice(1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {}
+    element = document.getElementById(id)
   }
 
   if (element) {

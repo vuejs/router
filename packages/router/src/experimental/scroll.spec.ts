@@ -103,6 +103,20 @@ describe('scroll', () => {
     })
 
     it.each([
+      ['#details', 'details'],
+      ['#%C3%A9t%C3%A9', 'été'],
+      ['#%E0', '%E0'],
+    ])('scrolls to the target of the hash %s', (hash, id) => {
+      document.body.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`)
+      vi.spyOn(
+        document.getElementById(id)!,
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(0, 180))
+      restore(null, { ...traverse, to: { ...START, hash } })
+      expect(window.scrollY).toBe(180)
+    })
+
+    it.each([
       ['#not-found', 'VUE_ROUTER_R0042'],
       ['.not-found', 'VUE_ROUTER_R0042'],
       ['#text .container', 'VUE_ROUTER_R0040'],
