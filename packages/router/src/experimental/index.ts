@@ -191,6 +191,7 @@ export {
   parseEncodedURL as _parseEncodedURL,
   experimental_stringifyURL as _stringifyURL,
 } from './location'
+export { getLinkActiveState as _getLinkActiveState } from './RouterLink'
 export {
   experimental_parseQuery as _parseQuery,
   experimental_normalizeQuery as _normalizeQuery,

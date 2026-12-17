@@ -173,6 +173,7 @@ export {
   parseURL as _parseURL,
   stripBase as _stripBase,
   stringifyURL as _stringifyURL,
+  isSameRouteRecord as _isSameRouteRecord,
 } from './location'
 export { shouldHandleLinkClick as _shouldHandleLinkClick } from './RouterLink'
 
