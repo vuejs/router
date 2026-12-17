@@ -455,6 +455,29 @@ describe('Experimental Router', () => {
     })
   })
 
+  it('reports the route name when a component is a Promise', async () => {
+    const userRecord = normalizeRouteRecord({
+      name: 'user',
+      path: new MatcherPatternPathDynamic(/^\/users\/([^/]+?)$/i, { id: [] }, [
+        'users',
+        1,
+      ]),
+      components: {
+        // simulates import('./User.vue')
+        default: Promise.resolve(components.Foo) as any,
+      },
+    })
+    const router = experimental_createRouter({
+      history: createMemoryHistory(),
+      resolver: createFixedResolver([userRecord]),
+    })
+
+    await router.push('/users/1')
+
+    expect('VUE_ROUTER_R0028').toHaveBeenWarned()
+    expect('route "user"').toHaveBeenWarned()
+  })
+
   it('can do initial navigation to /', async () => {
     const homeRecord = normalizeRouteRecord({
       name: 'home',
