@@ -675,10 +675,17 @@ describe('Experimental Router', () => {
     expect(router.currentRoute.value.query).toEqual({ q: ['2'] })
   })
 
-  it('warns when a raw query value is not an array', async () => {
+  it('warns once per location with non array query values', async () => {
     const { router } = await newRouter()
     await router.push({ path: '/', query: { a: '1', b: 2 } })
     expect(router.currentRoute.value.query).toEqual({ a: ['1'], b: ['2'] })
+    expect('VUE_ROUTER_D0002').toHaveBeenWarnedTimes(1)
+  })
+
+  it('warns once per resolve() call with non array query values', async () => {
+    const { router } = await newRouter()
+    router.resolve({ path: '/', query: { a: '1', b: '2' } })
+    router.resolve({ path: '/', query: { a: '1', b: '2' } })
     expect('VUE_ROUTER_D0002').toHaveBeenWarnedTimes(2)
   })
 

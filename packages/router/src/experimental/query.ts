@@ -115,10 +115,16 @@ export function experimental_normalizeQuery(
  * @param query - raw query passed by the user
  */
 export function warnNonArrayQueryValues(query: LocationQueryRaw | undefined) {
+  let values: { key: string; value: string }[] | undefined
+
   for (const key in query) {
     const value = query[key]
     if (value != null && !isArray(value)) {
-      diagnostics.VUE_ROUTER_D0002({ key, value: JSON.stringify(value) })
+      ;(values ??= []).push({ key, value: JSON.stringify(value) })
     }
   }
+
+  // warn once per location so a query with several non array values only
+  // reports once
+  if (values) diagnostics.VUE_ROUTER_D0002({ values })
 }

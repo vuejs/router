@@ -84,10 +84,14 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     },
     // --- experimental/route-resolver/resolver-fixed.ts ---
     VUE_ROUTER_D0002: {
-      why: (p: { key: string; value: string }) =>
-        `The query value of "${p.key}" is not an array (${p.value}). Non array query values are deprecated in the experimental router.`,
-      fix: (p: { key: string; value: string }) =>
-        `Wrap the value in an array: \`{ ${JSON.stringify(p.key)}: [${p.value}] }\`. Use undefined to remove the key.`,
+      why: (p: { values: { key: string; value: string }[] }) =>
+        `Non array query values are deprecated in the experimental router: ${p.values
+          .map(({ key, value }) => `"${key}" (${value})`)
+          .join(', ')}.`,
+      fix: (p: { values: { key: string; value: string }[] }) =>
+        `Wrap each value in an array: \`{ ${p.values
+          .map(({ key, value }) => `${JSON.stringify(key)}: [${value}]`)
+          .join(', ')} }\`. Use undefined to remove the key.`,
     },
     // experimental/RouterLink.ts
     VUE_ROUTER_D0003: {
