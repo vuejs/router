@@ -98,8 +98,10 @@ export type LinkActiveState = 0 | 1 | 2
  * records and the current params include its params. It is exact active if
  * that record is the last one and the params are the same. A link to an index
  * child is active through its parent.
+ *
+ * @internal Exposed for integrations (e.g. Nuxt). Not covered by semver.
  */
-const getLinkActiveState = (
+export const getLinkActiveState = (
   target: RouteLocation,
   current: RouteLocationNormalizedLoaded
 ): LinkActiveState => {
@@ -119,6 +121,9 @@ const getLinkActiveState = (
   ) {
     i = indexOfRecord(currentMatched, parent)
   }
+  // includesParams and isSameRouteLocationParams compare differently (e.g.
+  // `'1'` vs `['1']`) but the resolver parses params from the built URL, so
+  // both sides always have the same shape
   return i < 0 || !includesParams(current.params, target.params)
     ? 0
     : i === currentMatched.length - 1 &&

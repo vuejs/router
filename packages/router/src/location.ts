@@ -174,6 +174,7 @@ export function isSameRouteLocation(
  *
  * @param a - first {@link RouteRecord}
  * @param b - second {@link RouteRecord}
+ * @internal Exposed for integrations (e.g. Nuxt). Not covered by semver.
  */
 export function isSameRouteRecord(a: RouteRecord, b: RouteRecord): boolean {
   // since the original record has an undefined value for aliasOf
