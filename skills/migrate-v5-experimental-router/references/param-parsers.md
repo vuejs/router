@@ -34,10 +34,23 @@ Without this option, the route map has only path params, as strings. Query param
 | ---------------------------------------------- | ---------------------------------------------------------------------------- |
 | `:id(\\d+)` + `Number(route.params.id)`        | `users/[id=int].vue`, `route.params.id` is a number                          |
 | a custom regexp that the parser does not cover | `definePage({ params: { path: { id: { parser: 'int', re: /\d{1,6}/ } } } })` |
+| a regexp that matches `/`, such as `:rest(.+)` | a splat param with a parser, `[...rest=nonempty].vue` (see below)            |
 | `beforeEach` guard that rejects bad values     | parser `get` that calls `miss()`                                             |
 | `new Date(route.params.date)` in the component | `src/params/date.ts` + `[date=date].vue`                                     |
 
 Navigate with typed values: `router.push({ name: '/users/[id=int]', params: { id: 42 } })`.
+
+A splat param (`[...rest].vue`) ignores `re` (`B0023`) and matches an empty value. A non-splat param with `re: /.+/` matches `/`, but `set` encodes it: links change from `/a/b` to `/a%2Fb`. To keep `/` and reject an empty value, use a splat param with a parser:
+
+```ts
+// src/params/nonempty.ts, used as [...rest=nonempty].vue
+import { defineParamParser, miss } from 'vue-router/experimental'
+
+export const parser = defineParamParser<string>({
+  get: value => value || miss(),
+  set: value => value,
+})
+```
 
 ## 3. Migrate query reads
 
@@ -71,7 +84,7 @@ Keys that need no parsing can stay in `route.query`. Read them with `String(rout
 The route map types the params of each route, path, query, and hash params together. Use these types and remove the old casts. The type check then shows the code to fix.
 
 - **In a page:** `useRoute()` is typed for that page by the `sfc-typed-router` Volar plugin.
-- **In other components:** `useRoute('/search')` narrows the type to that route and its children. It does not check the route at runtime: use it only in components that this route renders.
+- **In other components:** `useRoute('/search')` narrows the type to that route and its children. It does not check the route at runtime: use it only in components that this route renders. For a composable that several routes use, give a union of names: `useRoute<'/a' | '/b'>()`. Each of these routes must declare the params that the composable reads. It does not check the route at runtime either, and the type check does not see a new route that uses the composable: add its name to the union.
 - **As props:** `definePage({ props: true })` passes the params as props and adds them to the `defineProps()` type. Prefer this for components that are also used outside the router.
 - **In navigation:** `router.push()` and `<RouterLink :to>` with a `name` check the params against the route map: `{ name: '/users/[id=int]', params: { id: 42 } }`.
 - **In guards:** `to.name` narrows `to.params`: `if (to.name === '/users/[id=int]') to.params.id // number`.
@@ -84,6 +97,8 @@ Use the URL state items from the audit. Show the user the list of refactors befo
 ### Keep the URL format
 
 Bookmarks, shared links, search engines, and analytics use the current URLs. A parser changes how the code reads the URL, not the URL. Write `set` so that it gives the same URL as the old code.
+
+Before the refactor, write down the `href` of each kind of link that the app creates, in all builds. After the refactor, compare them. Prefer a unit test: `router.resolve(location).fullPath` equals the old string. When you replace URL strings built by hand with named locations, the router encoding replaces the old one, with no warning. For example, a non-splat param encodes `/` as `%2F`, and the query keeps `[` and `]` that `encodeURIComponent()` encoded. See [URL encoding](https://router.vuejs.org/experimental/encoding.md).
 
 To change the URL format (for example `?tags=a,b` to `?tags=a&tags=b`), ask the user first. Then make `get` accept the old and the new format, and make `set` write only the new format. Old links continue to work, and the app creates only new links. Use `defineParamParserRaw()` when `get` must read more than one input shape.
 

@@ -12,8 +12,9 @@ Follow [Getting started](https://router.vuejs.org/file-based-routing.md). Check 
 
 - `VueRouter()` comes before `Vue()` in the bundler plugins.
 - Set `caseSensitive: false` to keep the matching of the stable router. Without this option the build warns `B0030`.
-- If the project has more than one Vite config, give the same options to each `VueRouter()` call. They write the same route map.
-- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`). They need `vue-tsc` 3. If the project does not have them, recommend them to the user: `sfc-typed-router` types `useRoute()` in each page with the params of that page. Set `compilerOptions.rootDir` (or the `rootDir` plugin option), or `sfc-typed-router` warns and types each page as all routes.
+- If the project has more than one Vite config (or a Vitest config, see [tests.md](tests.md)), give the same options to each `VueRouter()` call. They write the same route map. Export one options object and import it in each config.
+- Relative paths in the options (`routesFolder`, `dts`, `exclude`) resolve from `root`, which is `process.cwd()` by default. If a tool runs from another directory (for example Vitest `projects` from the monorepo root), set `root: fileURLToPath(new URL('.', import.meta.url))` in the shared options.
+- Put `dts` in a directory that `tsconfig` includes, and add the Volar plugins (`sfc-route-blocks`, `sfc-typed-router`). They need `vue-tsc` 3. If the project does not have them, recommend them to the user: `sfc-typed-router` types `useRoute()` in each page with the params of that page. Set `compilerOptions.rootDir`, or `sfc-typed-router` warns and types each page as all routes. If `compilerOptions.rootDir` gives `TS6059` (for example `paths` to a sibling package), set the plugin option instead: `{ "name": "vue-router/volar/sfc-typed-router", "options": { "rootDir": "." } }` in `vueCompilerOptions.plugins`. A relative plugin `rootDir` resolves from the directory where `vue-tsc` or the IDE runs, not from the `tsconfig` directory. Tell the user.
 - Use the generated routes:
 
 ```ts
@@ -48,6 +49,7 @@ Use the route map from the audit. Move each component to `src/pages/`:
 | layout without a URL segment                  | `(admin)/_parent.vue` + `(admin)/dashboard.vue` |
 | layout for all pages (`setupLayouts()`)       | `(default)/_parent.vue` + pages in `(default)/` |
 | named view `aux`                              | `index@aux.vue`                                 |
+| one component on several routes               | one page per route (see notes)                  |
 
 Notes:
 
@@ -57,6 +59,7 @@ Notes:
 - To put the routes of another `routesFolder` inside a group layout, add the group to its prefix: `{ src: 'src/stacks', path: '(default)/stacks/' }`. The URLs do not change.
 - Prefer `users/_parent.vue` to a sibling `users.vue`: a route from `_parent.vue` has no name, so nobody can navigate to an empty layout. Do not create both (`B0032`).
 - The default name is the file path, with its groups: `/users/[id]`, `/(admin)/dashboard`. To keep the old names, use `definePage({ name: 'user' })`. Or keep the generated names and fix the `push({ name })` calls: TypeScript shows them.
+- When several records use the same component, often with a `props` function, move the component outside `pages/`. Each page reads its own typed params and passes props to the shared component. Use `definePage({ props })` when the props come from params with no other logic.
 - To keep a custom regexp such as `:id(\\d+)`, use `definePage({ path: '/users/:id(\\d+)' })`. In phase 3 you can replace it with a param parser.
 
 ## 3. Move route options into the pages

@@ -62,8 +62,8 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
 
 After each phase, use the scripts and test tools of the project:
 
-1. Start the dev server. For file-based routing, make sure that the plugin writes the route map `.d.ts`. If the plugin option `watch` is `false`, or `CI` is set, restart the dev server after you add, move, or rename pages.
+1. Start the dev server. For file-based routing, make sure that the plugin writes the route map `.d.ts`. Restart the dev server after you change the plugin options (for example `paramParsers`). If the plugin option `watch` is `false`, or `CI` is set, also restart it after you add, move, or rename pages.
 2. Run the type check (`vue-tsc --noEmit` or the project script).
-3. Run the related unit and e2e tests.
+3. Run the related unit and e2e tests. Tests and stories that create a router change with the app router: see [references/tests.md](references/tests.md).
 4. Open the changed routes. Test dynamic params, unknown URLs, redirects, and back/forward. For scroll changes, test capture and restore.
 5. Read the browser console and the build output. Fix the warnings and errors that the migration causes. See [references/diagnostics.md](references/diagnostics.md).

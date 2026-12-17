@@ -15,7 +15,7 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | Area              | Search for                                                                                                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Router options    | `createRouter`, `scrollBehavior`, `parseQuery`, `stringifyQuery`, `strict`, `sensitive`, `linkActiveClass`, `linkExactActiveClass`                                                                                       |
-| Dynamic routing   | `addRoute`, `removeRoute`, `clearRoutes`, `setupLayouts`, changes to the routes array                                                                                                                                    |
+| Dynamic routing   | `addRoute`, `removeRoute`, `clearRoutes`, `setupLayouts`, changes to the routes array, routes that depend on a build flag (`import.meta.env`, `define`)                                                                  |
 | Record options    | `beforeEnter`, `props`, `alias`, `redirect`, `children`                                                                                                                                                                  |
 | Param patterns    | custom regexps such as `:id(\\d+)`; `Number()`, `parseInt()`, or type casts on `route.params`                                                                                                                            |
 | Options API       | `beforeRouteEnter`, `beforeRouteUpdate`, `beforeRouteLeave` options, also in mixins and `defineOptions()`                                                                                                                |
@@ -29,6 +29,7 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | Query reads       | `route.query` and `$route.query`                                                                                                                                                                                         |
 | URL state         | `route.hash`; `JSON.parse()` or `.split()` on URL values; parsing helpers; `watch()` on `route.query`; `useRouteQuery`, `useRouteParams`, `useRouteHash` from `@vueuse/router`; URL strings built with template literals |
 | Object navigation | `push`, `replace`, `resolve`, `<RouterLink :to>` with `query` or `params` and no `name`; named locations without their params                                                                                            |
+| Tests and stories | `createRouter`, `createMemoryHistory`, and route arrays in test files; router decorators and `RouterLink` stubs in Storybook. Do not exclude test files from the other searches                                          |
 
 ## 3. Classify the findings
 
@@ -53,6 +54,7 @@ Search the app source, not `node_modules`, generated files, or build output. In 
 | `scrollBehavior`                                                          | optional, phase 4                              | [scroll-restoration.md](scroll-restoration.md)                                     |
 | `children`, `alias`, named views, `meta`, `props`                         | OK, files cover them                           | [file-based-routing.md](file-based-routing.md)                                     |
 | `$route`, `$router` in `<script setup>`                                   | optional, phase 1: `useRoute()`, `useRouter()` | [file-based-routing.md](file-based-routing.md#4-use-useroute-and-userouter)        |
+| test routers, Storybook router decorators                                 | needs change in phases 1 and 2                 | [tests.md](tests.md)                                                               |
 | `$router`, `$route` in Options API, `onBeforeRouteLeave()`, global guards | OK                                             |                                                                                    |
 
 ## 4. Make a route map
