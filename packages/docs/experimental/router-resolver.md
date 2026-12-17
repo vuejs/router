@@ -108,6 +108,60 @@ router.push({ query: { q: 'vue' } }) // [!code --]
 
 An empty array is the same as a missing key: `{ tag: [] }` and `{}` give the same location. An empty string gives a key with an empty value: `{ debug: [''] }` gives `?debug=`.
 
+## Custom query parsing
+
+The experimental router does not have the `parseQuery` and `stringifyQuery` options of the stable router. The resolver parses the query because declared query params take part in matching. A custom parser could produce values that the query params cannot read.
+
+To parse and type query values, declare them as [query params](./param-parsers.md#Query-params). The params of a parent record apply to its children, so you can declare shared query params once in a `_parent.vue` file.
+
+The router always serializes the query with the built-in format. Each value is a separate entry (`{ tag: ['a', 'b'] }` gives `?tag=a&tag=b`) and spaces are written as `+`. See [URL Encoding](./encoding.md#Query).
+
+### Nested query objects
+
+If you must keep an existing nested format such as `?filter[name]=vue` from [`qs`](https://github.com/ljharb/qs), convert between the flat `route.query` and a nested object in your app code:
+
+```ts
+import qs from 'qs'
+import type { LocationQuery, LocationQueryRaw } from 'vue-router'
+
+export function parseNestedQuery(query: LocationQuery): qs.ParsedQs {
+  const search = new URLSearchParams()
+  for (const key in query) {
+    for (const value of [query[key]].flat()) {
+      if (value != null) search.append(key, value)
+    }
+  }
+  return qs.parse(search.toString())
+}
+
+export function stringifyNestedQuery(value: object): LocationQueryRaw {
+  // no prototype: keys like `constructor` are valid query keys
+  const query: Record<string, string[]> = Object.create(null)
+  const search = new URLSearchParams(
+    qs.stringify(value, { arrayFormat: 'repeat' })
+  )
+  for (const [key, item] of search) {
+    ;(query[key] ??= []).push(item)
+  }
+  return query
+}
+```
+
+Read the nested object with a `computed()`, and use a [named location](#Navigation-and-redirects) to replace the whole query. A relative location merges the query, so it keeps the nested keys that you remove:
+
+```ts
+const route = useRoute()
+const filter = computed(() => parseNestedQuery(route.query).filter)
+
+router.push({
+  name: route.name,
+  params: route.params,
+  query: stringifyNestedQuery({ filter: { name: 'vue' } }),
+})
+```
+
+Nested keys are not typed and do not take part in matching. Prefer individual query params when you can.
+
 ## Navigation and redirects
 
 Relative locations passed to `router.push()`, `router.replace()`, `router.resolve()`, or `<RouterLink>` use the current route as their base. A relative location is a string that does not start with `/`, or an object without a `name` and without an absolute `path`:
