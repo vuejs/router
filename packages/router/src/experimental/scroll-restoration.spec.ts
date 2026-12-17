@@ -615,6 +615,35 @@ describe('useScrollRestoration', () => {
     })
   })
 
+  it('does not restore a manual parent call when a nested call owns the key', async () => {
+    const Parent = defineComponent({
+      components: { RouterView },
+      setup() {
+        return useScrollRestoration({ key: 'owned', manual: true })
+      },
+      template: '<main>Parent<RouterView /></main>',
+    })
+    const Child = defineComponent({
+      setup() {
+        // the page keeps the current position
+        useScrollRestoration({ key: 'owned', restore: () => {} })
+      },
+      template: '<section>Child</section>',
+    })
+    const { navigate, setScroll, wrapper } = await mountRouter([
+      {
+        path: '/parent',
+        component: Parent,
+        children: [{ path: 'a', component: Child }],
+      },
+    ])
+
+    await navigate('/parent/a')
+    setScroll(0, 50)
+    wrapper.findComponent(Parent).vm.scroll()
+    expect(window.scrollY).toBe(50)
+  })
+
   it('lets a pending async page own the key of its parent before capturing', async () => {
     const pending = Promise.withResolvers<void>()
     const Parent = defineComponent({

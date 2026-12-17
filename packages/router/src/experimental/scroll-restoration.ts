@@ -390,14 +390,11 @@ type ScrollRestorationOwner = [
 const SCROLL_RESTORATION_REGISTRATIONS: InjectionKey<
   [
     registrations: Map<ScrollRestorationRegistration, ScrollRestorationOwner>,
+    // noop when the registration doesn't own its key
     restore: (
       registration: ScrollRestorationRegistration,
       to?: RouteLocationNormalized
     ) => void,
-    isActive: (
-      registration: ScrollRestorationRegistration,
-      to: RouteLocationNormalized
-    ) => boolean,
     // provided again by each component with a call
     owner?: ScrollRestorationOwner,
   ]
@@ -533,6 +530,7 @@ function ScrollRestorationClient(
     registration: ScrollRestorationRegistration,
     to: RouteLocationNormalized = router.currentRoute.value
   ) {
+    if (!isActive(registration, to)) return
     let saved: ScrollRestorationSessionEntry | null | undefined
     let value: string | undefined | null
     // using the sessionStorage can fail in many ways (security, quota, etc.), so we ignore any errors
@@ -544,11 +542,7 @@ function ScrollRestorationClient(
     registration.restore(saved, { ...context, to })
   }
 
-  app.provide(SCROLL_RESTORATION_REGISTRATIONS, [
-    registrations,
-    restoreScroll,
-    isActive,
-  ])
+  app.provide(SCROLL_RESTORATION_REGISTRATIONS, [registrations, restoreScroll])
 
   function capture(route: RouteLocationNormalized = router.currentRoute.value) {
     // track for dev warnings
@@ -621,7 +615,8 @@ function ScrollRestorationClient(
  */
 export interface UseScrollRestorationReturns {
   /**
-   * Invokes the restoration of scroll. Usually combined with `manual: true`
+   * Invokes the restoration of scroll. Usually combined with `manual: true`.
+   * Does nothing when a nested call with the same key owns it.
    */
   scroll: () => void
 }
@@ -650,7 +645,7 @@ function useScrollRestorationClient<
   if (__DEV__ && !inject(SCROLL_RESTORATION_REGISTRATIONS, null)) {
     throw diagnostics.VUE_ROUTER_R0044()
   }
-  const [registrations, restore, isActive, parent] = inject(
+  const [registrations, restore, parent] = inject(
     SCROLL_RESTORATION_REGISTRATIONS
   )!
   const optionsWithDefaults = {
@@ -659,12 +654,7 @@ function useScrollRestorationClient<
   }
   const owner: ScrollRestorationOwner = [false, getCurrentScope()!, parent]
   onMounted(() => (owner[0] = true))
-  provide(SCROLL_RESTORATION_REGISTRATIONS, [
-    registrations,
-    restore,
-    isActive,
-    owner,
-  ])
+  provide(SCROLL_RESTORATION_REGISTRATIONS, [registrations, restore, owner])
 
   const add = () => registrations.set(optionsWithDefaults, owner)
   const remove = () => registrations.delete(optionsWithDefaults)
@@ -677,12 +667,7 @@ function useScrollRestorationClient<
   onScopeDispose(remove)
 
   onRouteRendered(to => {
-    if (
-      !toValue(optionsWithDefaults.manual) &&
-      isActive(optionsWithDefaults, to)
-    ) {
-      restore(optionsWithDefaults, to)
-    }
+    if (!toValue(optionsWithDefaults.manual)) restore(optionsWithDefaults, to)
   })
 
   return {
