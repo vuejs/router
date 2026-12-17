@@ -26,7 +26,7 @@ export type RouteRecordOverride = CustomRouteBlock
 export type PathSubSegment = string | TreePathParam
 
 /**
- * `definePage()` properties set at build time. See {@link TreeNodeValueBase.edits}.
+ * `definePage()` properties set at build time. See {@link _TreeNodeValueBase.edits}.
  *
  * @internal
  */

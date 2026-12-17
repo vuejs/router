@@ -964,11 +964,12 @@ definePage({ meta: ${meta} })
   nested: { a },
   list: [a],
   tpl: \`\${a}\`,
+  method() {},
   [a]: 1,
 }`)
       ).toEqual({
         meta: { title: 'Home' },
-        runtimeMetaKeys: ['fn', 'nested', 'list', 'tpl'],
+        runtimeMetaKeys: ['fn', 'nested', 'list', 'tpl', 'method'],
         hasRemainingProperties: true,
       })
     })

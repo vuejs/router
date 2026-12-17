@@ -22,6 +22,7 @@ import { walkAST } from 'ast-walker-scope'
 import { diagnostics } from '../diagnostics'
 import type { ParsedStaticImport } from 'mlly'
 import { findStaticImports, parseStaticImport } from 'mlly'
+import type { DefinePageEdits } from './treeNodeValue'
 import type {
   CustomRouteBlock,
   CustomRouteBlockPathParamOptions,
@@ -46,6 +47,7 @@ function isStaticProperty(
 ): prop is ObjectProperty {
   const key = getStaticKey(prop)
   return (
+    prop.type === 'ObjectProperty' &&
     key !== undefined &&
     (STATIC_PROPERTIES.has(key) ||
       (key === 'props' &&
@@ -98,7 +100,7 @@ function getStaticValue(node: Node): unknown {
  */
 function extractStaticEntries(obj: ObjectExpression) {
   const value: Record<string, unknown> = {}
-  const staticProps: ObjectProperty[] = []
+  const staticProps: Node[] = []
   const runtimeKeys: string[] = []
   let runtime = false
   if (obj.properties.some(prop => prop.type === 'SpreadElement')) {
@@ -108,15 +110,15 @@ function extractStaticEntries(obj: ObjectExpression) {
     const key = getStaticKey(prop)
     // `__proto__` would set the prototype
     const propValue =
-      key === undefined || key === '__proto__'
+      prop.type !== 'ObjectProperty' || key === undefined || key === '__proto__'
         ? NOT_STATIC
-        : getStaticValue((prop as ObjectProperty).value)
+        : getStaticValue(prop.value)
     if (propValue === NOT_STATIC) {
       runtime = true
       if (key !== undefined) runtimeKeys.push(key)
     } else {
       value[key!] = propValue
-      staticProps.push(prop as ObjectProperty)
+      staticProps.push(prop)
     }
   }
   return { value, staticProps, runtimeKeys, runtime }
@@ -192,10 +194,16 @@ export function definePageTransform({
   code,
   id,
   routeProps,
+  edits,
   sourcemap = true,
 }: {
   code: string
   id: string
+  /**
+   * Properties set at build time, e.g. in `extendRoute()`. They win, so their
+   * runtime values are removed. Only used with `?definePage`.
+   */
+  edits?: DefinePageEdits
   /**
    * Names of the params passed as props to the page component. Only used
    * without `?definePage`.
@@ -297,13 +305,37 @@ export function definePageTransform({
   if (routeRecord.type === 'ObjectExpression') {
     removeProperties(
       routeRecord,
-      new Set(routeRecord.properties.filter(isStaticProperty))
+      new Set(
+        routeRecord.properties.filter(prop => {
+          const key = getStaticKey(prop)
+          return (
+            isStaticProperty(prop) ||
+            (key === 'props' && edits?.props) ||
+            (key === 'meta' && edits?.meta === true)
+          )
+        })
+      )
     )
     const meta = routeRecord.properties.find(
       prop => !strippedProps.has(prop) && getStaticKey(prop) === 'meta'
-    ) as ObjectProperty | undefined
-    if (meta?.value.type === 'ObjectExpression') {
-      removeProperties(meta.value, new Set(extractStaticMeta(meta).staticProps))
+    )
+    if (
+      meta?.type === 'ObjectProperty' &&
+      meta.value.type === 'ObjectExpression'
+    ) {
+      const { staticProps } = extractStaticMeta(meta)
+      // a replaced `meta` is already removed
+      const editedKeys = (edits?.meta || []) as string[]
+      removeProperties(
+        meta.value,
+        new Set(
+          meta.value.properties.filter(
+            prop =>
+              staticProps.includes(prop) ||
+              editedKeys.includes(getStaticKey(prop)!)
+          )
+        )
+      )
     }
   }
 
@@ -672,13 +704,13 @@ export function extractDefinePageInfo(
 }
 
 /**
- * Returns the key of a `key: value` or `'key': value` property. Methods,
- * spreads, and computed keys return `undefined`.
+ * Returns the key of a `key: value`, `'key': value` or `key() {}` property.
+ * Spreads and computed keys return `undefined`.
  */
 function getStaticKey(
   prop: ObjectExpression['properties'][number]
 ): string | undefined {
-  if (prop.type !== 'ObjectProperty' || prop.computed) return undefined
+  if (prop.type === 'SpreadElement' || prop.computed) return undefined
   if (prop.key.type === 'Identifier') return prop.key.name
   if (prop.key.type === 'StringLiteral') return prop.key.value
   return undefined
