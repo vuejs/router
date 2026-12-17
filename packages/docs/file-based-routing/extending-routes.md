@@ -112,7 +112,9 @@ If you are using ESLint, you will need [to declare it as a global variable](./es
 
 The static values of `meta` are read at build time like a `<route>` block: strings, numbers, booleans, `null`, and arrays and objects of them. `extendRoute()` and `beforeWriteFiles()` can read them in [`route.meta`](#Extending-routes-in-config). Other values, e.g. an imported variable or a function, only exist at runtime: they are missing from `route.meta`, and reading them at build time warns (`VUE_ROUTER_B0039`). With a spread (`...`) in `meta`, no value is read at build time.
 
-The `meta` of a route merges in this order, the last one wins: `<route>` block, `definePage()`, then `extendRoute()` and `beforeWriteFiles()`. Values set by `extendRoute()` or `beforeWriteFiles()` are merged after the runtime `definePage()` meta, so they always win, even when the page defines them with an imported value or a spread. This merge is shallow: an edited key replaces the value from `definePage()`. Replacing `meta` with `route.meta = {}` discards the `definePage()` meta. A computed key, e.g. `[KEY]: true`, cannot be known at build time, so it only applies at runtime.
+The `meta` of a route merges in this order, the last one wins: `<route>` block, `definePage()`, then `extendRoute()` and `beforeWriteFiles()`. Values set by `extendRoute()` or `beforeWriteFiles()` are merged after the runtime `definePage()` meta, so they always win, even when the page defines them with an imported value or a spread. This merge is shallow: an edited key replaces the value from `definePage()`. Replacing `meta` with `route.meta = {}` discards the `definePage()` meta. A computed key inside `meta`, e.g. `meta: { [KEY]: true }`, cannot be known at build time, so it only applies at runtime.
+
+`definePage()` only accepts statically analyzable top-level keys. A spread (`...`) or a computed key that is not a string literal is ignored with `VUE_ROUTER_B0040`: an unknown key could provide any route property, including `meta`. Use explicit properties instead. A literal computed key, e.g. `['meta']`, is read like its static counterpart.
 
 ::: danger
 

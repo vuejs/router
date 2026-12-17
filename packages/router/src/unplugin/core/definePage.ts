@@ -58,6 +58,17 @@ function isStaticProperty(
 const NOT_STATIC = Symbol()
 
 /**
+ * Whether a top-level `definePage()` property cannot be read at build time: a
+ * spread or a computed key that is not a string literal. Such a property has
+ * an unknown key, so it is ignored with `VUE_ROUTER_B0040`.
+ */
+function isUnsupportedProperty(
+  prop: ObjectExpression['properties'][number]
+): boolean {
+  return getStaticKey(prop) === undefined
+}
+
+/**
  * Evaluates a JSON-like literal: strings, numbers, booleans, `null`, and
  * arrays and objects of them.
  */
@@ -309,7 +320,13 @@ export function definePageTransform({
       new Set(
         routeRecord.properties.filter(prop => {
           const key = getStaticKey(prop)
-          return isStaticProperty(prop) || (key === 'meta' && metaReplaced)
+          // unsupported properties are ignored at build time, so they must
+          // not apply at runtime either
+          return (
+            isStaticProperty(prop) ||
+            isUnsupportedProperty(prop) ||
+            (key === 'meta' && metaReplaced)
+          )
         })
       )
     )
@@ -646,6 +663,11 @@ export function extractDefinePageInfo(
   const routeInfo: DefinePageInfo = { hasRemainingProperties: false }
 
   for (const prop of routeRecord.properties) {
+    if (isUnsupportedProperty(prop)) {
+      diagnostics.VUE_ROUTER_B0040({ filename })
+      continue
+    }
+
     const key = getStaticKey(prop)
 
     if (prop.type === 'ObjectProperty' && key !== undefined) {
@@ -687,7 +709,7 @@ export function extractDefinePageInfo(
         routeInfo.hasRemainingProperties = true
       }
     } else {
-      // methods, spreads, and computed keys are kept at runtime
+      // methods with a static key are kept at runtime
       routeInfo.hasRemainingProperties = true
     }
   }
@@ -696,13 +718,15 @@ export function extractDefinePageInfo(
 }
 
 /**
- * Returns the key of a `key: value`, `'key': value` or `key() {}` property.
- * Spreads and computed keys return `undefined`.
+ * Returns the key of a `key: value`, `'key': value`, `['key']: value` or
+ * `key() {}` property. Spreads and computed keys that are not string literals
+ * return `undefined`.
  */
 function getStaticKey(
   prop: ObjectExpression['properties'][number]
 ): string | undefined {
-  if (prop.type === 'SpreadElement' || prop.computed) return undefined
+  if (prop.type === 'SpreadElement') return undefined
+  if (prop.computed && prop.key.type !== 'StringLiteral') return undefined
   if (prop.key.type === 'Identifier') return prop.key.name
   if (prop.key.type === 'StringLiteral') return prop.key.value
   return undefined

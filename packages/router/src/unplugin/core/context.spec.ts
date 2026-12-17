@@ -437,6 +437,28 @@ ${page(definePageArg)}`
 
         expect(route!.meta).toEqual({ only: true })
       })
+
+      it('are ignored when the top-level property is dynamic', async () => {
+        const defaults = { meta: { old: true }, redirect: '/' }
+        for (const [definePageArg, pageGlobals] of [
+          // these could provide `meta` at runtime, so they are ignored
+          [`{ ...defaults }`, { defaults }],
+          [`{ [key]: { old: true } }`, { key: 'meta' }],
+        ] as const) {
+          const [route] = await loadRoutes(
+            definePageArg,
+            route => {
+              route.meta = { only: true }
+            },
+            pageGlobals
+          )
+
+          expect(route!.meta).toEqual({ only: true })
+          // the whole unsupported property is ignored
+          expect(route!.redirect).toBeUndefined()
+          expect('VUE_ROUTER_B0040').toHaveBeenWarned()
+        }
+      })
     })
   })
 

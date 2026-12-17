@@ -302,6 +302,23 @@ ${definePageCode}
         export default { meta: { b } }"
       `)
     })
+
+    it('removes spreads and non-literal computed keys', async () => {
+      const result = (await definePageTransform({
+        code: vue`
+<script setup>
+import { defaults, b } from './lib'
+definePage({ ...defaults, [key]: { old: true }, redirect: '/', kept: b })
+</script>
+`,
+        id: 'src/pages/basic.vue?definePage&vue',
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toMatchInlineSnapshot(`
+        "import {b} from './lib'
+        export default { redirect: '/', kept: b }"
+      `)
+    })
   })
 
   it('handles definePage using a variable from setup gracefully', async () => {
@@ -1014,7 +1031,6 @@ definePage({
       'meta: { requiresAuth }',
       'meta: { ...requiresAuth }',
       'meta: requiresAuth',
-      "['meta']: { requiresAuth: true }",
       'props(to) { return to.params }',
     ])('is true with %s', property => {
       const code = vue`
@@ -1026,6 +1042,38 @@ definePage({
 `
       const result = extractDefinePageInfo(code, 'src/pages/test.vue')
       expect(result?.hasRemainingProperties).toBe(true)
+    })
+
+    it('reads literal computed keys', () => {
+      const code = vue`
+<script setup>
+definePage({
+  ['name']: 'home',
+  ['meta']: { requiresAuth: true },
+})
+</script>
+`
+      expect(extractDefinePageInfo(code, 'src/pages/test.vue')).toEqual({
+        name: 'home',
+        meta: { requiresAuth: true },
+        hasRemainingProperties: false,
+      })
+    })
+
+    it('warns and ignores dynamic top-level properties', () => {
+      const code = vue`
+<script setup>
+definePage({
+  ...defaults,
+  [key]: { old: true },
+  redirect: '/',
+})
+</script>
+`
+      expect(extractDefinePageInfo(code, 'src/pages/test.vue')).toEqual({
+        hasRemainingProperties: true,
+      })
+      expect('VUE_ROUTER_B0040').toHaveBeenWarnedTimes(2)
     })
 
     it('is false with a literal props', () => {

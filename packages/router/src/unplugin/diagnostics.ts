@@ -55,6 +55,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `route alias array must only contain string literals. Found "${p.found}" in file "${p.filename}".`,
       fix: 'Only use string literals inside the route `alias` array.',
     },
+    VUE_ROUTER_B0040: {
+      why: (p: { filename: string }) =>
+        `Unsupported dynamic property in definePage() in file "${p.filename}": spreads and non-literal computed keys are ignored.`,
+      fix: 'Use explicit static keys instead of spreads or computed keys so definePage() can be read at build time.',
+    },
     VUE_ROUTER_B0020: {
       why: (p: { filename: string }) =>
         `duplicate definePage() call in file "${p.filename}". Only the first one is used, the rest are ignored.`,
