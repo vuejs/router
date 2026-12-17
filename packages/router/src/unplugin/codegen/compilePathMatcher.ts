@@ -20,20 +20,29 @@ import type { TreeParam } from '../core/treeNodeValue'
 /**
  * Options of {@link compileStringPathMatcher}.
  */
-export interface CompileStringPathMatcherOptions extends Pick<
-  Options,
-  'caseSensitive' | 'trailingSlash'
-> {}
+export interface CompileStringPathMatcherOptions
+  extends
+    Pick<Options, 'caseSensitive' | 'trailingSlash'>,
+    CompileParamParsersOptions {
+  /**
+   * Node to take the param parsers from, by param name. The string syntax has
+   * no param parsers. Use it to compile an alias of a page and keep the param
+   * parsers of its file name, e.g. `/people/:id` for `users/[id=int]`.
+   */
+  parsersFrom?: TreeNode
+}
 
 /**
  * Options of {@link compileFilePathMatcher}.
  */
-export interface CompileFilePathMatcherOptions
-  extends CompileStringPathMatcherOptions, Pick<Options, 'pathParser'> {}
+export interface CompileFilePathMatcherOptions extends Pick<
+  Options,
+  'caseSensitive' | 'trailingSlash' | 'pathParser'
+> {}
 
 /**
- * Param parser options of {@link compileTreeNodeMatcher} and
- * {@link compileFilePathMatcher}.
+ * Param parser options of {@link compileTreeNodeMatcher},
+ * {@link compileFilePathMatcher}, and {@link compileStringPathMatcher}.
  */
 export interface CompileParamParsersOptions {
   /**
@@ -250,21 +259,31 @@ function getUsedParamParsers(
  */
 export function compileStringPathMatcher(
   path: string,
-  options: CompileStringPathMatcherOptions = {}
+  {
+    paramParsers,
+    parsersFrom,
+    ...options
+  }: CompileStringPathMatcherOptions = {}
 ): CompiledPathMatcher {
-  return compileNode(
-    createRootTreeNode(resolveOptions(options)).insertParsedPath(
-      path.replace(/^\//, '')
-    )
+  const node = createRootTreeNode(resolveOptions(options)).insertParsedPath(
+    path.replace(/^\//, '')
   )
+  const params = node.pathParams.map(
+    param =>
+      parsersFrom?.pathParams.find(p => p.paramName === param.paramName) ??
+      param
+  )
+  if (parsersFrom) warnUnknownParamParsers(parsersFrom, params, paramParsers)
+  return compileNode(node, paramParsers, params)
 }
 
 function compileNode(
   node: TreeNode,
-  paramParsers: ParamParserRegistry = new Map()
+  paramParsers: ParamParserRegistry = new Map(),
+  params = node.pathParams
 ): CompiledPathMatcher {
   const importsMap = new ImportsMap()
-  const code = generatePathMatcher(node, importsMap, paramParsers)
+  const code = generatePathMatcher(node, importsMap, paramParsers, params)
   const imports = getExperimentalImports(importsMap)
   imports.unshift(
     node.isDynamicPath
@@ -281,6 +300,6 @@ function compileNode(
       repeatable,
     })),
     score: node.score,
-    paramParsers: getUsedParamParsers(node.pathParams, paramParsers),
+    paramParsers: getUsedParamParsers(params, paramParsers),
   }
 }
