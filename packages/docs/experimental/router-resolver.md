@@ -116,46 +116,7 @@ To parse and type query values, declare them as [query params](./param-parsers.m
 
 The router always serializes the query with the built-in format. See [URL Encoding](./encoding.md#Query).
 
-### Nested query objects
-
-To store a nested object in the query, write a [param parser](./param-parsers.md#defineParamParser) that uses [`qs`](https://github.com/ljharb/qs) and keep the object in one query param:
-
-```ts
-// src/params/qs.ts
-import qs from 'qs'
-import { defineParamParser } from 'vue-router/experimental'
-
-export const parser = defineParamParser<qs.ParsedQs>({
-  get: value => qs.parse(value),
-  set: value => qs.stringify(value, { encodeValuesOnly: true }),
-})
-```
-
-`encodeValuesOnly` keeps the brackets readable in the URL. The router then encodes the `&` between the keys.
-
-Declare the param in the page:
-
-```vue
-<script setup lang="ts">
-definePage({
-  params: {
-    query: {
-      $query: { parser: 'qs', format: 'value', default: () => ({}) },
-    },
-  },
-})
-
-const route = useRoute()
-const router = useRouter()
-
-const filter = route.params.$query.filter
-
-router.push({ params: { $query: { filter: { name: 'vue' }, sort: 'asc' } } })
-// ?$query=filter[name]=vue%26sort=asc
-</script>
-```
-
-Other query keys stay in the URL. The URL format is different from the classic router with `qs` (`?filter[name]=vue`), so links that use the old format do not set `$query`.
+Nested query formats such as the one of [`qs`](https://github.com/ljharb/qs) are not supported: `?filter[name]=vue` gives a query key `filter[name]` with the value `vue`.
 
 ## Navigation and redirects
 
