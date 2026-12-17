@@ -96,7 +96,7 @@ String(route.query.debug ?? '') // ''
 String(route.query.page ?? '') // ''
 ```
 
-The same code works with the classic router, where `route.query.q` is `'vue'` or `null`. Several values are joined with commas: `['a', 'b']` gives `'a,b'`. To parse and type query values, use [param parsers](./param-parsers.md#Query-params).
+The same code works with the classic router, where `route.query.q` is `'vue'` or `null`. Several values are joined with commas: `['a', 'b']` gives `'a,b'`.
 :::
 
 When you navigate, also pass arrays. A non array value still works, but it shows a deprecation warning in development:
@@ -110,11 +110,11 @@ An empty array is the same as a missing key: `{ tag: [] }` and `{}` give the sam
 
 ## Custom query parsing
 
-The experimental router does not have the `parseQuery` and `stringifyQuery` options of the classic router. The resolver parses the query because declared query params take part in matching. A custom parser could produce values that the query params cannot read.
+The experimental router does not have the `parseQuery` and `stringifyQuery` options of the classic router. The resolver parses the query because declared query params take part in matching.
 
 To parse and type query values, declare them as [query params](./param-parsers.md#Query-params) with a [param parser](./param-parsers.md). The params of a parent record apply to its children, so you can declare shared query params once in a `_parent.vue` file.
 
-The router always serializes the query with the built-in format. Each value is a separate entry (`{ tag: ['a', 'b'] }` gives `?tag=a&tag=b`) and spaces are written as `+`. See [URL Encoding](./encoding.md#Query).
+The router always serializes the query with the built-in format. See [URL Encoding](./encoding.md#Query).
 
 ### Nested query objects
 

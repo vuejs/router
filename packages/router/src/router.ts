@@ -106,7 +106,7 @@ export interface RouterOptions extends EXPERIMENTAL_RouterOptions_Base {
 
   /**
    * Custom implementation to parse a query. See its counterpart,
-   * {@link stringifyQuery}.
+   * {@link RouterOptions.stringifyQuery}.
    *
    * @example
    * Let's say you want to use the [qs package](https://github.com/ljharb/qs)

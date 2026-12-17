@@ -97,7 +97,7 @@ describe('experimental_createRouter', () => {
     })
   })
 
-  describe('query codecs', () => {
+  describe('removed query options', () => {
     it('rejects parseQuery', () => {
       experimental_createRouter({
         history: createMemoryHistory(),
