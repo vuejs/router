@@ -96,7 +96,7 @@ String(route.query.debug ?? '') // ''
 String(route.query.page ?? '') // ''
 ```
 
-The same code works with the stable router, where `route.query.q` is `'vue'` or `null`. Several values are joined with commas: `['a', 'b']` gives `'a,b'`. To parse and type query values, use [param parsers](./param-parsers.md#Query-params).
+The same code works with the classic router, where `route.query.q` is `'vue'` or `null`. Several values are joined with commas: `['a', 'b']` gives `'a,b'`. To parse and type query values, use [param parsers](./param-parsers.md#Query-params).
 :::
 
 When you navigate, also pass arrays. A non array value still works, but it shows a deprecation warning in development:
@@ -110,57 +110,52 @@ An empty array is the same as a missing key: `{ tag: [] }` and `{}` give the sam
 
 ## Custom query parsing
 
-The experimental router does not have the `parseQuery` and `stringifyQuery` options of the stable router. The resolver parses the query because declared query params take part in matching. A custom parser could produce values that the query params cannot read.
+The experimental router does not have the `parseQuery` and `stringifyQuery` options of the classic router. The resolver parses the query because declared query params take part in matching. A custom parser could produce values that the query params cannot read.
 
-To parse and type query values, declare them as [query params](./param-parsers.md#Query-params). The params of a parent record apply to its children, so you can declare shared query params once in a `_parent.vue` file.
+To parse and type query values, declare them as [query params](./param-parsers.md#Query-params) with a [param parser](./param-parsers.md). The params of a parent record apply to its children, so you can declare shared query params once in a `_parent.vue` file.
 
 The router always serializes the query with the built-in format. Each value is a separate entry (`{ tag: ['a', 'b'] }` gives `?tag=a&tag=b`) and spaces are written as `+`. See [URL Encoding](./encoding.md#Query).
 
 ### Nested query objects
 
-If you must keep an existing nested format such as `?filter[name]=vue` from [`qs`](https://github.com/ljharb/qs), convert between the flat `route.query` and a nested object in your app code:
+To store a nested object in the query, write a [param parser](./param-parsers.md#defineParamParser) that uses [`qs`](https://github.com/ljharb/qs) and keep the object in one query param:
 
 ```ts
+// src/params/qs.ts
 import qs from 'qs'
-import type { LocationQuery, LocationQueryRaw } from 'vue-router'
+import { defineParamParser } from 'vue-router/experimental'
 
-export function parseNestedQuery(query: LocationQuery): qs.ParsedQs {
-  const search = new URLSearchParams()
-  for (const key in query) {
-    for (const value of [query[key]].flat()) {
-      if (value != null) search.append(key, value)
-    }
-  }
-  return qs.parse(search.toString())
-}
-
-export function stringifyNestedQuery(value: object): LocationQueryRaw {
-  // no prototype: keys like `constructor` are valid query keys
-  const query: Record<string, string[]> = Object.create(null)
-  const search = new URLSearchParams(
-    qs.stringify(value, { arrayFormat: 'repeat' })
-  )
-  for (const [key, item] of search) {
-    ;(query[key] ??= []).push(item)
-  }
-  return query
-}
-```
-
-Read the nested object with a `computed()`, and use a [named location](#Navigation-and-redirects) to replace the whole query. A relative location merges the query, so it keeps the nested keys that you remove:
-
-```ts
-const route = useRoute()
-const filter = computed(() => parseNestedQuery(route.query).filter)
-
-router.push({
-  name: route.name,
-  params: route.params,
-  query: stringifyNestedQuery({ filter: { name: 'vue' } }),
+export const parser = defineParamParser<qs.ParsedQs>({
+  get: value => qs.parse(value),
+  set: value => qs.stringify(value, { encodeValuesOnly: true }),
 })
 ```
 
-Nested keys are not typed and do not take part in matching. Prefer individual query params when you can.
+`encodeValuesOnly` keeps the brackets readable in the URL. The router then encodes the `&` between the keys.
+
+Declare the param in the page:
+
+```vue
+<script setup lang="ts">
+definePage({
+  params: {
+    query: {
+      $query: { parser: 'qs', format: 'value', default: () => ({}) },
+    },
+  },
+})
+
+const route = useRoute()
+const router = useRouter()
+
+const filter = route.params.$query.filter
+
+router.push({ params: { $query: { filter: { name: 'vue' }, sort: 'asc' } } })
+// ?$query=filter[name]=vue%26sort=asc
+</script>
+```
+
+Other query keys stay in the URL. The URL format is different from the classic router with `qs` (`?filter[name]=vue`), so links that use the old format do not set `$query`.
 
 ## Navigation and redirects
 

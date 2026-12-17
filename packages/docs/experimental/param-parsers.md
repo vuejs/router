@@ -10,7 +10,7 @@ Param parsers transform raw URL strings into rich JS values (and back) for **pat
 
 ## The problem (current way)
 
-In the stable router, params and query come in as `string | string[] | null`. You either:
+In the classic router, params and query come in as `string | string[] | null`. You either:
 
 - pin a regex inline: `path: '/users/:id(\\d+)'`. Still typed as `string`, no parsing.
 - coerce by hand inside the component: `const id = Number(route.params.id)`.
