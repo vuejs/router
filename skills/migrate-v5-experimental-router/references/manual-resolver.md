@@ -38,6 +38,8 @@ resolver.addRoute({
   name: 'user',
   path: '/u/:id(\\d+)',
   components: { default: () => import('./pages/User.vue') },
+  props: { default: true },
+  meta: { requiresAuth: true },
   parent: users,
   aliasOf: user,
 })
@@ -69,16 +71,16 @@ Pass the old router options as the second argument: `createDynamicResolver(recor
 
 ## Translate a stable record
 
-| Stable record                  | Experimental record                                          |
-| ------------------------------ | ------------------------------------------------------------ |
-| `component: X`                 | `components: { default: X }`                                 |
-| `children: [child]`            | `parent: <record returned by addRoute()>`, full child `path` |
-| `path: ''` child               | the parent path                                              |
-| `alias: '/b'`                  | an extra record with the same `name` and `aliasOf`           |
-| `redirect: '/x'` or `{ name }` | same. Relative redirects are not allowed (`R0008`)           |
-| `props: true`                  | `props: { default: true }`, one entry per view               |
-| `beforeEnter`                  | `meta` + `router.beforeEach()`                               |
-| record without `name`          | add a `name`, or make it a group                             |
+| Stable record                  | Experimental record                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `component: X`                 | `components: { default: X }`                                                                    |
+| `children: [child]`            | `parent: <record returned by addRoute()>`, full child `path`                                    |
+| `path: ''` child               | the parent path                                                                                 |
+| `alias: '/b'`                  | an extra record with the same `name` and `aliasOf`, repeating `meta`, `props`, and `components` |
+| `redirect: '/x'` or `{ name }` | same. Relative redirects are not allowed (`R0008`)                                              |
+| `props: true`                  | `props: { default: true }`, one entry per view                                                  |
+| `beforeEnter`                  | `meta` + `router.beforeEach()`                                                                  |
+| record without `name`          | add a `name`, or make it a group                                                                |
 
 ## `createFixedResolver()` (only when needed)
 

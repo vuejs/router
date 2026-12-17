@@ -34,13 +34,13 @@ Do this for each query key that the audit found:
 1. **Find the page that owns the key.** Declare the param in the `definePage()` of that page. If several child pages use the key, declare it in the parent (`users.vue` or `_parent.vue`): child routes inherit the query params of their parents.
 2. **Pick the options from the old code.**
 
-   | Old code                                       | `definePage({ params: { query: { ... } } })` |
-   | ---------------------------------------------- | -------------------------------------------- |
-   | `Number(route.query.page) \|\| 1`              | `page: { parser: 'int', default: 1 }`        |
-   | `route.query.q as string`                      | `q: {}`                                      |
-   | `[].concat(route.query.tag ?? [])`             | `tag: { format: 'array' }`                   |
-   | a guard that redirects when the key is missing | `token: { required: true }`                  |
-   | parsing with a library (dates, enums, JSON)    | a custom parser in `src/params/`             |
+   | Old code                                       | `definePage({ params: { query: { ... } } })`                                                                                             |
+   | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+   | `Number(route.query.page) \|\| 1`              | `page: { parser: 'int', default: 1 }`                                                                                                    |
+   | `route.query.q as string`                      | `q: {}`                                                                                                                                  |
+   | `[].concat(route.query.tag ?? [])`             | `tag: { format: 'array' }`                                                                                                               |
+   | a guard that redirects when the key is missing | `token: { required: true }` only rejects the match: no redirect, and another route (e.g. the 404) can match. Keep the guard to redirect. |
+   | parsing with a library (dates, enums, JSON)    | a custom parser in `src/params/`                                                                                                         |
 
 3. **Change the reads** from `route.query.page` to `route.params.page`, and remove the casts and coercion.
 4. **Change the writes.** A relative location keeps the current params, and a param overrides its key: `push({ query: { page: ['2'] } })` keeps the old page and warns `R0123`. Use params instead:
