@@ -16,7 +16,6 @@ import type {
   ObjectProperty,
   Program,
   Statement,
-  StringLiteral,
 } from '@babel/types'
 import { walkAST } from 'ast-walker-scope'
 import { diagnostics } from '../diagnostics'
@@ -66,6 +65,22 @@ function isUnsupportedProperty(
   prop: ObjectExpression['properties'][number]
 ): boolean {
   return getStaticKey(prop) === undefined
+}
+
+/**
+ * Removes TypeScript-only wrappers that do not change the runtime value, such as
+ * `'home' satisfies PageName` or `'/home' as const`.
+ */
+function unwrapStaticExpression(node: Node): Node {
+  while (
+    node.type === 'TSAsExpression' ||
+    node.type === 'TSSatisfiesExpression' ||
+    node.type === 'TSNonNullExpression' ||
+    node.type === 'ParenthesizedExpression'
+  ) {
+    node = node.expression
+  }
+  return node
 }
 
 /**
@@ -672,25 +687,31 @@ export function extractDefinePageInfo(
 
     if (prop.type === 'ObjectProperty' && key !== undefined) {
       if (key === 'name') {
+        const value = unwrapStaticExpression(prop.value)
         if (
-          prop.value.type !== 'StringLiteral' &&
-          (prop.value.type !== 'BooleanLiteral' || prop.value.value !== false)
+          value.type !== 'StringLiteral' &&
+          (value.type !== 'BooleanLiteral' || value.value !== false)
         ) {
           diagnostics.VUE_ROUTER_B0004({ filename })
         } else {
-          // TODO: why does TS not narrow down the type?
-          routeInfo.name = prop.value.value as string | false
+          routeInfo.name = value.value as string | false
         }
       } else if (key === 'path') {
-        if (prop.value.type !== 'StringLiteral') {
+        const value = unwrapStaticExpression(prop.value)
+        if (value.type !== 'StringLiteral') {
           diagnostics.VUE_ROUTER_B0005({ filename })
         } else {
-          routeInfo.path = prop.value.value
+          routeInfo.path = value.value
         }
       } else if (key === 'alias') {
         routeInfo.alias = extractRouteAlias(prop.value, filename)
-      } else if (key === 'props' && prop.value.type === 'BooleanLiteral') {
-        routeInfo.props = prop.value.value
+      } else if (key === 'props') {
+        const value = unwrapStaticExpression(prop.value)
+        if (value.type === 'BooleanLiteral') {
+          routeInfo.props = value.value
+        } else {
+          routeInfo.hasRemainingProperties = true
+        }
       } else if (key === 'meta') {
         const { value, runtimeKeys, runtime } = extractStaticMeta(prop)
         if (Object.keys(value).length) routeInfo.meta = value
@@ -927,6 +948,7 @@ export function extractRouteAlias(
   aliasValue: ObjectProperty['value'],
   id: string
 ): string[] | undefined {
+  aliasValue = unwrapStaticExpression(aliasValue) as typeof aliasValue
   if (
     aliasValue.type !== 'StringLiteral' &&
     aliasValue.type !== 'ArrayExpression'
@@ -935,18 +957,20 @@ export function extractRouteAlias(
   } else {
     return aliasValue.type === 'StringLiteral'
       ? [aliasValue.value]
-      : aliasValue.elements
-          .filter((node): node is StringLiteral => {
-            if (node?.type === 'StringLiteral') {
-              return true
-            }
-            diagnostics.VUE_ROUTER_B0008({
-              found: node?.type ? `"${node.type}" ` : '',
-              filename: id,
-            })
-            return false
+      : aliasValue.elements.flatMap((node): string[] => {
+          const value =
+            node && node.type !== 'SpreadElement'
+              ? unwrapStaticExpression(node)
+              : node
+          if (value?.type === 'StringLiteral') {
+            return [value.value]
+          }
+          diagnostics.VUE_ROUTER_B0008({
+            found: value?.type ? `"${value.type}" ` : '',
+            filename: id,
           })
-          .map(el => el.value)
+          return []
+        })
   }
   return undefined
 }

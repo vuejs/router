@@ -468,6 +468,51 @@ definePage({ redirect: '/second' })
     })
   })
 
+  it('extracts name and path wrapped in TypeScript expressions', () => {
+    const code = vue`
+<script setup lang="ts">
+type PageName = 'custom'
+definePage({
+  name: 'custom' satisfies PageName,
+  path: '/custom' as const,
+})
+</script>
+`
+    expect(extractDefinePageInfo(code, 'src/pages/basic.vue')).toEqual({
+      name: 'custom',
+      path: '/custom',
+      hasRemainingProperties: false,
+    })
+  })
+
+  it('extracts aliases wrapped in TypeScript expressions', () => {
+    const code = vue`
+<script setup lang="ts">
+definePage({
+  alias: ['/first' as const, '/second'] satisfies string[],
+})
+</script>
+`
+    expect(extractDefinePageInfo(code, 'src/pages/basic.vue')).toEqual({
+      alias: ['/first', '/second'],
+      hasRemainingProperties: false,
+    })
+  })
+
+  it('extracts a single alias wrapped in a TypeScript expression', () => {
+    const code = vue`
+<script setup lang="ts">
+definePage({
+  alias: ('/third' as string),
+})
+</script>
+`
+    expect(extractDefinePageInfo(code, 'src/pages/basic.vue')).toEqual({
+      alias: ['/third'],
+      hasRemainingProperties: false,
+    })
+  })
+
   it('extracts name, path, alias, and params with quoted keys', () => {
     const code = vue`
 <script setup>
@@ -1032,6 +1077,8 @@ definePage({
       'meta: { ...requiresAuth }',
       'meta: requiresAuth',
       'props(to) { return to.params }',
+      'props: to => to.params',
+      "props: { id: '1' }",
     ])('is true with %s', property => {
       const code = vue`
 <script setup>
