@@ -16,7 +16,7 @@ import type { FileWatcher, RoutesFolderOption } from '../options'
 import { resolveOptions } from '../options'
 import pathe from 'pathe'
 import fs from 'node:fs/promises'
-import { watch } from 'node:fs'
+import { renameSync, watch, writeFileSync } from 'node:fs'
 import type * as Fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -409,6 +409,34 @@ describe('RoutesFolderWatcher', () => {
 
     await fs.writeFile(newFile, '<template>New</template>', 'utf-8')
     await waitForSpy(added)
+  })
+
+  it('resumes watching after the watched root directory is replaced by a file', async () => {
+    const { watcher, srcDir } = await createWatcher({ src: 'src/pages' })
+    const first = pathe.join(srcDir, 'first.vue')
+    const second = pathe.join(srcDir, 'second.vue')
+    const addFirst = vi.fn()
+    const unlinkFirst = vi.fn()
+    const addSecond = vi.fn()
+    watcher.on('add', ctx => {
+      if (ctx.filePath === first) addFirst(ctx)
+      if (ctx.filePath === second) addSecond(ctx)
+    })
+    watcher.on('unlink', ctx => {
+      if (ctx.filePath === first) unlinkFirst(ctx)
+    })
+
+    await fs.writeFile(first, '<template>1</template>', 'utf-8')
+    await waitForSpy(addFirst)
+
+    renameSync(srcDir, `${srcDir}-old`)
+    writeFileSync(srcDir, '', 'utf-8')
+    await waitForSpy(unlinkFirst)
+
+    await fs.rm(srcDir)
+    await fs.mkdir(srcDir)
+    await fs.writeFile(second, '<template>2</template>', 'utf-8')
+    await waitForSpy(addSecond)
   })
 
   it('keeps watching a subdirectory replaced by a renamed directory', async () => {

@@ -216,7 +216,9 @@ export function createFolderWatcher(
           return
         }
         unlinkTree(rel)
-        if (isMatch(rel)) {
+        if (!rel) {
+          attach()
+        } else if (isMatch(rel)) {
           knownFiles.add(rel)
           emit('add', rel)
         }
