@@ -386,19 +386,22 @@ describe('RoutesFolderWatcher', () => {
       src: 'src/pages',
     })
     const oldFile = pathe.join(srcDir, 'old.vue')
-    await fs.writeFile(oldFile, '<template>Old</template>', 'utf-8')
-    const replacement = pathe.join(rootDir, 'replacement')
-    await fs.mkdir(replacement)
-
-    const unlinked = vi.fn()
-    const added = vi.fn()
     const newFile = pathe.join(srcDir, 'new.vue')
+    const unlinked = vi.fn()
+    const addedOld = vi.fn()
+    const added = vi.fn()
     watcher.on('unlink', ctx => {
       if (ctx.filePath === oldFile) unlinked(ctx)
     })
     watcher.on('add', ctx => {
+      if (ctx.filePath === oldFile) addedOld(ctx)
       if (ctx.filePath === newFile) added(ctx)
     })
+
+    await fs.writeFile(oldFile, '<template>Old</template>', 'utf-8')
+    await waitForSpy(addedOld)
+    const replacement = pathe.join(rootDir, 'replacement')
+    await fs.mkdir(replacement)
 
     await fs.rename(srcDir, pathe.join(rootDir, 'old-pages'))
     await fs.rename(replacement, srcDir)
