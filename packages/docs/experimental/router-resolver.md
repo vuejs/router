@@ -224,6 +224,8 @@ export default defineConfig({
 })
 ```
 
+A repeatable param like `[path]+` is not a catch-all: with `'never'`, `/users/` matches no route. Use `[...path]` to catch all paths.
+
 The router does not redirect a path that does not match. If you need a redirect, add it yourself, for example on your server.
 
 ## Passing params as props
