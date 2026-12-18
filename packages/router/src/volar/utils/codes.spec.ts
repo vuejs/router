@@ -23,4 +23,21 @@ describe('Volar code rewrites', () => {
     replaceSourceRange(codes, 'setup', 8, 8, '<Route>')
     expect(toString(codes)).toBe('useRoute()')
   })
+
+  it('handles full replacement, deletion, and invalid ranges', () => {
+    const features = { navigation: true }
+    const codes: Code[] = [['abcdef', 'setup', 10, features]]
+
+    expect(replaceSourceRange(codes, 'setup', 14, 12, 'x')).toBe(false)
+    expect(replaceSourceRange(codes, 'setup', 12, 14, '')).toBe(true)
+    expect(toString(codes)).toBe('abef')
+    expect(codes).toEqual([
+      ['ab', 'setup', 10, features],
+      ['ef', 'setup', 14, features],
+    ])
+
+    const full: Code[] = [['abc', 'setup', 0, features]]
+    expect(replaceSourceRange(full, 'setup', 0, 3, 'XYZ')).toBe(true)
+    expect(full).toEqual(['XYZ'])
+  })
 })
