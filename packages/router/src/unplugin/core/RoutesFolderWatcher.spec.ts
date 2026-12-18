@@ -501,6 +501,7 @@ describe('RoutesFolderWatcher', () => {
       await fs.mkdir(srcDir, { recursive: true })
       await fs.mkdir(staging, { recursive: true })
       await fs.mkdir(shared, { recursive: true })
+      await fs.writeFile(pathe.join(srcDir, 'index.vue'), '', 'utf-8')
       await fs.writeFile(
         pathe.join(shared, 'a.vue'),
         '<template>A</template>',
@@ -508,6 +509,7 @@ describe('RoutesFolderWatcher', () => {
       )
       await fs.symlink(shared, pathe.join(staging, 'link'))
       await fs.symlink('.', pathe.join(staging, 'loop'))
+      await fs.symlink('..', pathe.join(staging, 'parent'))
 
       const options = resolveFolderOptions(
         resolveOptions({ root: rootDir, watch: false }),
@@ -525,8 +527,7 @@ describe('RoutesFolderWatcher', () => {
 
       await fs.rename(staging, pathe.join(srcDir, 'moved'))
       await waitForSpy(linkedAdded)
-      expect(added).toContain('moved/link/a')
-      expect(added.filter(route => route.includes('loop/loop'))).toEqual([])
+      expect(added).toEqual(['moved/link/a'])
     }
   )
 

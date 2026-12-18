@@ -177,6 +177,18 @@ export function createFolderWatcher(
     }
   }
 
+  function realAncestors(rel: string): string[] | undefined {
+    const ancestors = [realpathSync(rootDir)]
+    let dir = rootDir
+    for (const segment of rel ? rel.split('/') : []) {
+      dir = resolve(dir, segment)
+      const realDir = realpathSync(dir)
+      if (ancestors.includes(realDir)) return
+      ancestors.push(realDir)
+    }
+    return ancestors
+  }
+
   function unlinkTree(rel: string) {
     const fullPath = resolve(rootDir, rel)
     if (fsWatchers.has(fullPath)) unwatch(fullPath)
@@ -219,7 +231,8 @@ export function createFolderWatcher(
           watch(rootDir, true, onEvent)
         }
         const found = new Set<string>()
-        collectFiles(fullPath, found, [realpathSync(fullPath)])
+        const ancestors = realAncestors(rel)
+        if (ancestors) collectFiles(fullPath, found, ancestors)
         const prefix = rel ? rel + '/' : ''
         for (const known of knownFiles) {
           if (known.startsWith(prefix) && !found.has(known)) {
