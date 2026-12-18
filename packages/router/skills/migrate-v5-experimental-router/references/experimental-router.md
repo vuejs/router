@@ -36,6 +36,7 @@ Router options:
 Every value in `route.query` is an array: `?q=vue` gives `['vue']`, and a missing key is `undefined`.
 
 - Reads: `route.query.q` becomes `route.query.q?.[0]`, or `String(route.query.q ?? '')`, which also works with the stable router. The item type includes `null`: where the code expects `string | undefined`, write `route.query.q?.[0] ?? undefined`.
+- `typeof route.query.q === 'string'` is now always `false`, and the type check does not report it. Replace it with `route.query.q?.[0]`.
 - Writes: `{ q: ['vue'] }`. A string still works but warns `D0002`.
 - Change one key: `router.push({ query: { q: ['vue'] } })` keeps the other keys, and `{ query: { q: undefined } }` removes only `q`. This replaces `{ query: { ...route.query, q } }`.
 - Typed or parsed values: move them to query params in phase 3 ([Migrate query reads](param-parsers.md#3-migrate-query-reads)). They go to `route.params`.
@@ -94,6 +95,8 @@ The generated resolver uses the `caseSensitive` and `trailingSlash` plugin optio
 | `strict: true`               | `trailingSlash: 'never'` (default) |
 
 The stable router matches `/users/` by default, but the default `trailingSlash: 'never'` does not. Ask the user which behavior to keep.
+
+Only splats (`[...path]`, `[[...path]]+`) ignore `trailingSlash`. A repeatable param such as `[any]+` is not a catch-all: with `'never'`, `/users/` matches no route and shows a blank page, not the 404 page. Apps use `[any]+` to keep `/` raw in the URL, but splats now keep it raw too: replace `[any]+` with a splat.
 
 ### Dynamic routing
 
