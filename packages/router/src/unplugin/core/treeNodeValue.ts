@@ -48,6 +48,7 @@ interface ResolvedParams {
   pathParams: TreePathParam[]
   queryParams: TreeQueryParam[]
   hashParams: TreeHashParam[]
+  unknownPathParamNames: string[]
 }
 
 class _TreeNodeValueBase {
@@ -180,6 +181,16 @@ class _TreeNodeValueBase {
     return this._resolveParams().pathParams
   }
 
+  /**
+   * Names declared in `params.path` that are not params of the node path.
+   * Read it after all the edits, e.g. once `extendRoute()` is done.
+   *
+   * @internal
+   */
+  get unknownPathParamNames(): string[] {
+    return this._resolveParams().unknownPathParamNames
+  }
+
   private _resolveParams(): ResolvedParams {
     if (this._resolved) return this._resolved
 
@@ -222,15 +233,14 @@ class _TreeNodeValueBase {
       })
     )
 
-    for (const paramName in declaredPathParams) {
-      if (!paramNames.has(paramName)) {
-        diagnostics.VUE_ROUTER_B0041({ paramName, segment: this.rawSegment })
-      }
-    }
-
     return (this._resolved = {
       pathSubSegments,
       pathParams,
+      // only for B0041. Not emitted here: `extendRoute()` can read the params,
+      // then add these names to the path. Emitted at codegen instead
+      unknownPathParamNames: Object.keys(declaredPathParams ?? {}).filter(
+        paramName => !paramNames.has(paramName)
+      ),
       queryParams: this._resolveQueryParams(params?.query),
       hashParams: this._resolveHashParams(params?.hash),
     })

@@ -1962,7 +1962,7 @@ describe('Tree', () => {
       ])
     })
 
-    it('warns for a param that is not in the segment of the page', () => {
+    it('ignores a param that is not in the segment of the page', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = tree.insert(
         'settings/[[tab]]/[[subtab]]',
@@ -1974,8 +1974,6 @@ describe('Tree', () => {
       })
 
       expect(node.pathParams.map(p => p.parser)).toEqual([null, 'int'])
-      expect(node.pathParams.map(p => p.parser)).toEqual([null, 'int'])
-      expect('VUE_ROUTER_B0041').toHaveBeenWarnedTimes(1)
     })
 
     it('removes the filename parser when the override is null', () => {

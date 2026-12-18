@@ -4,8 +4,10 @@ import {
   warnDeprecatedDefaultViews,
   warnReplacedFiles,
   warnSameUrlPages,
+  warnUnknownPathParams,
 } from './generateReplacedFilesWarnings'
 import { RouteTree } from '../core/tree'
+import { EditableTreeNode } from '../core/extendRoutes'
 import { resolveOptions } from '../options'
 import { mockWarn } from '../../tests/vitest-mock-warn'
 import { join } from 'pathe'
@@ -206,6 +208,38 @@ describe('warnDeprecatedDefaultViews', () => {
       `"${join(ROOT, 'docs/api@default.page.vue')}" is deprecated`
     ).toHaveBeenWarned()
     expect(join(ROOT, 'pages/guide@default.page.vue')).not.toHaveBeenWarned()
+  })
+})
+
+describe('warnUnknownPathParams', () => {
+  it('warns for a param that is not in the path of the route', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    const node = tree.insert('users/[id]', 'users/[id].vue')
+    node.setCustomRouteBlock('users/[id].vue', {
+      params: { path: { id: 'int', typo: 'int' } },
+    })
+
+    warnUnknownPathParams(tree)
+
+    expect(
+      'declares "typo", but it is not a param of "[id]"'
+    ).toHaveBeenWarnedTimes(1)
+  })
+
+  it('uses the path set after reading the params in extendRoute()', () => {
+    const tree = new RouteTree(DEFAULT_OPTIONS)
+    const node = tree.insert('users', 'users.vue')
+    node.setCustomRouteBlock('users.vue', {
+      params: { path: { id: 'int' } },
+    })
+
+    const route = new EditableTreeNode(node)
+    expect(route.params).toEqual([])
+    route.path = '/users/:id'
+
+    warnUnknownPathParams(tree)
+
+    expect('VUE_ROUTER_B0041').not.toHaveBeenWarned()
   })
 })
 
