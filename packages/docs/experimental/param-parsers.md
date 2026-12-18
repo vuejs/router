@@ -117,7 +117,7 @@ This gives us the possibility to transform a param to a number (including floats
 
 The logic of the param parser is simple because `defineParamParser()` handles the underlying transformation between single/array/nullish values. You just define how to get from a single string to your desired type and back.
 
-To remove an optional path param, pass `null` when navigating.
+To remove an optional path param, pass `null` when navigating. A named location without the param also removes it.
 
 ### `defineParamParserRaw`
 
@@ -128,6 +128,8 @@ What `get` receives depends on where you use the parser:
 
 - Path param: a `string`, `null` for an absent optional param, or a `string[]` for a repeatable param (`[]` when it is absent).
 - Query param: always an array of strings (`[]` when the key is absent). A key without a value (`?k`) gives `['']`. If the key is absent and the param has a `default`, `get` is not called. The plugin always uses `format: 'array'` for raw parsers. If you set `format: 'value'`, it ignores it and logs a warning when the app starts.
+
+`set` never receives `null` or `undefined`: the router removes the param instead.
 
 ```ts
 // src/params/test-set.ts

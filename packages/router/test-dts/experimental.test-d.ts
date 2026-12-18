@@ -41,12 +41,12 @@ type ExperimentalRouteRecord<
 type RouteNamedMap = {
   'optional-number': ExperimentalRouteRecord<
     'optional-number',
-    { id: number | null },
+    { id?: number | null },
     { id: number | null }
   >
   'optional-string': ExperimentalRouteRecord<
     'optional-string',
-    { slug: string | null },
+    { slug?: string | null },
     { slug: string | null }
   >
   'custom-raw': ExperimentalRouteRecord<
@@ -138,6 +138,9 @@ describe('optional path params', () => {
     router.push({ name: 'optional-number' })
     router.replace({ name: 'optional-number' })
     router.resolve({ name: 'optional-number' })
+    router.push({ name: 'optional-number', params: {} })
+    router.replace({ name: 'optional-number', params: {} })
+    router.resolve({ name: 'optional-number', params: {} })
     router.push({ name: 'optional-number', params: { id: 42 } })
     router.replace({ name: 'optional-number', params: { id: 42 } })
     router.resolve({ name: 'optional-number', params: { id: 42 } })

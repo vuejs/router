@@ -189,11 +189,12 @@ export function EXPERIMENTAL_generateRouteParams(
           }
 
           if (isTreePathParam(param)) {
-            // Raw parsers are skipped since TParam is used as-is.
-            if (isOptional && !isRepeatable && !isRawParser) {
+            // raw parsers keep TParam in route.params, null removes on push
+            if (isOptional && (isRawParser ? isLoose : !isRepeatable)) {
               extractedType += ' | null'
             }
-            return `${paramName}: ${extractedType}`
+            // omitted keys are fine, `undefined` values warn R0122
+            return `${paramName}${isLoose && isOptional ? '?' : ''}: ${extractedType}`
           }
 
           // A nullish result uses the default or misses if required.

@@ -5,6 +5,7 @@
     "declaration": true,
     "noEmit": true,
     "noImplicitReturns": false,
+    "exactOptionalPropertyTypes": true,
     "paths": {
       "vue-router": ["../dist"],
       "vue-router/experimental": ["../dist/experimental/index.d.ts"],
