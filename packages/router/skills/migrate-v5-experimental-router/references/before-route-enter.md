@@ -96,7 +96,7 @@ const { data: post, error } = usePost()
 ```
 
 - `reroute()` replaces `next(location)` and `next(false)`. It throws: code after it does not run.
-- A thrown error cancels the navigation and goes to `router.onError()`. To show the error in the page, as `next(vm => vm.setError(err))` did, list the error class in `errors`. The error is then in `error`.
+- A thrown error cancels the navigation and goes to `router.onError()`. To show the error in the page, as `next(vm => vm.setError(err))` did, list in `errors` every error class that the old guard showed. Other errors still cancel the navigation. `errors: () => true` shows all of them. The error is then in `error`.
 - Get stores and injections before the first `await` in the loader.
 - If the app uses Pinia Colada, use `defineColadaLoader()` from `vue-router/experimental/pinia-colada`. It caches the data.
 
@@ -138,7 +138,9 @@ A mixin with `beforeRouteEnter` that many pages share becomes one global guard a
   })
   ```
 
-- To run once when the page shows, without `from`, use `onMounted()`, and `onActivated()` if the page is in `<KeepAlive>`.
+  When a layout mounts with the page (for example from a page outside the layout), `from` is `START_LOCATION`. To read the real `from`, use `router.afterEach()`.
+
+- To run once when the page shows, without `from`, use `onMounted()`. If the page is in `<KeepAlive>`, use only `onActivated()`: it also runs on the first mount.
 - To set data from the route, read `useRoute()` in `setup()`: `next(vm => (vm.tab = to.query.tab))` becomes a `computed()`.
 
 ## Check the migration
