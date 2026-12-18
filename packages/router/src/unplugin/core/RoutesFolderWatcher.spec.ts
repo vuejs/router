@@ -271,6 +271,36 @@ describe('RoutesFolderWatcher', () => {
     }
   )
 
+  it.skipIf(process.platform === 'win32')(
+    'emits change when the target of a page symlink is edited',
+    async () => {
+      const { watcher, rootDir, srcDir } = await createWatcher({
+        src: 'src/pages',
+      })
+      const target = pathe.join(rootDir, 'shared.vue')
+      await fs.writeFile(target, '<template>1</template>', 'utf-8')
+      const link = pathe.join(srcDir, 'shared.vue')
+      const added = vi.fn()
+      const changed = vi.fn()
+      watcher.on('add', ctx => {
+        if (ctx.filePath === link) added(ctx)
+      })
+      watcher.on('change', ctx => {
+        if (ctx.filePath === link) changed(ctx)
+      })
+
+      await fs.symlink(target, link)
+      await waitForSpy(added)
+
+      await fs.writeFile(target, '<template>2</template>', 'utf-8')
+      await waitForSpy(changed)
+      expect(changed).toHaveBeenCalledWith({
+        filePath: link,
+        routePath: 'shared',
+      })
+    }
+  )
+
   it('reports all existing nested pages when their directory is removed', async () => {
     const rootDir = pathe.join(FIXTURES_ROOT, `test-subtree-${testId++}`)
     const srcDir = pathe.join(rootDir, 'src/pages')

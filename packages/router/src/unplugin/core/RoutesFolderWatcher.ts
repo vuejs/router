@@ -1,4 +1,5 @@
 import {
+  lstatSync,
   readdirSync,
   realpathSync,
   statSync,
@@ -161,9 +162,17 @@ export function createFolderWatcher(
         }
       } else if (target.isFile()) {
         const rel = relative(rootDir, entryPath)
-        if (isMatch(rel)) found.add(rel)
+        if (!isMatch(rel)) continue
+        found.add(rel)
+        if (entry.isSymbolicLink()) watchLink(entryPath)
       }
     }
+  }
+
+  function watchLink(link: string) {
+    watch(link, false, filePath => {
+      if (filePath === link) onEvent(link)
+    })
   }
 
   function unlinkKnownAncestors(rel: string) {
@@ -219,6 +228,7 @@ export function createFolderWatcher(
         if (!rel) {
           attach()
         } else if (isMatch(rel)) {
+          if (lstatSync(fullPath).isSymbolicLink()) watchLink(fullPath)
           knownFiles.add(rel)
           emit('add', rel)
         }
