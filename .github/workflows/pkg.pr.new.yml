@@ -21,7 +21,10 @@ permissions:
 
 jobs:
   build:
-    if: github.repository == 'vuejs/router'
+    # same-repo PRs are published by the push event, commit previews are immutable
+    if: >-
+      github.repository == 'vuejs/router' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
 
     steps:
