@@ -114,6 +114,10 @@ const { navigate, href, route, isActive, isExactActive } = useLink(props)
 </script>
 ```
 
+::: tip
+With the [experimental router](../../experimental/router-resolver.md) or in [Vapor Mode](../../experimental/vapor.md), import `useLink()` from `vue-router/experimental` instead.
+:::
+
 <!-- <RuleKitLink /> -->
 
 In practice, you might want to use your `AppLink` component for different parts of your application. e.g. using [Tailwind CSS](https://tailwindcss.com), you could create a `NavLink.vue` component with all the classes:
