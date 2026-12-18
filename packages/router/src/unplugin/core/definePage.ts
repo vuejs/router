@@ -1006,8 +1006,9 @@ function getIdentifiers(stmts: Statement[]): Set<string> {
 
   for (const stmt of stmts) {
     const node =
-      stmt.type === 'ExportNamedDeclaration' && stmt.declaration
-        ? stmt.declaration
+      stmt.type === 'ExportDefaultDeclaration' ||
+      (stmt.type === 'ExportNamedDeclaration' && stmt.declaration)
+        ? stmt.declaration!
         : stmt
     if (node.type === 'VariableDeclaration') {
       if (node.declare) continue

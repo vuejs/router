@@ -481,6 +481,23 @@ definePage({ meta: { value: Cfg.value } })
     ).toHaveBeenWarned()
   })
 
+  it('rejects references to default-exported named functions and classes', async () => {
+    for (const decl of [
+      'export default function Page() { return null }',
+      'export default class Page {}',
+    ]) {
+      const result = await definePageTransform({
+        code: `<script lang="ts">\n${decl}\ndefinePage({ beforeEnter: () => !!Page })\n</script>`,
+        id: 'src/pages/default-export.vue?definePage&vue&lang.ts',
+        sourcemap: false,
+      })
+      expect(result).toBe('export default {}')
+      expect(
+        'cannot reference locally declared variables (Page)'
+      ).toHaveBeenWarned()
+    }
+  })
+
   describe('routeProps option', () => {
     function transformScript(script: string, lang = 'ts') {
       return transformPageComponent(
