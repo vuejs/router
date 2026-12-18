@@ -171,11 +171,17 @@ export function createFolderWatcher(
 
   function watchLink(link: string) {
     watch(link, false, filePath => {
-      if (filePath !== link) return
-      unwatch(link)
-      watchLink(link)
-      onEvent(link)
+      if (filePath === link) onEvent(link)
     })
+  }
+
+  function rewatchLink(filePath: string) {
+    const watcher = fsWatchers.get(filePath)
+    if (watcher) {
+      fsWatchers.delete(filePath)
+      watcher.close()
+    }
+    if (lstatSync(filePath).isSymbolicLink()) watchLink(filePath)
   }
 
   function unlinkKnownAncestors(rel: string) {
@@ -224,6 +230,7 @@ export function createFolderWatcher(
       if (stats.isFile()) {
         unlinkKnownAncestors(rel)
         if (knownFiles.has(rel)) {
+          rewatchLink(fullPath)
           emit('change', rel)
           return
         }
@@ -231,7 +238,7 @@ export function createFolderWatcher(
         if (!rel) {
           attach()
         } else if (isMatch(rel)) {
-          if (lstatSync(fullPath).isSymbolicLink()) watchLink(fullPath)
+          rewatchLink(fullPath)
           knownFiles.add(rel)
           emit('add', rel)
         }

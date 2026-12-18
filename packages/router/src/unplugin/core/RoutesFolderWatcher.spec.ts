@@ -338,6 +338,43 @@ describe('RoutesFolderWatcher', () => {
     }
   )
 
+  it.skipIf(process.platform === 'win32')(
+    'follows a page symlink pointed at a new target',
+    async () => {
+      const { watcher, rootDir, srcDir } = await createWatcher({
+        src: 'src/pages',
+      })
+      const first = pathe.join(rootDir, 'first.vue')
+      const second = pathe.join(rootDir, 'second.vue')
+      await fs.writeFile(first, '<template>1</template>', 'utf-8')
+      await fs.writeFile(second, '<template>2</template>', 'utf-8')
+      const link = pathe.join(srcDir, 'page.vue')
+      const staged = pathe.join(srcDir, 'page.tmp')
+      const added = vi.fn()
+      const changes: string[] = []
+      watcher.on('add', ctx => {
+        if (ctx.filePath === link) added(ctx)
+      })
+      watcher.on('change', ctx => {
+        if (ctx.filePath === link) changes.push(readFileSync(link, 'utf-8'))
+      })
+
+      await fs.symlink(first, link)
+      await waitForSpy(added)
+
+      await fs.symlink(second, staged)
+      await fs.rename(staged, link)
+      await vi.waitFor(() =>
+        expect(changes).toContain('<template>2</template>')
+      )
+
+      await fs.writeFile(second, '<template>3</template>', 'utf-8')
+      await vi.waitFor(() =>
+        expect(changes).toContain('<template>3</template>')
+      )
+    }
+  )
+
   it('reports all existing nested pages when their directory is removed', async () => {
     const rootDir = pathe.join(FIXTURES_ROOT, `test-subtree-${testId++}`)
     const srcDir = pathe.join(rootDir, 'src/pages')
