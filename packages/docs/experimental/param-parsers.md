@@ -230,7 +230,23 @@ definePage({
 
 Set the parser to `null` to remove the parser of the file name (e.g. use `id: null` in `[id=int].vue` to get a `string` again).
 
-`params.path` only changes the params of the file name. Declare a param where it appears: for a param of a folder (e.g. `tab` in `src/pages/settings/[[tab]]/[[subtab]].vue`), use the [`_parent.vue`](../file-based-routing/file-based-routing#Nested-Routes) file of the folder. Its child pages get the same param.
+`params.path` only changes the params of the page's own path segment. Usually, this segment comes from the file name. If the page sets a `path` override in `definePage()`, the override replaces the file name, and `params.path` changes the params of the override instead. This also works on a page with a static file name:
+
+```vue
+<!-- src/pages/latest.vue -->
+<script setup lang="ts">
+definePage({
+  path: '/:id',
+  params: {
+    path: {
+      id: 'int',
+    },
+  },
+})
+</script>
+```
+
+`params.path` never changes the params of a folder. Declare a param where it appears: for a param of a folder (e.g. `tab` in `src/pages/settings/[[tab]]/[[subtab]].vue`), use the [`_parent.vue`](../file-based-routing/file-based-routing#Nested-Routes) file of the folder. Its child pages get the same param.
 
 Use the object form to also restrict the values the param matches with a custom regexp:
 
