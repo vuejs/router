@@ -12,7 +12,7 @@ import {
 import type { ParamParserRegistry } from './generateParamParsers'
 import { diagnostics } from '../diagnostics'
 import { toStringLiteral } from '../utils'
-import { babelParse } from '@vue-macros/common'
+import { parseCode } from '../core/ast'
 
 const NON_NULL_EXPRESSIONS = new Set<Expression['type']>([
   'StringLiteral',
@@ -30,7 +30,7 @@ const NON_NULL_EXPRESSIONS = new Set<Expression['type']>([
  * values, like page-local bindings, are assumed to be nullable.
  */
 function mayDefaultBeNull(defaultValue: string): boolean {
-  const statement = babelParse(`(\n${defaultValue}\n)`, 'ts').body[0]
+  const statement = parseCode(`(\n${defaultValue}\n)`, 'ts').body[0]
   if (statement?.type !== 'ExpressionStatement') return true
   let expression = statement.expression
   if (

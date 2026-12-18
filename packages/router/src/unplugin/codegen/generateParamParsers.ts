@@ -4,10 +4,10 @@ import type { TreeNode } from '../core/tree'
 import { toStringLiteral } from '../utils'
 import { diagnostics } from '../diagnostics'
 import { glob } from 'tinyglobby'
-import { babelParse, walkAST } from '@vue-macros/common'
+import { parseCode } from '../core/ast'
 import { promises as fs } from 'node:fs'
 import { parse as parsePathe, relative, resolve } from 'pathe'
-import { camelCase } from 'scule'
+import { camelCase } from '../core/utils'
 import type {
   ExportNamedDeclaration,
   ImportDeclaration,
@@ -91,9 +91,9 @@ export function isRawParamParserSource(
   source: string,
   filename: string = 'parser.ts'
 ): boolean {
-  let ast: Program | undefined
+  let ast: Program
   try {
-    ast = babelParse(source, /\.tsx?$/.test(filename) ? 'ts' : 'js')
+    ast = parseCode(source, /\.tsx?$/.test(filename) ? 'ts' : 'js')
   } catch {
     return false
   }
@@ -138,65 +138,51 @@ export function isRawParamParserSource(
     }
   }
 
-  // walk export declarations looking for the `parser` export and check whether
-  // it ultimately comes from the raw definer (inline or via a tracked local)
-  let isRaw = false
-  walkAST(ast, {
-    enter(node) {
-      if (isRaw) return
-      if (node.type !== 'ExportNamedDeclaration') return
-      const exportNode = node as ExportNamedDeclaration
-      // re-exports (`export { parser } from '...'`) can't be resolved locally:
-      // we'd need to follow the source module to know if it's raw. Warn so the
-      // user notices: runtime still works, but the generated types may not match.
-      if (exportNode.source) {
-        const reExportsParser = exportNode.specifiers.some(
-          spec =>
-            spec.type === 'ExportSpecifier' &&
-            spec.exported.type === 'Identifier' &&
-            spec.exported.name === 'parser'
-        )
-        if (reExportsParser) {
-          diagnostics.VUE_ROUTER_B0018({
-            filename,
-            source: exportNode.source.value,
-          })
-        }
-        return
-      }
-      // inline form: `export const parser = defineParamParserRaw(...)`
-      if (exportNode.declaration?.type === 'VariableDeclaration') {
-        const decl = exportNode.declaration as VariableDeclaration
-        for (const declarator of decl.declarations) {
-          if (
-            declarator.id.type === 'Identifier' &&
-            declarator.id.name === 'parser' &&
-            isInitRawCall(declarator, rawLocalName)
-          ) {
-            isRaw = true
-            return
-          }
-        }
-        return
-      }
-      // indirect form: `export { someLocal as parser }` where someLocal was
-      // initialized via the raw definer earlier in the file
-      for (const spec of exportNode.specifiers) {
-        if (
+  for (const node of ast.body) {
+    if (node.type !== 'ExportNamedDeclaration') continue
+    const exportNode = node as ExportNamedDeclaration
+    if (exportNode.source) {
+      const reExportsParser = exportNode.specifiers.some(
+        spec =>
           spec.type === 'ExportSpecifier' &&
           spec.exported.type === 'Identifier' &&
-          spec.exported.name === 'parser' &&
-          spec.local.type === 'Identifier' &&
-          rawLocals.has(spec.local.name)
+          spec.exported.name === 'parser'
+      )
+      if (reExportsParser) {
+        diagnostics.VUE_ROUTER_B0018({
+          filename,
+          source: exportNode.source.value,
+        })
+      }
+      continue
+    }
+    if (exportNode.declaration?.type === 'VariableDeclaration') {
+      const decl = exportNode.declaration as VariableDeclaration
+      for (const declarator of decl.declarations) {
+        if (
+          declarator.id.type === 'Identifier' &&
+          declarator.id.name === 'parser' &&
+          isInitRawCall(declarator, rawLocalName)
         ) {
-          isRaw = true
-          return
+          return true
         }
       }
-    },
-  })
+      continue
+    }
+    for (const spec of exportNode.specifiers) {
+      if (
+        spec.type === 'ExportSpecifier' &&
+        spec.exported.type === 'Identifier' &&
+        spec.exported.name === 'parser' &&
+        spec.local.type === 'Identifier' &&
+        rawLocals.has(spec.local.name)
+      ) {
+        return true
+      }
+    }
+  }
 
-  return isRaw
+  return false
 }
 
 /**
