@@ -4,7 +4,10 @@ export interface User {
   photoURL: string
 }
 
-export async function getUserById(_id: string | number | string[]) {
+export async function getUserById(
+  _id: string | number | string[],
+  _options?: { signal?: AbortSignal }
+) {
   return {} as User
 }
 export async function getUserList() {
@@ -24,4 +27,11 @@ export async function getCurrentUser() {
 
 export async function getFriends(_id: string | number | string[]) {
   return [] as User[]
+}
+
+export async function getIssues(
+  _projectId: string,
+  _options?: { cursor?: number; signal?: AbortSignal }
+) {
+  return { issues: [] as User[], nextCursor: undefined as number | undefined }
 }

@@ -37,7 +37,7 @@ Since `useUserCommonFriends()` loader calls `useUserData()`, if `useUserData()` 
 Two loaders cannot use each other as that would create a _dead lock_.
 :::
 
-This can get complex with multiple pages exposing the same loader and other pages using some of their _already exported_ loaders within other loaders. But it's not an issue, **the user shouldn't need to handle anything differently**, loaders are still only called once:
+This can get complex with multiple page components exposing the same loader and other page components using some of their _already exported_ loaders within other loaders. But it's not an issue, **the user shouldn't need to handle anything differently**, loaders are still only called once:
 
 ```ts twoslash
 import 'vue-router/auto-routes'

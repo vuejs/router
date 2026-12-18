@@ -140,7 +140,7 @@ onScopeDispose(useNuxtApp().hook('page:loading:end', scroll))
 </template>
 ```
 
-A layout component lets you call it once for all of its child pages. A page can call it again to use different options, for example `manual: true` to wait for an animation. When a page call and a layout call use the same key, the page call replaces the layout call: only the page captures and restores the position.
+A layout lets you call it once for all of its pages. A page component can call it again to use different options, for example `manual: true` to wait for an animation. When the page component and the layout use the same key, the call of the page component replaces the layout call: only the page component captures and restores the position.
 
 ## Migrating from `scrollBehavior` %{#migrating-from-scrollbehavior}%
 

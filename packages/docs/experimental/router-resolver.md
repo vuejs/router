@@ -274,7 +274,7 @@ You can change the [classes](#Classes) and [`aria-current`](#aria-current) of ea
 
 ### Default behavior
 
-Links compare the matched route records, not the paths. Consider these pages:
+Links compare the matched route records, not the paths. Consider these page components:
 
 ```text
 src/pages/
@@ -288,7 +288,7 @@ src/pages/
 └── users.create.vue
 ```
 
-A link is **active** when the last record it matches is in the matched records of the current route, and the current params include all the params of the link. A link to an index page is also active on the other children of its `_parent.vue`, because the index page shares the path of its parent:
+A link is **active** when the last record it matches is in the matched records of the current route, and the current params include all the params of the link. A link to an `index.vue` page component is also active on the other children of its `_parent.vue`, because `index.vue` shares the path of its parent:
 
 - A link to `/users` matches `users/index.vue`. It is active on `/users/1` and `/users/1/posts`, which are rendered inside `users/_parent.vue`.
 - A link to `/users/1` is active on `/users/1/posts`. It is not active on `/users/2/posts`, because the `id` param is different.
@@ -469,7 +469,7 @@ const resolver = createDynamicResolver(routes, {
 
 ### With file-based routing
 
-Set the `resolver` option of the Vue Router plugin to make `vue-router/auto-resolver` export a dynamic resolver instead of a fixed one. It contains the routes of your pages, and it uses the `caseSensitive` and `trailingSlash` options of the plugin for string paths:
+Set the `resolver` option of the Vue Router plugin to make `vue-router/auto-resolver` export a dynamic resolver instead of a fixed one. It contains the routes of your page components, and it uses the `caseSensitive` and `trailingSlash` options of the plugin for string paths:
 
 ```ts
 // vite.config.ts
@@ -488,7 +488,7 @@ resolver.addRoute({
 })
 ```
 
-Only the routes of your pages are typed: the names and params of routes added at runtime are not in `RouteNamedMap`. During development, hot module replacement keeps the routes added at runtime. After a hot update, the router uses a new resolver: a `resolver` import that was not reloaded still points to the previous one. Use the resolver passed to the callback of `handleHotUpdate()` if you add routes after a hot update.
+Only the routes of your page components are typed: the names and params of routes added at runtime are not in `RouteNamedMap`. During development, hot module replacement keeps the routes added at runtime. After a hot update, the router uses a new resolver: a `resolver` import that was not reloaded still points to the previous one. Use the resolver passed to the callback of `handleHotUpdate()` if you add routes after a hot update.
 
 ### Route ranking
 
@@ -531,3 +531,15 @@ import { DataLoaderPlugin } from 'vue-router/experimental'
 app.use(DataLoaderPlugin, { router })
 app.use(router)
 ```
+
+## Migrating with an AI agent %{#migrating-with-an-ai-agent}%
+
+The `vue-router` package ships the [`migrate-v5-experimental-router`](https://github.com/vuejs/router/blob/main/packages/router/skills/migrate-v5-experimental-router/SKILL.md) skill. It moves an app to the experimental router phase by phase: file-based routing, the resolver, param parsers, and scroll restoration. The agent checks the installed version and verifies each phase before it continues.
+
+Install it with the [`skills` CLI](https://skills.sh):
+
+```bash
+npx skills add vuejs/router --skill migrate-v5-experimental-router
+```
+
+With pnpm 12.11 or later, `pnpm install` already lists the skill for approval and links it into the agent directories of the project.

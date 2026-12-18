@@ -28,7 +28,7 @@ export const userQuery = defineQueryOptions((id: string) => ({
 
 In the loader, `queryCache.ensure()` creates the cache entry and `queryCache.refresh()` fetches it only if it is stale:
 
-```vue
+```vue twoslash
 <script lang="ts">
 import { defineBasicLoader } from 'vue-router/experimental'
 import { useQueryCache } from '@pinia/colada'
@@ -41,9 +41,10 @@ export const useUserPrefetch = defineBasicLoader('/users/[id]', to => {
 </script>
 
 <script lang="ts" setup>
+// @page: src/pages/users/[id].vue
 import { useQuery } from '@pinia/colada'
 
-const route = useRoute('/users/[id]')
+const route = useRoute()
 const { data: user, error } = useQuery(() => userQuery(route.params.id))
 </script>
 ```
@@ -69,7 +70,10 @@ export const issuesQuery = defineInfiniteQueryOptions((projectId: string) => ({
 }))
 ```
 
-```vue
+<!-- `@noErrors`: Pinia Colada cannot infer the infinite query pages type here. -->
+
+```vue twoslash
+// @noErrors
 <script lang="ts">
 import { defineBasicLoader } from 'vue-router/experimental'
 import { useQueryCache } from '@pinia/colada'
@@ -87,9 +91,10 @@ export const useIssuesPrefetch = defineBasicLoader(
 </script>
 
 <script lang="ts" setup>
+// @page: src/pages/[projectId]/issues.vue
 import { useInfiniteQuery } from '@pinia/colada'
 
-const route = useRoute('/[projectId]/issues')
+const route = useRoute()
 const { data, loadNextPage, hasNextPage } = useInfiniteQuery(() =>
   issuesQuery(route.params.projectId)
 )
@@ -120,7 +125,10 @@ export const userQuery = (id: string) =>
   })
 ```
 
-```vue
+<!-- `@noErrors`: @tanstack/vue-query is not installed for the docs. -->
+
+```vue twoslash
+// @noErrors
 <script lang="ts">
 import { defineBasicLoader } from 'vue-router/experimental'
 import { useQueryClient } from '@tanstack/vue-query'
@@ -133,9 +141,10 @@ export const useUserPrefetch = defineBasicLoader('/users/[id]', to => {
 </script>
 
 <script lang="ts" setup>
+// @page: src/pages/users/[id].vue
 import { useQuery } from '@tanstack/vue-query'
 
-const route = useRoute('/users/[id]')
+const route = useRoute()
 const { data: user, error } = useQuery(() => userQuery(route.params.id))
 </script>
 ```
