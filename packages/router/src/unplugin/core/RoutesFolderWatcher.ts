@@ -117,7 +117,7 @@ export function createFolderWatcher(
       })
     } catch (error) {
       if (!isMissing(error)) {
-        diagnostics.VUE_ROUTER_B0041({
+        diagnostics.VUE_ROUTER_B0042({
           dir,
           message: (error as Error).message,
         })

@@ -254,7 +254,7 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     },
 
     // --- core/RoutesFolderWatcher.ts ---
-    VUE_ROUTER_B0041: {
+    VUE_ROUTER_B0042: {
       why: (p: { dir: string; message: string }) =>
         `Cannot watch "${p.dir}" for changes: ${p.message}`,
       fix: 'Restart the dev server after fixing the error. On Linux, ENOSPC means the inotify watch limit (fs.inotify.max_user_watches) is too low.',

@@ -614,7 +614,7 @@ describe('RoutesFolderWatcher', () => {
         })
       })
       await createWatcher({ src: 'src/pages' })
-      expect('VUE_ROUTER_B0041').toHaveBeenWarned()
+      expect('VUE_ROUTER_B0042').toHaveBeenWarned()
     })
   })
 })
