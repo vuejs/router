@@ -186,6 +186,8 @@ class _TreeNodeValueBase {
     const { path: overridePath, params } = this.overrides
     const declaredPathParams = params?.path
     const pathParams: TreePathParam[] = []
+    // names in the file or the `path` override, not the edited ones
+    const paramNames = new Set<string>()
     const pathSubSegments = (
       overridePath == null
         ? this.pathSegment
@@ -204,6 +206,7 @@ class _TreeNodeValueBase {
             segment: this.rawSegment,
           })
         }
+        paramNames.add(subSegment.paramName)
         const declared = declaredPathParams?.[subSegment.paramName]
         // copies keep the file segments unchanged by edits
         const resolved = ParsedPathParam.resolve(
@@ -218,6 +221,12 @@ class _TreeNodeValueBase {
         return resolved
       })
     )
+
+    for (const paramName in declaredPathParams) {
+      if (!paramNames.has(paramName)) {
+        diagnostics.VUE_ROUTER_B0041({ paramName, segment: this.rawSegment })
+      }
+    }
 
     return (this._resolved = {
       pathSubSegments,

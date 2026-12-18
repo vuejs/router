@@ -164,6 +164,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
         `Repeatable param "${p.paramName}" in "${p.segment}" is not a whole path segment. This is not supported.`,
       fix: 'Put the repeatable param in its own segment, e.g. "users/[ids]+" or "users.[ids]+".',
     },
+    VUE_ROUTER_B0041: {
+      why: (p: { paramName: string; segment: string }) =>
+        `\`params.path\` declares "${p.paramName}", but it is not a param of "${p.segment}". It is ignored.`,
+      fix: 'Check the param name. Declare the param of a folder in the `_parent.vue` file of the folder, and the param of a parent page in that page.',
+    },
 
     // --- core/customBlock.ts ---
     VUE_ROUTER_B0012: {
