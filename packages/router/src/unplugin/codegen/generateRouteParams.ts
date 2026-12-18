@@ -193,7 +193,8 @@ export function EXPERIMENTAL_generateRouteParams(
             if (isOptional && !isRepeatable && !isRawParser) {
               extractedType += ' | null'
             }
-            return `${paramName}: ${extractedType}`
+            // omitted keys are fine, `undefined` values warn R0122
+            return `${paramName}${isLoose && isOptional ? '?' : ''}: ${extractedType}`
           }
 
           // A nullish result uses the default or misses if required.

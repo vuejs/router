@@ -398,6 +398,28 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
     })
   })
 
+  it.each([
+    ['[id]', null, "{ 'id': string }"],
+    ['[[id]]', null, "{ 'id'?: string | null }"],
+    ['[[id]]+', null, "{ 'id'?: string[] }"],
+    [
+      '[[id=semver]]',
+      'Param_semver',
+      "{ 'id'?: Exclude<Param_semver, unknown[] | null> | null }",
+    ],
+    ['[[id=raw]]', 'Param_raw', "{ 'id'?: Param_raw /* raw param parser */ }"],
+  ])('lets push omit optional path params: %s', (segment, type, expected) => {
+    const node = createTreeWithParam(segment)
+    expect(
+      EXPERIMENTAL_generateRouteParams(
+        node.params,
+        [type],
+        true,
+        makeParsersMap('raw', true)
+      )
+    ).toBe(expected)
+  })
+
   it('makes query params with a default optional on push even if required', () => {
     const params = [
       {

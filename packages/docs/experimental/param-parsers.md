@@ -117,7 +117,7 @@ This gives us the possibility to transform a param to a number (including floats
 
 The logic of the param parser is simple because `defineParamParser()` handles the underlying transformation between single/array/nullish values. You just define how to get from a single string to your desired type and back.
 
-To remove an optional path param, pass `null` when navigating.
+To remove an optional path param, pass `null` when navigating. A named location without the param also removes it.
 
 ### `defineParamParserRaw`
 
