@@ -95,6 +95,14 @@ describe('RoutesFolderWatcher', () => {
     await waitForSpy(add)
     expect(add).toHaveBeenCalledWith({ filePath, routePath: 'a' })
 
+    const barrier = vi.fn()
+    watcher.on('add', ctx => {
+      if (ctx.routePath === 'barrier') barrier()
+    })
+    await fs.writeFile(pathe.join(srcDir, 'barrier.vue'), '', 'utf-8')
+    await waitForSpy(barrier)
+    change.mockClear()
+
     await fs.writeFile(filePath, '<template>2</template>', 'utf-8')
     await waitForSpy(change)
     expect(change).toHaveBeenCalledWith({ filePath, routePath: 'a' })
@@ -365,11 +373,12 @@ describe('RoutesFolderWatcher', () => {
     })
   })
 
-  it('emits unlink for removed children when a subdirectory is replaced', async () => {
+  it('keeps watching a subdirectory replaced by a renamed directory', async () => {
     const rootDir = pathe.join(FIXTURES_ROOT, `test-swap-${testId++}`)
     const srcDir = pathe.join(rootDir, 'src/pages')
     const subDir = pathe.join(srcDir, 'sub')
     const replacementDir = pathe.join(rootDir, 'replacement')
+    const newFile = pathe.join(subDir, 'new.vue')
     await fs.mkdir(subDir, { recursive: true })
     await fs.mkdir(replacementDir, { recursive: true })
     const oldFile = pathe.join(subDir, 'old.vue')
@@ -392,11 +401,13 @@ describe('RoutesFolderWatcher', () => {
     watcher.on('unlink', ctx => {
       if (ctx.filePath === oldFile) unlinked(ctx)
     })
+    const addedNew = vi.fn()
     watcher.on('add', ctx => {
       if (ctx.filePath === pathe.join(subDir, 'fresh.vue')) added(ctx)
+      if (ctx.filePath === newFile) addedNew(ctx)
     })
 
-    await fs.rm(subDir, { recursive: true })
+    await fs.rename(subDir, pathe.join(rootDir, 'old-sub'))
     await fs.rename(replacementDir, subDir)
     await waitForSpy(unlinked, added)
     expect(unlinked).toHaveBeenCalledWith({
@@ -407,7 +418,82 @@ describe('RoutesFolderWatcher', () => {
       filePath: pathe.join(subDir, 'fresh.vue'),
       routePath: 'sub/fresh',
     })
+
+    await fs.writeFile(newFile, '<template>New</template>', 'utf-8')
+    await waitForSpy(addedNew)
   })
+
+  it('keeps watching when a subdirectory is replaced by a file', async () => {
+    const rootDir = pathe.join(FIXTURES_ROOT, `test-dir-file-${testId++}`)
+    const srcDir = pathe.join(rootDir, 'src/pages')
+    const subDir = pathe.join(srcDir, 'sub')
+    await fs.mkdir(subDir, { recursive: true })
+    const oldFile = pathe.join(subDir, 'old.vue')
+    await fs.writeFile(oldFile, '<template>Old</template>', 'utf-8')
+
+    const options = resolveFolderOptions(
+      resolveOptions({ root: rootDir, watch: false }),
+      { src: 'src/pages' }
+    )
+    const watcher = new RoutesFolderWatcher(options)
+    watcherList.push(watcher)
+
+    const unlinked = vi.fn()
+    const added = vi.fn()
+    const after = pathe.join(srcDir, 'after.vue')
+    watcher.on('unlink', ctx => {
+      if (ctx.filePath === oldFile) unlinked(ctx)
+    })
+    watcher.on('add', ctx => {
+      if (ctx.filePath === after) added(ctx)
+    })
+
+    await fs.rename(subDir, pathe.join(rootDir, 'old-sub'))
+    await fs.writeFile(subDir, '', 'utf-8')
+    await waitForSpy(unlinked)
+
+    await fs.writeFile(after, '<template>After</template>', 'utf-8')
+    await waitForSpy(added)
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'reports pages inside symlinked directories of a moved directory',
+    async () => {
+      const rootDir = pathe.join(FIXTURES_ROOT, `test-dirlink-${testId++}`)
+      const srcDir = pathe.join(rootDir, 'src/pages')
+      const staging = pathe.join(rootDir, 'staging')
+      const shared = pathe.join(rootDir, 'shared')
+      await fs.mkdir(srcDir, { recursive: true })
+      await fs.mkdir(staging, { recursive: true })
+      await fs.mkdir(shared, { recursive: true })
+      await fs.writeFile(
+        pathe.join(shared, 'a.vue'),
+        '<template>A</template>',
+        'utf-8'
+      )
+      await fs.symlink(shared, pathe.join(staging, 'link'))
+      await fs.symlink('.', pathe.join(staging, 'loop'))
+
+      const options = resolveFolderOptions(
+        resolveOptions({ root: rootDir, watch: false }),
+        { src: 'src/pages' }
+      )
+      const watcher = new RoutesFolderWatcher(options)
+      watcherList.push(watcher)
+
+      const added: string[] = []
+      const linkedAdded = vi.fn()
+      watcher.on('add', ctx => {
+        added.push(ctx.routePath)
+        if (ctx.routePath === 'moved/link/a') linkedAdded(ctx)
+      })
+
+      await fs.rename(staging, pathe.join(srcDir, 'moved'))
+      await waitForSpy(linkedAdded)
+      expect(added).toContain('moved/link/a')
+      expect(added.filter(route => route.includes('loop/loop'))).toEqual([])
+    }
+  )
 
   it.skipIf(process.platform === 'win32')(
     'ignores dangling symlinks in moved directories',

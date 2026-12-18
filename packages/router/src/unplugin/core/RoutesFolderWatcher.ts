@@ -1,12 +1,12 @@
 import {
   readdirSync,
+  realpathSync,
   statSync,
   watch as fsWatch,
   type FSWatcher,
 } from 'node:fs'
-import { readdir, stat } from 'node:fs/promises'
 import picomatch from 'picomatch'
-import path, { isAbsolute, relative, resolve } from 'pathe'
+import path, { basename, dirname, isAbsolute, relative, resolve } from 'pathe'
 import type {
   FileWatcher,
   ResolvedOptions,
@@ -26,6 +26,22 @@ export interface FolderWatcherHandle {
 function isOutsideRoot(rel: string): boolean {
   return rel === '..' || rel.startsWith('../') || isAbsolute(rel)
 }
+
+function isMissing(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException)?.code
+  return code === 'ENOENT' || code === 'ENOTDIR'
+}
+
+function isDirectory(dir: string): boolean {
+  try {
+    return statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+// TODO: watch recursively on Linux once https://github.com/nodejs/node/issues/66791 is fixed
+const watchRecursively = process.platform !== 'linux'
 
 export function createFolderWatcher(
   dir: string,
@@ -63,10 +79,8 @@ export function createFolderWatcher(
 
   const listeners = new Map<FolderWatchEvent, Set<(filePath: string) => void>>()
   const knownFiles = new Set<string>()
+  const fsWatchers = new Map<string, FSWatcher>()
   let closed = false
-  let fsWatcher: FSWatcher | undefined
-  let currentWatchRoot: string | undefined
-  let pending: Promise<void> = Promise.resolve()
 
   function emit(event: FolderWatchEvent, filePath: string) {
     const handlers = listeners.get(event)
@@ -76,40 +90,74 @@ export function createFolderWatcher(
     }
   }
 
-  function isRegularFileSync(filePath: string): boolean {
-    try {
-      return statSync(filePath).isFile()
-    } catch {
-      return false
+  function unwatch(dir?: string) {
+    for (const [watchedDir, watcher] of fsWatchers) {
+      if (!dir || watchedDir === dir || watchedDir.startsWith(dir + '/')) {
+        fsWatchers.delete(watchedDir)
+        watcher.close()
+      }
     }
   }
 
-  async function isRegularFile(filePath: string): Promise<boolean> {
+  function watch(
+    dir: string,
+    recursive: boolean,
+    onEvent: (filePath: string) => void
+  ) {
+    if (closed || fsWatchers.has(dir)) return
+    let watcher: FSWatcher
     try {
-      return (await stat(filePath)).isFile()
+      watcher = fsWatch(dir, { recursive }, (_eventType, filename) => {
+        if (fsWatchers.get(dir) !== watcher) return
+        const name = filename?.replaceAll('\\', '/')
+        onEvent(name ? resolve(dir, name) : dir)
+        // a watched directory reports changes to itself under its own name
+        if (name === basename(dir)) onEvent(dir)
+      })
     } catch {
-      return false
+      return
     }
+    const recover = () => {
+      if (fsWatchers.get(dir) !== watcher) return
+      fsWatchers.delete(dir)
+      watcher.close()
+      onEvent(dir)
+    }
+    watcher.on('error', recover).on('close', recover)
+    fsWatchers.set(dir, watcher)
   }
 
-  try {
-    for (const entry of readdirSync(rootDir, {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      const entryPath = resolve(entry.parentPath, entry.name)
-      if (
-        !entry.isFile() &&
-        (!entry.isSymbolicLink() || !isRegularFileSync(entryPath))
-      ) {
-        continue
+  function onEvent(filePath: string) {
+    const rel = relative(rootDir, filePath)
+    if (!isOutsideRoot(rel)) handleChange(rel)
+  }
+
+  function collectFiles(dir: string, found: Set<string>, ancestors: string[]) {
+    if (!watchRecursively) watch(dir, false, onEvent)
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = resolve(dir, entry.name)
+      let target: { isFile(): boolean; isDirectory(): boolean } = entry
+      if (entry.isSymbolicLink()) {
+        try {
+          target = statSync(entryPath)
+        } catch {
+          continue
+        }
       }
-      const rel = relative(rootDir, entryPath)
-      if (isMatch(rel)) {
-        knownFiles.add(rel)
+      if (target.isDirectory()) {
+        try {
+          const realDir = realpathSync(entryPath)
+          if (ancestors.includes(realDir)) continue
+          collectFiles(entryPath, found, [...ancestors, realDir])
+        } catch (error) {
+          if (!isMissing(error)) throw error
+        }
+      } else if (target.isFile()) {
+        const rel = relative(rootDir, entryPath)
+        if (isMatch(rel)) found.add(rel)
       }
     }
-  } catch {}
+  }
 
   function unlinkKnownAncestors(rel: string) {
     let idx = rel.indexOf('/')
@@ -122,125 +170,91 @@ export function createFolderWatcher(
     }
   }
 
-  async function handleChange(rel: string) {
+  function unlinkTree(rel: string) {
+    const fullPath = resolve(rootDir, rel)
+    if (fsWatchers.has(fullPath)) unwatch(fullPath)
+    if (rel && knownFiles.delete(rel)) {
+      emit('unlink', rel)
+      return
+    }
+    const prefix = rel ? rel + '/' : ''
+    for (const known of knownFiles) {
+      if (known.startsWith(prefix)) {
+        knownFiles.delete(known)
+        emit('unlink', known)
+      }
+    }
+  }
+
+  function handleChange(rel: string, initial = false) {
     if (closed) return
     const fullPath = resolve(rootDir, rel)
     try {
-      const stats = await stat(fullPath)
-      if (closed) return
+      const stats = statSync(fullPath)
       if (stats.isFile()) {
         unlinkKnownAncestors(rel)
-        if (!isMatch(rel)) return
-        if (!knownFiles.has(rel)) {
+        if (knownFiles.has(rel)) {
+          emit('change', rel)
+          return
+        }
+        unlinkTree(rel)
+        if (isMatch(rel)) {
           knownFiles.add(rel)
           emit('add', rel)
-        } else {
-          emit('change', rel)
         }
       } else if (stats.isDirectory()) {
         if (rel && knownFiles.delete(rel)) {
           emit('unlink', rel)
         }
-        const entries = await readdir(fullPath, {
-          recursive: true,
-          withFileTypes: true,
-        })
-        if (closed) return
-        const seen = new Set<string>()
-        for (const entry of entries) {
-          const entryPath = resolve(entry.parentPath, entry.name)
-          if (
-            !entry.isFile() &&
-            (!entry.isSymbolicLink() || !(await isRegularFile(entryPath)))
-          ) {
-            continue
-          }
-          if (closed) return
-          const childRel = relative(rootDir, entryPath)
-          if (!isMatch(childRel)) continue
-          seen.add(childRel)
-          if (!knownFiles.has(childRel)) {
-            knownFiles.add(childRel)
-            emit('add', childRel)
-          }
+        if (!watchRecursively) {
+          unwatch(fullPath)
+        } else if (!rel) {
+          watch(rootDir, true, onEvent)
         }
+        const found = new Set<string>()
+        collectFiles(fullPath, found, [realpathSync(fullPath)])
         const prefix = rel ? rel + '/' : ''
-        for (const known of [...knownFiles]) {
-          if (known.startsWith(prefix) && !seen.has(known)) {
+        for (const known of knownFiles) {
+          if (known.startsWith(prefix) && !found.has(known)) {
             knownFiles.delete(known)
             emit('unlink', known)
           }
         }
+        for (const file of found) {
+          if (!knownFiles.has(file)) {
+            knownFiles.add(file)
+            if (!initial) emit('add', file)
+          }
+        }
       }
     } catch (error) {
-      if (closed) return
-      const code = (error as NodeJS.ErrnoException)?.code
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') return
-      if (rel && knownFiles.delete(rel)) {
-        emit('unlink', rel)
-      }
-      const prefix = rel ? rel + '/' : ''
-      for (const known of [...knownFiles]) {
-        if (known.startsWith(prefix)) {
-          knownFiles.delete(known)
-          emit('unlink', known)
-        }
-      }
-      if (!rel && currentWatchRoot === rootDir) {
-        attachWatcher()
-      }
+      if (closed || !isMissing(error)) return
+      unlinkTree(rel)
+      if (!rel) attach()
     }
   }
 
-  function attachWatcher() {
+  function attach(initial = false) {
     if (closed) return
-    const prev = fsWatcher
-    fsWatcher = undefined
-    currentWatchRoot = undefined
-    prev?.close()
-
-    let watchRoot = rootDir
-    for (;;) {
-      try {
-        readdirSync(watchRoot)
-        break
-      } catch {
-        const parent = path.dirname(watchRoot)
-        if (parent === watchRoot) return
-        watchRoot = parent
-      }
+    unwatch()
+    let watchDir = rootDir
+    while (!isDirectory(watchDir)) {
+      const parent = dirname(watchDir)
+      if (parent === watchDir) return
+      watchDir = parent
     }
-
-    try {
-      const nextWatcher = fsWatch(
-        watchRoot,
-        { recursive: true },
-        (_eventType, filename) => {
-          if (closed || filename == null) return
-          const normalized = resolve(watchRoot, filename.replaceAll('\\', '/'))
-          const rel = relative(rootDir, normalized)
-          if (isOutsideRoot(rel)) return
-          pending = pending.then(() => handleChange(rel)).catch(() => {})
-        }
-      )
-      fsWatcher = nextWatcher
-      currentWatchRoot = watchRoot
-      const rearm = () => {
-        if (closed || fsWatcher !== nextWatcher) return
-        pending = pending
-          .then(async () => {
-            if (closed || fsWatcher !== nextWatcher) return
-            attachWatcher()
-            await handleChange('')
-          })
-          .catch(() => {})
-      }
-      nextWatcher.on('error', rearm)
-      nextWatcher.on('close', rearm)
-    } catch {}
+    if (watchDir === rootDir) {
+      handleChange('', initial)
+      return
+    }
+    watch(watchDir, false, filePath => {
+      if (!isOutsideRoot(relative(filePath, rootDir))) attach()
+    })
+    const next = resolve(watchDir, relative(watchDir, rootDir).split('/')[0]!)
+    if (isDirectory(next)) attach()
   }
 
-  attachWatcher()
+  attach(true)
 
   return {
     on(event, listener) {
@@ -254,7 +268,7 @@ export function createFolderWatcher(
     },
     close() {
       closed = true
-      fsWatcher?.close()
+      unwatch()
       listeners.clear()
     },
   }
