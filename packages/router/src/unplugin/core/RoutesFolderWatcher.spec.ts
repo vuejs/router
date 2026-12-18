@@ -16,7 +16,7 @@ import type { FileWatcher, RoutesFolderOption } from '../options'
 import { resolveOptions } from '../options'
 import pathe from 'pathe'
 import fs from 'node:fs/promises'
-import { renameSync, watch, writeFileSync } from 'node:fs'
+import { readFileSync, renameSync, watch, writeFileSync } from 'node:fs'
 import type * as Fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -298,6 +298,43 @@ describe('RoutesFolderWatcher', () => {
         filePath: link,
         routePath: 'shared',
       })
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps watching the target of a page symlink after it is replaced',
+    async () => {
+      const { watcher, rootDir, srcDir } = await createWatcher({
+        src: 'src/pages',
+      })
+      const target = pathe.join(rootDir, 'shared.vue')
+      const staged = pathe.join(rootDir, 'shared.vue.tmp')
+      await fs.writeFile(target, '<template>1</template>', 'utf-8')
+      const link = pathe.join(srcDir, 'shared.vue')
+      const added = vi.fn()
+      const changes: string[] = []
+      watcher.on('add', ctx => {
+        if (ctx.filePath === link) added(ctx)
+      })
+      watcher.on('change', ctx => {
+        if (ctx.filePath === link) {
+          changes.push(readFileSync(target, 'utf-8'))
+        }
+      })
+
+      await fs.symlink(target, link)
+      await waitForSpy(added)
+
+      await fs.writeFile(staged, '<template>2</template>', 'utf-8')
+      await fs.rename(staged, target)
+      await vi.waitFor(() =>
+        expect(changes).toContain('<template>2</template>')
+      )
+
+      await fs.writeFile(target, '<template>3</template>', 'utf-8')
+      await vi.waitFor(() =>
+        expect(changes).toContain('<template>3</template>')
+      )
     }
   )
 

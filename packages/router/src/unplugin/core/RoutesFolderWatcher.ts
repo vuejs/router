@@ -171,7 +171,10 @@ export function createFolderWatcher(
 
   function watchLink(link: string) {
     watch(link, false, filePath => {
-      if (filePath === link) onEvent(link)
+      if (filePath !== link) return
+      unwatch(link)
+      watchLink(link)
+      onEvent(link)
     })
   }
 
