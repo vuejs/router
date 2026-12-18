@@ -19,7 +19,7 @@ Links to `references/` are relative to this skill's directory. App paths such as
 
 **Terms.** A _page component_ is a component file that the plugin turns into a route: each file in the routes folder (for example `src/pages/`), including parent layouts (`_parent.vue`) and named views (`index@aside.vue`), and each file that `beforeWriteFiles()` adds.
 
-This skill targets Vue Router **5.7.2 or later**. Upgrade first, then fix the peer dependency warnings of the install (for example `vue`). If the project cannot upgrade (for example a minimum release age policy), use the APIs of the installed version: before 5.7.2, import `RouterView` from `vue-router`, and `linkClass` and `OptionsApiPlugin` do not exist.
+This skill targets Vue Router **5.7.2 or later**. Upgrade first, then fix the peer dependency warnings of the install (for example `vue`). If the project cannot upgrade (for example a minimum release age policy), use the APIs of the installed version: before 5.7.2, import `RouterView` from `vue-router` (Vapor apps keep `vue-router/experimental/vapor`), and `linkClass` and `OptionsApiPlugin` do not exist.
 
 Check APIs against the **installed** Vue Router version: its exported types and the docs. The docs describe the latest release. For an older version, check the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag. If you cannot check a feature, tell the user before you say that it works.
 
@@ -43,6 +43,8 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
 
 ## Rules
 
+Rules 3, 5, 6, and 9 apply only to the experimental router (phase 2 and later).
+
 1. **Import from the correct entry.**
    - `vue-router/experimental`: `experimental_createRouter`, `RouterLink`, `RouterView`, `useLink`, resolvers, matchers, parsers, scroll restoration, `onRouteRendered`, data loaders.
    - `vue-router/experimental/pinia-colada`: `defineColadaLoader`. `vue-router/experimental/vapor`: Vapor `RouterLink` and `RouterView`.
@@ -56,7 +58,7 @@ Before phase 2, read [references/limitations.md](references/limitations.md). If 
 5. **Use arrays for query values.** `router.push({ query: { q: ['vue'] } })`. Other values warn (`D0002`).
 6. **Add `path` to replace the query.** A location with only `query` is relative: it merges with the current query. `router.push({ query: {} })` does not clear it. Use `router.push({ path: route.path, query: {} })`.
 7. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
-8. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values are allowed.
+8. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values work in `meta`, but `name`, `path`, and `alias` must be string literals (`B0004`, `B0005`, `B0007`).
 9. **Check router auto imports.** Text search does not find them. The `'vue-router'` preset of `unplugin-auto-import` imports `useLink` from `vue-router`. Replace it with `{ 'vue-router': ['useRoute', 'useRouter', 'onBeforeRouteLeave', 'onBeforeRouteUpdate'], 'vue-router/experimental': ['useLink'] }`. `VueRouterAutoImports` needs no change.
 10. **Let the diagnostics guide you.** If this skill does not cover a case, run the app and read the warnings and diagnostics in the browser console, the dev server, and the build output. Each diagnostic gives a `why` and a `fix`: apply the fix. See [references/diagnostics.md](references/diagnostics.md).
 
