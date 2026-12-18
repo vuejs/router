@@ -59,13 +59,13 @@ Do this for each query key that the audit found:
 1. **Find the page that owns the key.** Declare the param in the `definePage()` of that page. If several child pages use the key, declare it in the parent (`users.vue` or `_parent.vue`): child routes inherit the query params of their parents.
 2. **Pick the options from the old code.**
 
-   | Old code                                       | `definePage({ params: { query: { ... } } })`                                                                                             |
-   | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-   | `Number(route.query.page) \|\| 1`              | `page: { parser: 'int', default: 1 }`                                                                                                    |
-   | `route.query.q as string`                      | `q: {}`                                                                                                                                  |
-   | `[].concat(route.query.tag ?? [])`             | `tag: { format: 'array' }`                                                                                                               |
-   | a guard that redirects when the key is missing | `token: { required: true }` only rejects the match: no redirect, and another route (e.g. the 404) can match. Keep the guard to redirect. |
-   | parsing with a library (dates, enums, JSON)    | a custom parser in `src/params/`                                                                                                         |
+   | Old code                                       | `definePage({ params: { query: { ... } } })`                                                                                                  |
+   | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `Number(route.query.page) \|\| 1`              | `page: { parser: 'int', default: 1 }`                                                                                                         |
+   | `route.query.q as string`                      | `q: {}`                                                                                                                                       |
+   | `[].concat(route.query.tag ?? [])`             | `tag: { format: 'array' }`                                                                                                                    |
+   | a guard that redirects when the key is missing | `token: {}` (optional) and keep the guard. `required: true` rejects the match before guards run: the guard never runs and the 404 page shows. |
+   | parsing with a library (dates, enums, JSON)    | a custom parser in `src/params/`                                                                                                              |
 
 3. **Change the reads** from `route.query.page` to `route.params.page`, and remove the casts and coercion.
 4. **Change the writes.** A relative location keeps the current params, and a param overrides its key: `push({ query: { page: ['2'] } })` keeps the old page and warns `R0123`. Use params instead:
@@ -150,9 +150,9 @@ const sort = computed({
 
 - A query param uses the **last** value by default. Use `format: 'array'` for all values.
 - A key without a value (`?active`) is the same as an empty value (`?active=`). The built-in parsers reject it: with `bool`, `?active` gives `undefined`. Add `default: false`, or write a custom parser that accepts `''`.
-- An invalid query value does not prevent the match: the param uses its `default`, or has no value. Use `required: true` to reject the route instead.
+- An invalid query value does not prevent the match: the param uses its `default`, or has no value. Use `required: true` (and remove `default`) to reject the route instead.
 - A path param that fails `get` does not match: the next route (for example the 404) can match.
-- Call `miss()` in `get` for invalid values. Other errors warn `R0126`.
+- Call `miss()` in `get` for invalid values. Other errors warn `R0126` in dev. An optional query or hash param ignores the error and has no value, with no warning.
 - Define a custom parser in `src/params/<name>.ts` with a named `parser` export. Do not re-export it (`B0018`).
 - Set a parser in the file name or in `definePage()`, not both (`B0021`).
 - A Standard Schema (Zod, Valibot) parser converts back with `String(value)`. Use it only when this gives the original URL value. Else, use `defineParamParser()` with a `set`.
