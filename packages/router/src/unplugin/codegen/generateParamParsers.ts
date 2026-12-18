@@ -8,10 +8,10 @@ import type { TreeNode } from '../core/tree'
 import { toStringLiteral } from '../utils'
 import { diagnostics } from '../diagnostics'
 import { glob } from 'tinyglobby'
-import { babelParse } from '@vue-macros/common'
+import { parseCode } from '../core/ast'
 import { promises as fs } from 'node:fs'
 import { parse as parsePathe, relative, resolve } from 'pathe'
-import { camelCase } from 'scule'
+import { camelCase } from '../core/utils'
 import type { Program, VariableDeclaration } from '@babel/types'
 
 /**
@@ -111,7 +111,7 @@ export function getParamParserKind(
 ): ParamParserKind | undefined {
   let ast: Program
   try {
-    ast = babelParse(source, /\.tsx?$/.test(filename) ? 'ts' : 'js')
+    ast = parseCode(source, /\.tsx?$/.test(filename) ? 'ts' : 'js')
   } catch {
     return
   }
