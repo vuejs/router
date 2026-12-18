@@ -1,4 +1,5 @@
-import { isPackageExists as isPackageInstalled } from 'local-pkg'
+import { createRequire } from 'node:module'
+import { resolve as resolveNodePath } from 'node:path'
 import { getFileBasedRouteName, isArray } from './core/utils'
 import { diagnostics } from './diagnostics'
 import type { TreeNode } from './core/tree'
@@ -7,6 +8,23 @@ import type { EditableTreeNode } from './core/extendRoutes'
 import { type ParseSegmentOptions } from './core/treeNodeValue'
 import { type _Awaitable } from './utils'
 import type { UnpluginContextMeta } from 'unplugin'
+
+export function isPackageInstalled(
+  name: string,
+  root = process.cwd()
+): boolean {
+  const req = createRequire(resolveNodePath(root, 'package.json'))
+  try {
+    req.resolve(`${name}/package.json`)
+    return true
+  } catch {}
+  try {
+    req.resolve(name)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Options for a routes folder.
@@ -356,6 +374,24 @@ export const DEFAULT_OPTIONS = {
 } satisfies Options
 
 /**
+ * Minimal watcher interface compatible with Vite's `server.watcher`.
+ *
+ * @internal
+ */
+export interface FileWatcher {
+  on(
+    event: 'add' | 'change' | 'unlink',
+    listener: (filePath: string) => void
+  ): unknown
+  off(
+    event: 'add' | 'change' | 'unlink',
+    listener: (filePath: string) => void
+  ): unknown
+  add?: (paths: string | readonly string[]) => unknown
+  cwd?: string
+}
+
+/**
  * Expected server context provided to hooks.
  *
  * @internal
@@ -386,6 +422,11 @@ export interface ServerContext {
    * Triggers a full page reload.
    */
   reload: () => void
+
+  /**
+   * Shared filesystem watcher provided by the dev server (e.g. Vite's `server.watcher`).
+   */
+  watcher?: FileWatcher
 }
 
 function normalizeRoutesFolderOption(routesFolder: RoutesFolder) {
