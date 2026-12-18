@@ -190,8 +190,7 @@ export function createFolderWatcher(
   }
 
   function unlinkTree(rel: string) {
-    const fullPath = resolve(rootDir, rel)
-    if (fsWatchers.has(fullPath)) unwatch(fullPath)
+    unwatch(resolve(rootDir, rel))
     if (rel && knownFiles.delete(rel)) {
       emit('unlink', rel)
       return
@@ -225,11 +224,8 @@ export function createFolderWatcher(
         if (rel && knownFiles.delete(rel)) {
           emit('unlink', rel)
         }
-        if (!watchRecursively) {
-          unwatch(fullPath)
-        } else if (!rel) {
-          watch(rootDir, true, onEvent)
-        }
+        if (!watchRecursively || !rel) unwatch(fullPath)
+        if (watchRecursively && !rel) watch(rootDir, true, onEvent)
         const found = new Set<string>()
         const ancestors = realAncestors(rel)
         if (ancestors) collectFiles(fullPath, found, ancestors)
