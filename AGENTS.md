@@ -36,6 +36,7 @@ Keep this skill in sync with file-based routing, the experimental router, param 
 
 - Update the matching reference when you change `experimental_createRouter`, the resolver, matchers, param parsers, `definePage()` resolver codegen, `ScrollRestoration`, or `onRouteRendered` behavior.
 - When you implement a missing feature (for example `addRoute()`, `props`, or `definePage()` path overrides), remove it from `references/limitations.md` and document the new API.
+- When you deprecate an API or change a default for v6 (for example `caseSensitive`), add it to `references/v6-defaults.md`.
 
 #### Diagnostics
 
