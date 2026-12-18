@@ -14,6 +14,7 @@ import type {
   RoutesFolderOptionResolved,
 } from '../options'
 import { _OverridableOption } from '../options'
+import { diagnostics } from '../diagnostics'
 import { appendExtensionListToPattern, asRoutePath } from './utils'
 
 export type FolderWatchEvent = 'add' | 'change' | 'unlink' | 'unlinkDir'
@@ -114,7 +115,13 @@ export function createFolderWatcher(
         // a watched directory reports changes to itself under its own name
         if (name === basename(dir)) onEvent(dir)
       })
-    } catch {
+    } catch (error) {
+      if (!isMissing(error)) {
+        diagnostics.VUE_ROUTER_B0041({
+          dir,
+          message: (error as Error).message,
+        })
+      }
       return
     }
     const recover = () => {

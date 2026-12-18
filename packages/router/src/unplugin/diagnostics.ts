@@ -253,6 +253,13 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       docs: 'https://router.vuejs.org/errors/vue_router_b0033',
     },
 
+    // --- core/RoutesFolderWatcher.ts ---
+    VUE_ROUTER_B0041: {
+      why: (p: { dir: string; message: string }) =>
+        `Cannot watch "${p.dir}" for changes: ${p.message}`,
+      fix: 'Restart the dev server after fixing the error. On Linux, ENOSPC means the inotify watch limit (fs.inotify.max_user_watches) is too low.',
+    },
+
     // --- index.ts ---
     VUE_ROUTER_B0030: {
       why: '`caseSensitive` will default to `true` in the next major.',

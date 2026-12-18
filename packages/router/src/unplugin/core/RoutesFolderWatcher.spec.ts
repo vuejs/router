@@ -16,7 +16,15 @@ import type { FileWatcher, RoutesFolderOption } from '../options'
 import { resolveOptions } from '../options'
 import pathe from 'pathe'
 import fs from 'node:fs/promises'
+import { watch } from 'node:fs'
+import type * as Fs from 'node:fs'
 import { tmpdir } from 'node:os'
+import { mockWarn } from '../../tests/vitest-mock-warn'
+
+vi.mock('node:fs', async importOriginal => {
+  const fs = await importOriginal<typeof Fs>()
+  return { ...fs, watch: vi.fn(fs.watch) }
+})
 
 const FIXTURES_ROOT = pathe.resolve(
   pathe.join(tmpdir(), 'vue-router-' + Date.now())
@@ -562,6 +570,20 @@ describe('RoutesFolderWatcher', () => {
     expect(addChild).toHaveBeenCalledWith({
       filePath: childPath,
       routePath: 'a.vue/b',
+    })
+  })
+
+  describe('watch failures', () => {
+    mockWarn()
+
+    it('warns when the folder cannot be watched', async () => {
+      vi.mocked(watch).mockImplementationOnce(() => {
+        throw Object.assign(new Error('ENOSPC: watcher limit reached'), {
+          code: 'ENOSPC',
+        })
+      })
+      await createWatcher({ src: 'src/pages' })
+      expect('VUE_ROUTER_B0041').toHaveBeenWarned()
     })
   })
 })
