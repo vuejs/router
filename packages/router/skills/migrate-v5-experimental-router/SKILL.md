@@ -34,8 +34,9 @@ Do only the phases that the user asks for. For a full migration, use this order.
 | 2     | `createRouter` to `experimental_createRouter` + `auto-resolver` | experimental           | [references/experimental-router.md](references/experimental-router.md) |
 | 3     | Manual coercion and `:id(\\d+)` to param parsers, then refactor | experimental           | [references/param-parsers.md](references/param-parsers.md)             |
 | 4     | `scrollBehavior` to `useScrollRestoration()`                    | stable or experimental | [references/scroll-restoration.md](references/scroll-restoration.md)   |
+| 5     | Adopt the v6 defaults, remove deprecated APIs                   | experimental           | [references/v6-defaults.md](references/v6-defaults.md)                 |
 
-The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone. Skip it if the app has no `scrollBehavior`.
+The target is the experimental router and its APIs. Use the stable router only as a step between phases, or when the user asks for one phase alone. Phase 4 does not depend on the other phases: you can do it first or alone. Skip it if the app has no `scrollBehavior`. Phases 1 to 4 keep the URL matching of the app (`caseSensitive`, `trailingSlash`). Phase 5 changes it, after the other phases pass. For a full migration, always tell the user about phase 5 at the end, also if they skip it.
 
 Always use the file-based routing plugin. It generates a fixed resolver at build time: the lightest resolver, with typed routes. Do not write a resolver by hand. If the user does not want page files, declare the routes at build time in `beforeWriteFiles(root)` with `root.insertRoute()` or `root.insertFile()`. These routes are typed too, but they cannot use `definePage()`: set `meta` and params in `extendRoute()`. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md). Do phase 1 before phase 2.
 

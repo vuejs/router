@@ -24,6 +24,7 @@ This list has the codes that the migration usually causes.
 | `R0043`            | two `useScrollRestoration()` calls share a key                  | 4     |
 | `R0044`            | `useScrollRestoration()` without the plugin                     | 4     |
 | `R1002`            | a data loader returns `new NavigationResult()`. Use `reroute()` | any   |
+| `R0025`            | a navigation guard calls `next()`                               | 5     |
 
 `Record "x" not found` (thrown, no code): the route name does not exist. Use the generated name.
 
