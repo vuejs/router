@@ -87,6 +87,7 @@ import type {
 } from './route-props'
 import type { RecordName } from './route-resolver/resolver-abstract'
 import type { RouteLocationNormalizedLoadedGeneric } from '../typed-routes'
+import { warnNonArrayQueryValues } from './query'
 
 // TODO(v6): remove with the classic router
 /**
@@ -721,6 +722,13 @@ export function experimental_createRouter(
       currentRoute.value === START_LOCATION
     ) {
       diagnostics.VUE_ROUTER_R0130({ location: to })
+    }
+
+    // the router warns so it does not depend on the resolver, which may
+    // normalize the values before resolving. push() and replace() call
+    // resolve() so they warn exactly once.
+    if (__DEV__ && typeof to === 'object') {
+      warnNonArrayQueryValues(to.query)
     }
 
     const matchedRoute = resolver.resolve(

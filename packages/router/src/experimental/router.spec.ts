@@ -711,6 +711,12 @@ describe('Experimental Router', () => {
     expect('VUE_ROUTER_D0002').toHaveBeenWarnedTimes(2)
   })
 
+  it('warns about non array query values in resolve() with a name', async () => {
+    const { router } = await newRouter()
+    router.resolve({ name: 'Foo', query: { redirect: '/logs' } })
+    expect('VUE_ROUTER_D0002').toHaveBeenWarned()
+  })
+
   it('does not warn with array or undefined raw query values', async () => {
     const { router } = await newRouter()
     await router.push({ path: '/', query: { a: ['1', 2], b: undefined } })

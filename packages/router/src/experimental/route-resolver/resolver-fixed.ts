@@ -1,7 +1,6 @@
 import {
   experimental_normalizeQuery as normalizeQuery,
   experimental_parseQuery as parseQuery,
-  warnNonArrayQueryValues,
 } from '../query'
 import { stringifyQuery } from '../../query'
 import {
@@ -247,10 +246,6 @@ export function createResolve<
   function resolve(
     ...[to, currentLocation]: _resolveArgs
   ): ResolverLocationResolved<TRecord> {
-    if (__DEV__ && typeof to === 'object') {
-      warnNonArrayQueryValues(to.query)
-    }
-
     // named location, e.g. { name: 'foo', params }
     // or relative location (second argument is current location)
     if (typeof to === 'object' && (to.name || to.path == null)) {
