@@ -5,6 +5,7 @@ declare module 'vue-router' {
   interface TypesConfig {
     ParamParsers: never
     RouteNamedMap: import('vue-router/auto-routes').RouteNamedMap
+    _RouteFileInfoMap: import('vue-router/auto-routes')._RouteFileInfoMap
   }
 }
 
@@ -45,5 +46,24 @@ declare module 'vue-router/auto-routes' {
       { id: string },
       never
     >
+    '/users/[id=int]': RouteRecordInfo<
+      '/users/[id=int]',
+      '/users/:id',
+      { id: number },
+      { id: number },
+      never
+    >
+    '/[projectId]/issues': RouteRecordInfo<
+      '/[projectId]/issues',
+      '/:projectId/issues',
+      { projectId: string | number },
+      { projectId: string },
+      never
+    >
   }
+
+  export type _RouteNamesForFilePath<FilePath extends string> =
+    _RouteFileInfoMap extends Record<FilePath, infer Info>
+      ? Info['routes']
+      : keyof RouteNamedMap
 }

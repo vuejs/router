@@ -9,8 +9,26 @@ import { transformerTwoslash } from '@shikijs/vitepress-twoslash'
 import { ModuleResolutionKind } from 'typescript'
 // TODO: simplify and only importwm from '../twoslash/files'
 import { typedRouterFileAsModule } from '../twoslash-files.ts'
-import { extraFiles } from '../twoslash/files.ts'
+import { extraFiles, typedRouterForRoute } from '../twoslash/files.ts'
 import llmstxt from 'vitepress-plugin-llms'
+
+// Twoslash compiles every Vue block as `index.vue`. Blocks that read the route
+// declare `// @page: src/pages/...` (a twoslash tag, removed from the output),
+// and this maps it to the route the `sfc-typed-router` Volar plugin uses to
+// type `useRoute()` for the block.
+const pageFileRE = /\/\/\s*@page:\s*(src\/pages\/[^\s]+\.vue)/
+
+function routeNameFromPageFile(file: string): string {
+  const segments = file
+    .replace(/^src\/pages\//, '')
+    .replace(/\.vue$/, '')
+    .split('/')
+    .filter(segment => !segment.startsWith('('))
+
+  if (segments[segments.length - 1] === 'index') segments.pop()
+
+  return '/' + segments.join('/')
+}
 
 // TODO:
 // export const META_IMAGE = 'https://router.vuejs.org/social.png'
@@ -132,6 +150,33 @@ export const sharedConfig = defineConfig({
             'router.ts': typedRouterFileAsModule,
             // 'typed-router.d.ts': typedRouterFile,
           },
+          // Type `useRoute()` in pages the way the app does, instead of typing
+          // it with every route. `@page` is a twoslash-only tag: it is removed
+          // from the rendered code.
+          customTags: ['page'],
+          vueCompilerOptions: {
+            rootDir: process.cwd(),
+            plugins: [
+              {
+                name: 'vue-router/volar/sfc-typed-router',
+                options: { rootDir: process.cwd() },
+              },
+            ],
+          },
+        },
+        typesCache: {
+          preprocess(code, _lang, options) {
+            const pageFile = code.match(pageFileRE)?.[1]
+
+            if (options?.extraFiles) {
+              options.extraFiles['typed-router.d.ts'] = typedRouterForRoute(
+                pageFile && routeNameFromPageFile(pageFile)
+              )
+            }
+          },
+          // The route changes with each block: do not reuse a cached result.
+          read: () => null,
+          write: () => {},
         },
       }),
     ],

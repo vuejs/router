@@ -20,7 +20,7 @@ The router encodes and decodes URLs for you. The rule to remember: **give decode
 
 ## Named locations and params
 
-The examples below use the default names generated from the page files. The router encodes each param. In a regular path param, a `/` becomes `%2F`, so the param stays one segment:
+The examples below use the default names generated from the page components. The router encodes each param. In a regular path param, a `/` becomes `%2F`, so the param stays one segment:
 
 ```ts
 // user/[username].vue

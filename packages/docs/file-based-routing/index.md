@@ -144,7 +144,7 @@ To get the best TypeScript experience in Single File Components, add the followi
 ```
 
 - `vue-router/volar/sfc-route-blocks` — enables `<route>` blocks in SFCs for defining per-page route metadata
-- `vue-router/volar/sfc-typed-router` — makes `useRoute()` return a typed route based on the current page component, so `route.params` is correctly typed
+- `vue-router/volar/sfc-typed-router` — makes `useRoute()` return a typed route based on the current page component (including `_parent.vue` and named views), so `route.params` is correctly typed without an argument
 
 ### TypeScript 7.1 content mapper
 

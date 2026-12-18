@@ -62,10 +62,11 @@ The plugin scans only the top level of each folder (no nested folders). Use `inc
 
 A custom parser with the same file name as a built-in one (e.g. `src/params/int.ts`) replaces it.
 
-```vue
+```vue twoslash
 <!-- src/pages/users/[id=int].vue -->
 <script setup lang="ts">
-const route = useRoute('/users/[id=int]')
+// @page: src/pages/users/[id=int].vue
+const route = useRoute()
 route.params.id // number
 </script>
 ```
@@ -352,7 +353,7 @@ definePage({
 ```
 
 ```ts
-// in another page: hash: { section: 'section' }
+// in another page component: hash: { section: 'section' }
 router.push({
   name: '/guide',
   params: { section: { heading: 'setup', tab: 'vue' } },

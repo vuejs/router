@@ -33,7 +33,7 @@ import './typed-router.d'
 // @moduleResolution: bundler
  -->
 
-```vue
+```vue twoslash
 <script lang="ts">
 import { defineColadaLoader } from 'vue-router/experimental/pinia-colada'
 import { userQuery } from '@/queries/users'
@@ -44,16 +44,10 @@ export const useUserData = defineColadaLoader('/users/[id]', to =>
 </script>
 
 <script lang="ts" setup>
-const route = useRoute('/users/[id]')
+// @page: src/pages/users/[id].vue
+const route = useRoute()
 
-const {
-  user,
-  status,
-  error
-  isLoading,
-  reload,
-  refresh,
-} = useUserData()
+const { data: user, status, error, isLoading, reload, refresh } = useUserData()
 </script>
 
 <template>

@@ -10,12 +10,13 @@ Data Loaders are experimental. Feedback is very welcome to shape the future of d
 
 ## Example
 
-```vue
+```vue twoslash
 <script lang="ts">
 import { defineBasicLoader } from 'vue-router/experimental'
 import { getUserById } from '../api'
 
 export const useUserData = defineBasicLoader(
+  '/users/[id]',
   (to, { signal }) => {
     return getUserById(to.params.id, { signal })
   },
@@ -27,14 +28,12 @@ export const useUserData = defineBasicLoader(
 </script>
 
 <script lang="ts" setup>
-const route = useRoute('/users/[id]')
+// @page: src/pages/users/[id].vue
+import { useRoute } from 'vue-router'
 
-const {
-  user,
-  error
-  isLoading,
-  reload,
-} = useUserData()
+const route = useRoute()
+
+const { data: user, error, isLoading, reload } = useUserData()
 </script>
 
 <template>
