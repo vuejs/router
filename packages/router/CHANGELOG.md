@@ -1,3 +1,12 @@
+## [5.7.6](https://github.com/vuejs/router/compare/v5.7.5...v5.7.6) (2026-12-18)
+
+### Bug Fixes
+
+- **experimental:** allow omitting optional path params on push ([#3059](https://github.com/vuejs/router/issues/3059)) ([a7c5e28](https://github.com/vuejs/router/commit/a7c5e28b207505fa79989b4a6d94b6dc73e026ef))
+- **experimental:** require params on absolute locations ([#3062](https://github.com/vuejs/router/issues/3062)) ([d7eb70b](https://github.com/vuejs/router/commit/d7eb70b4763a3697e0a6ae7951c9acd803391d0c))
+- **experimental:** warn about non-array query values in resolve() ([#3061](https://github.com/vuejs/router/issues/3061)) ([0d48cbf](https://github.com/vuejs/router/commit/0d48cbfb2cb55c5806fae90b1af1dd859c19ff62))
+- **unplugin:** warn for unknown params.path names ([#3060](https://github.com/vuejs/router/issues/3060)) ([49b808a](https://github.com/vuejs/router/commit/49b808a76af3c5be9761600d224325995821ed9b))
+
 ## [5.7.5](https://github.com/vuejs/router/compare/v5.7.4...v5.7.5) (2026-12-17)
 
 ### Bug Fixes
