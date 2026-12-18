@@ -20,6 +20,7 @@
 - Natural language and sections that follow each other
 - Ensure no information is duplicated across docs
 - Cross reference other docs when needed
+- Terms: write _page component_ for a component file that file-based routing turns into a route, including `_parent.vue` and named views. Write _route component_ only for any component that a route record renders, also with a manual `routes` array. Do not write _page_ alone for the file: it also means the rendered screen and the `page` query param of the examples.
 
 ## CI
 
@@ -27,7 +28,7 @@ When you upgrade `playwright` or `@playwright/test`, also update the Playwright 
 
 ## Skills
 
-### `skills/migrate-v5-experimental-router`
+### `packages/router/skills/migrate-v5-experimental-router`
 
 Keep this skill in sync with file-based routing, the experimental router, param parsers, and scroll restoration. Reference paths below are relative to this skill.
 

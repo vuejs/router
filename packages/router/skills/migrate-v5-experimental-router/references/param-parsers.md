@@ -83,8 +83,8 @@ Keys that need no parsing can stay in `route.query`. Read them with `String(rout
 
 The route map types the params of each route, path, query, and hash params together. Use these types and remove the old casts. The type check then shows the code to fix.
 
-- **In a page:** `useRoute()` is typed for that page by the `sfc-typed-router` Volar plugin.
-- **In other components:** `useRoute('/search')` narrows the type to that route and its children. It does not check the route at runtime: use it only in components that this route renders. For a composable that several routes use, give a union of names: `useRoute<'/a' | '/b'>()`. Each of these routes must declare the params that the composable reads. It does not check the route at runtime either, and the type check does not see a new route that uses the composable: add its name to the union.
+- **In a page component:** `useRoute()` with no argument. The `sfc-typed-router` Volar plugin types it for that file, also in `_parent.vue` and named views. Do not pass a route name.
+- **In any other file:** the plugin stores file info only for page components, so `useRoute()` is typed with all routes. In a component that one route renders, `useRoute('/search')` narrows the type to that route and its children. It does not check the route at runtime: use it only when that route renders the component. For a composable that several routes use, give a union of names: `useRoute<'/a' | '/b'>()`. Each of these routes must declare the params that the composable reads. It does not check the route at runtime either, and the type check does not see a new route that uses the composable: add its name to the union.
 - **As props:** `definePage({ props: true })` passes the params as props and adds them to the `defineProps()` type. Prefer this for components that are also used outside the router.
 - **In navigation:** `router.push()` and `<RouterLink :to>` with a `name` check the params against the route map: `{ name: '/users/[id=int]', params: { id: 42 } }`.
 - **In guards:** `to.name` narrows `to.params`: `if (to.name === '/users/[id=int]') to.params.id // number`.
@@ -132,7 +132,8 @@ export const parser = defineParamParser<'asc' | 'desc'>({
 A writable `computed()` replaces the sync code. Use it with `v-model`:
 
 ```ts
-const route = useRoute('/search')
+// src/pages/search.vue
+const route = useRoute()
 const router = useRouter()
 
 const sort = computed({

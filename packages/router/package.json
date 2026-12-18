@@ -20,6 +20,7 @@
     "index.cjs",
     "README.md",
     "route.schema.json",
+    "skills",
     "vue-router-auto-resolver.d.mts",
     "vue-router-auto-routes.d.mts",
     "vue-router-auto.d.ts",
