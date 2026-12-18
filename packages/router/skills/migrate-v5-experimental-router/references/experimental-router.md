@@ -13,21 +13,21 @@ Follow the Installation section of the docs. Then check these points:
 - Register `RouterLink` and `RouterView` from `vue-router/experimental` with `app.component()`. In a Vapor app, import both from `vue-router/experimental/vapor`.
 - Change the routers in tests and stories too: see [tests.md](tests.md).
 - Import `useLink` from `vue-router/experimental`, also in the auto-import config ([rule 9](../SKILL.md#rules)). Replace `<RouterLink custom>` with a component that calls `useLink()` (`D0003`).
-- Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `:link-class`. It takes a function that receives the state of the link: `0` inactive, `1` active, `2` exact active. A class name string is a runtime `TypeError`. For `active-class="active"`, write `:link-class="state => (state > 0 ? 'active' : null)"`, and use `state > 1` for `exact-active-class`.
+- Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `:link-class`. It takes a function that receives the state of the link: `0` inactive, `1` active, `2` exact active. A class name string is a runtime `TypeError`. A custom function replaces the default classes: keep `router-link-exact-active` if the app styles it. For `active-class="active"`, write `:link-class="state => ({ active: state > 0, 'router-link-exact-active': state > 1 })"`. Use `state > 1` for `exact-active-class`.
 - UI libraries: components that call `useLink()` on the registered `RouterLink` (Vuetify) use the experimental one. Components that import `RouterLink` from `vue-router` (Nuxt UI) use the stable one: links navigate, but check the active classes.
 - Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
 - Install `DataLoaderPlugin` and `ScrollRestoration` before `app.use(router)`. If `DataLoaderPlugin` gives a type error with the experimental router, cast at the call and tell the user.
 
 Router options:
 
-| Option                                    | Status                                                                 |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| `routes`                                  | not accepted. Use `resolver`.                                          |
-| `parseQuery`                              | ignored. Use query params ([param-parsers.md](param-parsers.md))       |
-| `stringifyQuery`                          | not used to build URLs                                                 |
-| `strict`, `sensitive`, `end`              | ignored. See [Case and trailing slash](#case-and-trailing-slash)       |
-| `scrollBehavior`                          | works, but deprecated ([scroll-restoration.md](scroll-restoration.md)) |
-| `linkActiveClass`, `linkExactActiveClass` | removed. Use `linkClass` (Active links in the docs)                    |
+| Option                                    | Status                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `routes`                                  | not accepted. Use `resolver`.                                                |
+| `parseQuery`                              | ignored. Use query params ([param-parsers.md](param-parsers.md))             |
+| `stringifyQuery`                          | ignored. The router uses its own serializer                                  |
+| `strict`, `sensitive`, `end`              | ignored. See [Case and trailing slash](#case-and-trailing-slash)             |
+| `scrollBehavior`                          | works, but deprecated ([scroll-restoration.md](scroll-restoration.md))       |
+| `linkActiveClass`, `linkExactActiveClass` | removed. Use `linkClass` (Active links in the docs), and return both classes |
 
 ## 2. Fix the app code
 
