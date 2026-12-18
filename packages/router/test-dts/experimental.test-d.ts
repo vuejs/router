@@ -20,6 +20,7 @@ import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
   useLink,
+  type UseLinkOptions,
   useRoute,
   useRouter,
 } from 'vue-router'
@@ -199,6 +200,8 @@ describe('named locations without params', () => {
     router.resolve({ name: 'user' })
     // @ts-expect-error: id is required
     useLink({ to: { name: 'user' } })
+    // @ts-expect-error: id is required
+    ;({ to: { name: 'user' } }) satisfies UseLinkOptions
     // @ts-expect-error: the q query param is required
     router.push({ name: 'list' })
     router.push({ name: 'user', params: { id: 1 } })

@@ -72,14 +72,18 @@ export interface EXPERIMENTAL_RouteRecordInfoGeneric extends Omit<
 export type EXPERIMENTAL_RouteLocationAsNamedTyped<
   RouteMap extends { [K in keyof RouteMap]: RouteRecordInfoGeneric },
   Name extends keyof RouteMap,
-> = RouteQueryAndHash &
-  RouteLocationOptions & {
-    // Extract is needed because keyof can produce numbers
-    name: Extract<Name, string | symbol>
-    path?: undefined
-  } & ({} extends RouteMap[Name]['paramsRaw']
-    ? { params?: RouteMap[Name]['paramsRaw'] }
-    : { params: RouteMap[Name]['paramsRaw'] })
+> =
+  // distribute to keep each name tied to its own params
+  Name extends unknown
+    ? RouteQueryAndHash &
+        RouteLocationOptions & {
+          // Extract is needed because keyof can produce numbers
+          name: Extract<Name, string | symbol>
+          path?: undefined
+        } & ({} extends RouteMap[Name]['paramsRaw']
+          ? { params?: RouteMap[Name]['paramsRaw'] }
+          : { params: RouteMap[Name]['paramsRaw'] })
+    : never
 
 /**
  * Location of the experimental router without a `name`, relative to the
