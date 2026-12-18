@@ -7,6 +7,7 @@ Find what the app uses before you change code. Give the user a short list. Mark 
 - `vue-router` must be `>=5`. Check `package.json` and the lockfile.
 - Remove `unplugin-vue-router`. Its imports move to `vue-router/*` entries. See the [migration guide](https://router.vuejs.org/guide/migration/v4-to-v5.md).
 - Find the bundler. Route HMR works only with Vite.
+- Find `moduleResolution` in each `tsconfig` and the configs that they extend. `"node"` or `"node10"` needs change in phase 1 ([file-based-routing.md](file-based-routing.md#1-set-up-the-plugin)).
 
 ## 2. Search the app
 
