@@ -8,7 +8,11 @@ import type {
   RouteRecordInfoGeneric,
   RouteRecordNameGeneric,
 } from '../typed-routes'
-import type { _RouteLocationBase, RouteLocationOptions } from '../types'
+import type {
+  _RouteLocationBase,
+  RouteLocationOptions,
+  RouteQueryAndHash,
+} from '../types'
 import type { _Awaitable } from '../types/utils'
 import type { LocationQuery } from './query'
 import type { MatcherParamsFormatted } from './route-resolver/matchers/matcher-pattern'
@@ -57,6 +61,40 @@ export interface EXPERIMENTAL_RouteRecordInfoGeneric extends Omit<
 > {
   paramsRaw: MatcherParamsFormatted
   params: MatcherParamsFormatted
+}
+
+/**
+ * Named location of the experimental router. `params` can be omitted only when
+ * the route has no required params.
+ *
+ * @internal
+ */
+export type EXPERIMENTAL_RouteLocationAsNamedTyped<
+  RouteMap extends { [K in keyof RouteMap]: RouteRecordInfoGeneric },
+  Name extends keyof RouteMap,
+> = RouteQueryAndHash &
+  RouteLocationOptions & {
+    // Extract is needed because keyof can produce numbers
+    name: Extract<Name, string | symbol>
+    path?: undefined
+  } & ({} extends RouteMap[Name]['paramsRaw']
+    ? { params?: RouteMap[Name]['paramsRaw'] }
+    : { params: RouteMap[Name]['paramsRaw'] })
+
+/**
+ * Location of the experimental router without a `name`, relative to the
+ * current location.
+ *
+ * @internal
+ */
+export interface EXPERIMENTAL_RouteLocationAsRelativeTyped<
+  RouteMap extends { [K in keyof RouteMap]: RouteRecordInfoGeneric },
+  Name extends keyof RouteMap,
+>
+  extends RouteQueryAndHash, RouteLocationOptions {
+  name?: undefined
+  params?: RouteMap[Name]['paramsRaw']
+  path?: undefined
 }
 
 /**
