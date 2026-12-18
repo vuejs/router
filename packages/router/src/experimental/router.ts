@@ -25,7 +25,6 @@ import {
 import type {
   RouteLocationAsPath,
   RouteLocationAsRelative,
-  RouteLocationAsRelativeTyped,
   RouteLocationAsString,
   RouteLocationRaw,
   RouteMap,
@@ -36,6 +35,8 @@ import type {
   EXPERIMENTAL_ErrorListener,
   EXPERIMENTAL_NavigationGuard,
   EXPERIMENTAL_NavigationHookAfter,
+  EXPERIMENTAL_RouteLocationAsNamedTyped,
+  EXPERIMENTAL_RouteLocationAsRelativeTyped,
   EXPERIMENTAL_RouteLocationNormalized,
   EXPERIMENTAL_RouteLocationResolved,
   EXPERIMENTAL_RouteRecordRedirectOption,
@@ -550,7 +551,9 @@ export interface EXPERIMENTAL_Router
    * @param currentLocation - Optional current location to resolve against
    */
   resolve<Name extends keyof RouteMap = keyof RouteMap>(
-    to: RouteLocationAsRelativeTyped<RouteMap, Name>,
+    to:
+      | EXPERIMENTAL_RouteLocationAsNamedTyped<RouteMap, Name>
+      | EXPERIMENTAL_RouteLocationAsRelativeTyped<RouteMap, Name>,
     // NOTE: This version doesn't work probably because it infers the type too early
     // | RouteLocationAsRelative<Name>
     currentLocation?: EXPERIMENTAL_RouteLocationNormalized

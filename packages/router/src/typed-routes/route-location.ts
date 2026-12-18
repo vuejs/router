@@ -7,6 +7,8 @@ import type {
   RouteParamsRawGeneric,
 } from '../types'
 import type {
+  EXPERIMENTAL_RouteLocationAsNamedTyped,
+  EXPERIMENTAL_RouteLocationAsRelativeTyped,
   EXPERIMENTAL_RouteLocationNormalized,
   EXPERIMENTAL_RouteLocationResolved,
 } from '../experimental/route-location'
@@ -164,7 +166,11 @@ export type RouteLocationAsRelativeTypedList<
   RouteMap extends { [K in keyof RouteMap]: RouteRecordInfoGeneric } =
     RouteMapGeneric,
 > = {
-  [N in keyof RouteMap]: RouteLocationAsRelativeTyped<RouteMap, N>
+  [N in keyof RouteMap]: _IfExperimentalRouter<
+    | EXPERIMENTAL_RouteLocationAsNamedTyped<RouteMap, N>
+    | EXPERIMENTAL_RouteLocationAsRelativeTyped<RouteMap, N>,
+    RouteLocationAsRelativeTyped<RouteMap, N>
+  >
 }
 
 /**

@@ -26,7 +26,11 @@ import type { RouteRecord } from './matcher/types'
 import type { NavigationFailure } from './errors'
 import { isArray, isBrowser, noop } from './utils'
 import { diagnostics } from './diagnostics'
-import { isRouteLocation } from './types'
+import { isRouteLocation, type _IfExperimentalRouter } from './types'
+import type {
+  EXPERIMENTAL_RouteLocationAsNamedTyped,
+  EXPERIMENTAL_RouteLocationAsRelativeTyped,
+} from './experimental/route-location'
 import type {
   RouteLocation,
   RouteLocationAsPath,
@@ -100,7 +104,11 @@ export interface UseLinkDevtoolsContext {
 export interface UseLinkOptions<Name extends keyof RouteMap = keyof RouteMap> {
   to: MaybeRef<
     | RouteLocationAsString
-    | RouteLocationAsRelativeTyped<RouteMap, Name>
+    | _IfExperimentalRouter<
+        | EXPERIMENTAL_RouteLocationAsNamedTyped<RouteMap, Name>
+        | EXPERIMENTAL_RouteLocationAsRelativeTyped<RouteMap, Name>,
+        RouteLocationAsRelativeTyped<RouteMap, Name>
+      >
     | RouteLocationAsPath
     | RouteLocationRaw
   >

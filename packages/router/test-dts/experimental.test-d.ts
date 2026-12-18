@@ -19,6 +19,8 @@ import {
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
+  useLink,
+  type UseLinkOptions,
   useRoute,
   useRouter,
 } from 'vue-router'
@@ -183,6 +185,44 @@ describe('optional path params', () => {
     router.replace({ name: 'optional-string', params: { slug: undefined } })
     // @ts-expect-error: optional string params use null, not undefined
     router.resolve({ name: 'optional-string', params: { slug: undefined } })
+  })
+})
+
+describe('named locations without params', () => {
+  const router = useRouter()
+
+  it('rejects routes with required params', () => {
+    // @ts-expect-error: id is required
+    router.push({ name: 'user' })
+    // @ts-expect-error: id is required
+    router.replace({ name: 'user' })
+    // @ts-expect-error: id is required
+    router.resolve({ name: 'user' })
+    // @ts-expect-error: id is required
+    useLink({ to: { name: 'user' } })
+    // @ts-expect-error: id is required
+    ;({ to: { name: 'user' } }) satisfies UseLinkOptions
+    // @ts-expect-error: the q query param is required
+    router.push({ name: 'list' })
+    router.push({ name: 'user', params: { id: 1 } })
+    router.replace({ name: 'user', params: { id: 1 } })
+    router.resolve({ name: 'user', params: { id: 1 } })
+    useLink({ to: { name: 'user', params: { id: 1 } } })
+    router.push({ name: 'list', params: { q: 'a' } })
+  })
+
+  it('accepts routes without required params', () => {
+    router.push({ name: 'users' })
+    router.replace({ name: 'users' })
+    router.resolve({ name: 'users' })
+    useLink({ to: { name: 'users' } })
+    useLink({ to: { name: 'optional-string' } })
+  })
+
+  it('accepts relative locations without a name', () => {
+    router.push({ query: { a: '1' } })
+    router.resolve({ hash: '#a' })
+    router.push({ params: { id: 2 } })
   })
 })
 
