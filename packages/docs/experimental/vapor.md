@@ -10,7 +10,7 @@ Vapor Mode apps need Vapor versions of `<RouterLink>` and `<RouterView>`. Import
 import { RouterLink, RouterView } from 'vue-router/experimental/vapor'
 ```
 
-They have the same props, slots, and behavior as the [experimental `<RouterLink>`](./router-resolver) and the regular `<RouterView>`. They work with both `createRouter()` and `experimental_createRouter()`.
+They have the same props, slots, and behavior as the [experimental `<RouterLink>`](./router-resolver) and the regular `<RouterView>`, except the `custom` prop of `<RouterLink>`: use [`useLink()`](../guide/advanced/extending-router-link.md) instead. They work with both `createRouter()` and `experimental_createRouter()`.
 
 ## Registering the components
 
