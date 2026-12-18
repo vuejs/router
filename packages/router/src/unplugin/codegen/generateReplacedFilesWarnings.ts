@@ -159,6 +159,25 @@ function hasPathOverride(node: TreeNode | undefined): boolean {
 }
 
 /**
+ * Reports names in `params.path` that are not params of their route. Call it
+ * after `extendRoute()`, which can change the path.
+ *
+ * @param tree - route tree to scan
+ *
+ * @internal
+ */
+export function warnUnknownPathParams(tree: RouteTree): void {
+  for (const node of tree.getChildrenDeepSorted()) {
+    for (const paramName of node.value.unknownPathParamNames) {
+      diagnostics.VUE_ROUTER_B0041({
+        paramName,
+        segment: node.value.rawSegment,
+      })
+    }
+  }
+}
+
+/**
  * Reports files that explicitly use the deprecated `@default` view suffix.
  *
  * @param tree - route tree to scan

@@ -1962,6 +1962,20 @@ describe('Tree', () => {
       ])
     })
 
+    it('ignores a param that is not in the segment of the page', () => {
+      const tree = createRootTreeNode(RESOLVED_OPTIONS)
+      const node = tree.insert(
+        'settings/[[tab]]/[[subtab]]',
+        'settings/[[tab]]/[[subtab]].vue'
+      )
+
+      node.setCustomRouteBlock('settings/[[tab]]/[[subtab]].vue', {
+        params: { path: { tab: 'int', subtab: 'int' } },
+      })
+
+      expect(node.pathParams.map(p => p.parser)).toEqual([null, 'int'])
+    })
+
     it('removes the filename parser when the override is null', () => {
       const tree = createRootTreeNode(RESOLVED_OPTIONS)
       const node = tree.insert('events/[when=int]', 'events/[when=int].vue')

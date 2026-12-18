@@ -48,6 +48,7 @@ interface ResolvedParams {
   pathParams: TreePathParam[]
   queryParams: TreeQueryParam[]
   hashParams: TreeHashParam[]
+  unknownPathParamNames: string[]
 }
 
 class _TreeNodeValueBase {
@@ -180,12 +181,24 @@ class _TreeNodeValueBase {
     return this._resolveParams().pathParams
   }
 
+  /**
+   * Names declared in `params.path` that are not params of the node path.
+   * Read it after all the edits, e.g. once `extendRoute()` is done.
+   *
+   * @internal
+   */
+  get unknownPathParamNames(): string[] {
+    return this._resolveParams().unknownPathParamNames
+  }
+
   private _resolveParams(): ResolvedParams {
     if (this._resolved) return this._resolved
 
     const { path: overridePath, params } = this.overrides
     const declaredPathParams = params?.path
     const pathParams: TreePathParam[] = []
+    // names in the file or the `path` override, not the edited ones
+    const paramNames = new Set<string>()
     const pathSubSegments = (
       overridePath == null
         ? this.pathSegment
@@ -204,6 +217,7 @@ class _TreeNodeValueBase {
             segment: this.rawSegment,
           })
         }
+        paramNames.add(subSegment.paramName)
         const declared = declaredPathParams?.[subSegment.paramName]
         // copies keep the file segments unchanged by edits
         const resolved = ParsedPathParam.resolve(
@@ -222,6 +236,11 @@ class _TreeNodeValueBase {
     return (this._resolved = {
       pathSubSegments,
       pathParams,
+      // only for B0041. Not emitted here: `extendRoute()` can read the params,
+      // then add these names to the path. Emitted at codegen instead
+      unknownPathParamNames: Object.keys(declaredPathParams ?? {}).filter(
+        paramName => !paramNames.has(paramName)
+      ),
       queryParams: this._resolveQueryParams(params?.query),
       hashParams: this._resolveHashParams(params?.hash),
     })

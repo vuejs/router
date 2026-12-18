@@ -25,6 +25,7 @@ import { generateResolverModule } from '../codegen/generateResolverModule'
 import {
   generateReplacedFilesWarnings,
   warnDeprecatedDefaultViews,
+  warnUnknownPathParams,
   warnReplacedFiles,
   warnSameUrlPages,
 } from '../codegen/generateReplacedFilesWarnings'
@@ -305,6 +306,7 @@ export function createRoutesContext(options: ResolvedOptions) {
     warnReplacedFiles(routeTree)
     warnSameUrlPages(routeTree)
     warnDeprecatedDefaultViews(routeTree)
+    warnUnknownPathParams(routeTree)
     return generateResolverModule(routeTree, {
       resolver: options.resolver,
       paramParsers: paramParsersMap,
@@ -365,6 +367,7 @@ if (import.meta.hot) {
     warnReplacedFiles(routeTree)
     warnSameUrlPages(routeTree)
     warnDeprecatedDefaultViews(routeTree)
+    warnUnknownPathParams(routeTree)
     const replacedFilesWarns = generateReplacedFilesWarnings(routeTree)
 
     const newAutoRoutes = `${imports}${replacedFilesWarns}\n${routeList}${hmr}\n`
