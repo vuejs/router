@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   MatcherPatternPathStatic,
   MatcherPatternPathDynamic,
@@ -397,7 +397,6 @@ describe('MatcherPatternPathDynamic', () => {
       | 'was-undefined'
       | `processed-${string}`
       // allow extra values that are impossible for tests
-      | null
       | ''
     >({
       get: v => {
@@ -455,9 +454,41 @@ describe('MatcherPatternPathDynamic', () => {
       expect(pattern.build({ teamId: '' })).toBe('/teams')
       expect(pattern.build({ teamId: 'was-null' })).toBe('/teams')
       expect(pattern.build({ teamId: 'processed-world' })).toBe('/teams/world')
-      // null is intentionally handled differently
-      expect(pattern.build({ teamId: null })).toBe('/teams/null')
       expect('VUE_ROUTER_R0122').toHaveBeenWarnedTimes(1)
+    })
+
+    it('does not pass a nullish optional param to set', () => {
+      const set = vi.fn((v: Set<string>) => [...v])
+      const pattern = new MatcherPatternPathDynamic(
+        /^\/teams(?:\/(.+?))?$/i,
+        {
+          ids: [
+            defineParamParserRaw<Set<string>>({
+              get: v => new Set(v == null ? [] : Array.isArray(v) ? v : [v]),
+              set,
+            }),
+            true,
+            true,
+          ],
+        },
+        ['teams', 1]
+      )
+
+      expect(
+        pattern.build(
+          // @ts-expect-error: ids is required
+          {}
+        )
+      ).toBe('/teams')
+      expect(
+        pattern.build({
+          // @ts-expect-error: parser does not accept null
+          ids: null,
+        })
+      ).toBe('/teams')
+      expect(set).not.toHaveBeenCalled()
+      expect(pattern.build({ ids: new Set(['a', 'b']) })).toBe('/teams/a/b')
+      expect(set).toHaveBeenCalledTimes(1)
     })
   })
 })

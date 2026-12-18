@@ -265,6 +265,7 @@ export class MatcherPatternPathDynamic<
       >)[keyof TParamsOptions][0]
     let repeatable: boolean | undefined
     let optional: boolean | undefined
+    let raw: unknown
     let value: ReturnType<NonNullable<ParamParser['set']>> | undefined
     const path =
       '/' +
@@ -280,14 +281,12 @@ export class MatcherPatternPathDynamic<
 
               paramName = this.paramsKeys[paramIndex++]
               ;[parser, repeatable, optional] = this.params[paramName]
-              value = (parser?.set || identityFn)(params[paramName])
+              raw = params[paramName]
+              // nullish removes the param, like query and hash
+              value = raw == null ? null : (parser?.set || identityFn)(raw)
 
               if (__DEV__ && optional && Object.hasOwn(params, paramName)) {
-                warnLegacyOptionalParam(
-                  String(paramName),
-                  params[paramName],
-                  value
-                )
+                warnLegacyOptionalParam(String(paramName), raw, value)
               }
 
               if (__DEV__ && repeatable && value && !Array.isArray(value)) {

@@ -407,7 +407,16 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
       'Param_semver',
       "{ 'id'?: Exclude<Param_semver, unknown[] | null> | null }",
     ],
-    ['[[id=raw]]', 'Param_raw', "{ 'id'?: Param_raw /* raw param parser */ }"],
+    [
+      '[[id=raw]]',
+      'Param_raw',
+      "{ 'id'?: Param_raw /* raw param parser */ | null }",
+    ],
+    [
+      '[[id=raw]]+',
+      'Param_raw',
+      "{ 'id'?: Param_raw /* raw param parser */ | null }",
+    ],
   ])('lets push omit optional path params: %s', (segment, type, expected) => {
     const node = createTreeWithParam(segment)
     expect(
