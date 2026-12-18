@@ -381,6 +381,33 @@ describe('RoutesFolderWatcher', () => {
     })
   })
 
+  it('keeps watching when the watched root directory is replaced by a renamed directory', async () => {
+    const { watcher, rootDir, srcDir } = await createWatcher({
+      src: 'src/pages',
+    })
+    const oldFile = pathe.join(srcDir, 'old.vue')
+    await fs.writeFile(oldFile, '<template>Old</template>', 'utf-8')
+    const replacement = pathe.join(rootDir, 'replacement')
+    await fs.mkdir(replacement)
+
+    const unlinked = vi.fn()
+    const added = vi.fn()
+    const newFile = pathe.join(srcDir, 'new.vue')
+    watcher.on('unlink', ctx => {
+      if (ctx.filePath === oldFile) unlinked(ctx)
+    })
+    watcher.on('add', ctx => {
+      if (ctx.filePath === newFile) added(ctx)
+    })
+
+    await fs.rename(srcDir, pathe.join(rootDir, 'old-pages'))
+    await fs.rename(replacement, srcDir)
+    await waitForSpy(unlinked)
+
+    await fs.writeFile(newFile, '<template>New</template>', 'utf-8')
+    await waitForSpy(added)
+  })
+
   it('keeps watching a subdirectory replaced by a renamed directory', async () => {
     const rootDir = pathe.join(FIXTURES_ROOT, `test-swap-${testId++}`)
     const srcDir = pathe.join(rootDir, 'src/pages')
