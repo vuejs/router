@@ -17,6 +17,8 @@ The experimental APIs are the base of Vue Router 6. Each phase that you complete
 
 Links to `references/` are relative to this skill's directory. App paths such as `src/pages/` and `src/router.ts` are examples. Find the actual source directories and plugin configuration of the app first. In a monorepo, use the root of the target app.
 
+**Terms.** A _page component_ is a component file that the plugin turns into a route: each file in the routes folder (for example `src/pages/`), including parent layouts (`_parent.vue`) and named views (`index@aside.vue`), and each file that `beforeWriteFiles()` adds.
+
 This skill targets Vue Router **5.7.2 or later**. Upgrade first, then fix the peer dependency warnings of the install (for example `vue`). If the project cannot upgrade (for example a minimum release age policy), use the APIs of the installed version: before 5.7.2, import `RouterView` from `vue-router`, and `linkClass` and `OptionsApiPlugin` do not exist.
 
 Check APIs against the **installed** Vue Router version: its exported types and the docs. The docs describe the latest release. For an older version, check the [Vue Router repository](https://github.com/vuejs/router) at the matching release tag. If you cannot check a feature, tell the user before you say that it works.
