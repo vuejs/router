@@ -11,7 +11,7 @@ If the app already uses file-based routing, check the points below, move the run
 Follow [Getting started](https://router.vuejs.org/file-based-routing.md). Check these points:
 
 - `VueRouter()` comes before `Vue()` in the bundler plugins.
-- Set `caseSensitive: false` to keep the matching of the stable router (`true` if the app uses `sensitive: true`, see [Case and trailing slash](experimental-router.md#case-and-trailing-slash)). Without this option the build warns `B0030`.
+- Set `caseSensitive: false` to keep the matching of the stable router (`true` if the app uses `sensitive: true`, see [Case and trailing slash](experimental-router.md#case-and-trailing-slash)). Without this option the build warns `B0030`. Phase 5 changes it to `true`, the v6 default.
 - Set `compilerOptions.moduleResolution` to `"bundler"` in each `tsconfig` that type checks the app. With `"node"` (`node10`), TypeScript 5 does not find the types of `vue-router/experimental`, `vue-router/options-api`, and `vue-router/auto-resolver` (`TS2307`). TypeScript 6 removes `node10`. `"node16"` and `"nodenext"` also work, but they need file extensions in relative imports. Check the `tsconfig` that the project extends too.
 - If the project has more than one Vite config (or a Vitest config, see [tests.md](tests.md)), give the same options to each `VueRouter()` call. They write the same route map. Export one options object and import it in each config.
 - Relative paths in the options (`routesFolder`, `dts`, `exclude`) resolve from `root`, which is `process.cwd()` by default. If a tool runs from another directory (for example Vitest `projects` from the monorepo root), set `root: fileURLToPath(new URL('.', import.meta.url))` in the shared options.

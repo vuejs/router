@@ -94,7 +94,7 @@ The generated resolver uses the `caseSensitive` and `trailingSlash` plugin optio
 | `strict: false` (default)    | `trailingSlash: 'ignore'`          |
 | `strict: true`               | `trailingSlash: 'never'` (default) |
 
-The stable router matches `/users/` by default, but the default `trailingSlash: 'never'` does not. Ask the user which behavior to keep.
+The stable router matches `/users/` by default, but the default `trailingSlash: 'never'` does not. In this phase, keep the behavior of the stable router: do not ask the user. Phase 5 changes it to the v6 defaults ([v6-defaults.md](v6-defaults.md)).
 
 Only splats (`[...path]`, `[[...path]]+`) ignore `trailingSlash`. A repeatable param such as `[any]+` is not a catch-all: with `'never'`, `/users/` matches no route and shows a blank page, not the 404 page. Apps use `[any]+` to keep `/` raw in the URL, but splats now keep it raw too: replace `[any]+` with a splat.
 
