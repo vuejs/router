@@ -34,9 +34,22 @@ By default, each history entry has its own position. Back, forward, and reload r
 | `{ el: to.hash, behavior: 'smooth' }`                     | custom `restore`, see below                                                        |
 | `{ el: to.hash, top: 80 }` (fixed header)                 | CSS `scroll-margin-top: 80px`                                                      |
 | a promise that waits before it returns a position         | `useScrollRestoration({ manual: true })`, then `scroll()`                          |
-| `if (to.path === from.path) return false` (query changed) | `useScrollRestoration({ key: to => to.path + to.hash })` in that page              |
+| `if (to.path === from.path) return false` (query changed) | custom `restore` in that page, see below                                           |
 | scroll a container, not the window                        | custom `capture` and `restore` with a named entry (Multiple positions in the docs) |
-| `return false` for some pages                             | do not call `useScrollRestoration()` in those pages                                |
+| `return false` for some pages                             | `useScrollRestoration({ manual: true })` in those pages, and never call `scroll()` |
+
+Keep the position when only the query changes (the page keeps the default key per history entry):
+
+```ts
+useScrollRestoration({
+  restore: (saved, context) => {
+    if (context.from.path === context.to.path) return
+    SCROLL_RESTORATION_RESTORE_DEFAULT(saved, context)
+  },
+})
+```
+
+Do not use a `key` such as `to.path + to.hash`: all visits to the page then share one position, and a new visit opens at the old position.
 
 Smooth scroll to the hash:
 
