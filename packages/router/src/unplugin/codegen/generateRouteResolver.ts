@@ -162,10 +162,15 @@ export function generateRouteRecord({
 }): string {
   const isMatchable = node.isMatchable()
 
-  // we want to skip adding routes that add no options (components, meta, props, etc)
-  // that simplifies the generated tree
+  const queryProperty = generateRouteRecordQuery({
+    node,
+    importsMap,
+    paramParsersMap,
+  })
+
+  // skip pass-through routes with nothing for children to inherit (hash is not inherited)
   const shouldSkipNode =
-    !isMatchable && !Object.keys(node.meta).length && !node.hasComponents
+    !node.hasComponents && !Object.keys(node.meta).length && !queryProperty
 
   let varName: string | null = null
   let recordDeclaration = ''
@@ -210,11 +215,6 @@ export function generateRouteRecord({
         : `/* (removed) name: false */`
     }
 
-    const queryProperty = generateRouteRecordQuery({
-      node,
-      importsMap,
-      paramParsersMap,
-    })
     const hashProperty = generateRouteRecordHash({
       node,
       importsMap,
@@ -438,7 +438,8 @@ export function generateRouteRecordPath({
   parentVar?: string | null | undefined
   parentNode?: TreeNode | null | undefined
 }) {
-  if (!node.isMatchable() && node.name) {
+  // pass-through records are never matched
+  if (!node.hasComponents) {
     return ''
   }
 
@@ -447,7 +448,11 @@ export function generateRouteRecordPath({
   // recognize them by just checking the recorde.path === record.parent.path
   // it's used for active route matching
   // Compare against parentNode (which corresponds to parentVar) instead of node.parent
-  if (parentVar && parentNode && node.regexp === parentNode.regexp) {
+  if (
+    parentVar &&
+    parentNode?.hasComponents &&
+    node.regexp === parentNode.regexp
+  ) {
     return `path: ${parentVar}.path,`
   }
 

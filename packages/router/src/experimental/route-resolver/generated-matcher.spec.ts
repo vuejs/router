@@ -796,6 +796,42 @@ describe('generated dynamic resolver', () => {
     expect(resolver.resolve('/users/c').name).toBe('/users/c')
   })
 
+  it('matches the index page of a folder with meta set in beforeWriteFiles()', () => {
+    const options = resolveOptions({ resolver: 'dynamic' })
+    const tree = createRootTreeNode(options)
+    tree.insert('admin/index', 'admin/index.vue')
+    // beforeWriteFiles(root)
+    const admin = [...new EditableTreeNode(tree).traverseDFS()].find(
+      route => route.fullPath === '/admin'
+    )!
+    admin.addToMeta({ requiresAuth: true })
+    const code = generateRouteResolver(
+      tree,
+      options,
+      new ImportsMap(),
+      new Map()
+    ).replace('export const resolver =', 'return')
+    const resolver = new Function(
+      'createDynamicResolver',
+      'normalizeRouteRecord',
+      'MatcherPatternPathDynamic',
+      'MatcherPatternPathStatic',
+      code
+    )(
+      createDynamicResolver,
+      normalizeRouteRecord,
+      MatcherPatternPathDynamic,
+      MatcherPatternPathStatic
+    ) as ReturnType<typeof createDynamicResolver>
+
+    const route = resolver.resolve('/admin')
+    expect(route.name).toBe('/admin/')
+    expect(route.matched.map(record => record.meta)).toEqual([
+      { requiresAuth: true },
+      {},
+    ])
+  })
+
   it('keeps the query and hash param parsers of definePage()', () => {
     const options = resolveOptions({ resolver: 'dynamic' })
     const tree = createRootTreeNode(options)
@@ -1138,6 +1174,34 @@ describe('generated query parsers', () => {
 
     expect(resolver.resolve('/admin?token=t').name).toBe('/admin/')
     expect(resolver.resolve('/admin').name).toBe('/[...path]')
+  })
+
+  it('keeps the params added to a folder without _parent in beforeWriteFiles()', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    addPage(tree, 'admin/index', `{}`)
+    addPage(tree, 'admin/users', `{}`)
+    tree.insert('[...path]', '/app/pages/[...path].vue')
+    // beforeWriteFiles(root)
+    const admin = [...new EditableTreeNode(tree).traverseDFS()].find(
+      route => route.fullPath === '/admin'
+    )!
+    expect(admin.isPassThrough).toBe(true)
+    admin.addParams({
+      query: { $parsers: ['token'], page: { parser: 'int', default: 1 } },
+    })
+    const resolver = createResolver(tree)
+
+    expect(resolver.resolve('/admin/users?token=t&page=2')).toMatchObject({
+      name: '/admin/users',
+      params: { token: 't', page: 2 },
+    })
+    expect(resolver.resolve('/admin/users').name).toBe('/[...path]')
+    expect(
+      resolver.resolve({
+        name: '/admin/',
+        params: { token: 't', page: 3 },
+      }).fullPath
+    ).toBe('/admin?token=t&page=3')
   })
 
   it('ignores a list of query parsers outside of $parsers', () => {
