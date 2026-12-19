@@ -78,6 +78,11 @@ describe('defineQueryParser', () => {
     }>()
   })
 
+  it('requires set with a Standard Schema', () => {
+    // @ts-expect-error: a schema cannot write the query back
+    defineQueryParser({ get: z.object({ q: z.array(z.string()) }) })
+  })
+
   it('rejects a get that does not return an object', () => {
     // @ts-expect-error: params must be an object
     defineQueryParser({ get: () => 'q', set: () => ({}) })

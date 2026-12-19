@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mockWarn } from '../../../../../__tests__/vitest-mock-warn'
 import { z } from 'zod'
 import { createFixedResolver } from '../../resolver-fixed'
 import { MatcherPatternPathStatic } from '../matcher-pattern'
@@ -17,6 +18,8 @@ function createResolver(parser: QueryParser<any, any>) {
 }
 
 describe('defineQueryParser', () => {
+  mockWarn()
+
   it('removes the keys that set returns as nullish and keeps the others', () => {
     const resolver = createResolver(
       defineQueryParser({
@@ -37,10 +40,13 @@ describe('defineQueryParser', () => {
     })
   })
 
-  it('does not match when get misses', () => {
+  it.each([
+    ['calls miss()', () => miss()],
+    ['returns null', () => null],
+  ])('does not match when get %s', (_, fail) => {
     const resolver = createResolver(
       defineQueryParser({
-        get: query => (query.token ? { token: query.token[0]! } : miss()),
+        get: query => (query.token ? { token: query.token[0]! } : fail()),
         set: ({ token }: { token: string }) => ({ token }),
       })
     )
@@ -81,6 +87,36 @@ describe('defineQueryParser', () => {
 
     it('does not match an invalid query', () => {
       expect(resolver.resolve('/search?sort=up').matched).toEqual([])
+    })
+
+    it('keeps matching an invalid query with catch()', () => {
+      const resolver = createResolver(
+        defineQueryParser({
+          get: z.object({
+            sort: z
+              .tuple([z.enum(['asc', 'desc'])])
+              .transform(([sort]) => sort)
+              .catch('asc'),
+          }),
+          set: ({ sort }: { sort?: 'asc' | 'desc' }) => ({ sort }),
+        })
+      )
+
+      expect(resolver.resolve('/search?sort=up').params).toEqual({
+        sort: 'asc',
+      })
+    })
+
+    it('does not match with an async schema', () => {
+      const resolver = createResolver(
+        defineQueryParser({
+          get: z.object({}).refine(async () => true),
+          set: () => ({}),
+        })
+      )
+
+      expect(resolver.resolve('/search').matched).toEqual([])
+      expect('VUE_ROUTER_R0126').toHaveBeenWarned()
     })
   })
 })
