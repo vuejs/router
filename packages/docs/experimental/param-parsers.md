@@ -210,7 +210,7 @@ export const parser = defineQueryParser({
 })
 ```
 
-- `get` receives the whole query: each key has an array of strings. It returns the params to add. Call `miss()` or return `null` to not match the route.
+- `get` receives the whole query: each key has an array of strings. It returns the params to add. Call `miss()` or return `null` to not match the route (see [Errors](#Errors)).
 - `set` receives all the params of the route and returns the query keys to write. A nullish value or an empty array removes the key. Keys that `set` does not return keep their current value, so return `undefined` for a key to remove it.
 - The type of `get`'s result types `route.params`. The type of the `set` argument types the params accepted when navigating. Make its properties optional to not require them in every location.
 
@@ -221,6 +221,8 @@ Query parsers live in the same folders as param parsers, but they have their own
 Call `miss(reason?)` in `get` to mark the value as not matching. The router skips the route (treat it like a 404 candidate). If `get` throws any other error, the router also skips the route, but in development it logs a warning because the error is probably a bug.
 
 This applies to path params and to `required` query and hash params. For optional query and hash params, any error in `get` does not skip the route: the param falls back to its `default`, or to `undefined`. The router does not log a warning in this case.
+
+A [query parser](#defineQueryParser) has no `default` or `required` option, so it behaves like a required param: an error in `get`, or a `null` result, skips the route. In a `_parent.vue` file, it also skips all its child pages. To keep matching with an invalid value, return a fallback value from `get` instead.
 
 ## Standard Schema (Zod / Valibot)
 
@@ -238,7 +240,7 @@ Standard Schema is one-way: it parses input but cannot serialize back. The route
 
 The schema must validate synchronously. In development, an async schema throws an error. A validation issue is a `miss()`: its messages become the reason.
 
-A [query parser](#defineQueryParser) also accepts a schema as `get`. The schema receives the whole query, where each value is an array of strings. `set` stays required:
+A [query parser](#defineQueryParser) also accepts a schema as `get`:
 
 ```ts
 // src/params/list-options.ts
@@ -259,6 +261,10 @@ export const parser = defineQueryParser({
   }),
 })
 ```
+
+- The schema receives the whole query, where each value is an array of strings. Use arrays or tuples for the values, e.g. `z.tuple([z.string()])` for one value.
+- `set` stays required: a schema cannot write the query back.
+- A validation issue skips the route, like a [`miss()`](#Errors). Users often change the query by hand, so use `.catch()` on a field to fall back to a value instead, e.g. `z.tuple([z.enum(['asc', 'desc'])]).transform(([sort]) => sort).catch('asc')`.
 
 ## Using parsers in routes
 
@@ -387,7 +393,7 @@ definePage({
 </script>
 ```
 
-The router merges the params of the matched routes from parent to child. In a page, it merges them in declaration order: the parsers in the order of the array, at the position of the `$parsers` key. If two of them give the same param, the last one wins. In the example, a `sort` param from `search` is replaced by the `sort` query param.
+Give each param one name in the whole chain of routes: a query parser of a `_parent.vue` file and a query param of a child page must not give the same param. Otherwise the param has a different value in the parent component depending on the child page, and its type becomes `never`.
 
 Like query params, query parsers of a `_parent.vue` file apply to its child pages.
 
