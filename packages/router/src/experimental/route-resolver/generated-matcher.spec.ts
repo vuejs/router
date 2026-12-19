@@ -467,10 +467,15 @@ describe('compiled matchers', () => {
         new Set(Array.isArray(value) ? value : []),
       set: (value: Set<string>) => Array.from(value),
     }),
+    '/app/params/search.ts': experimental.defineQueryParser({
+      get: query => ({ q: query.q?.[0] ?? '' }),
+      set: ({ q }: { q?: string }) => ({ q: q || undefined }),
+    }),
   }
   const paramParsers: ParamParserRegistry = new Map([
     ['my-int', { filePath: '/app/params/my-int.ts' }],
     ['my-set', { filePath: '/app/params/my-set.ts', isRaw: true }],
+    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
   ])
 
   /**
@@ -479,12 +484,12 @@ describe('compiled matchers', () => {
    */
   function createResolver(node: TreeNode) {
     const path = compileTreeNodeMatcher(node, { paramParsers })
-    const query = compileQueryMatcher(node, { paramParsers })!
-    const hash = compileHashMatcher(node, { paramParsers })!
+    const query = compileQueryMatcher(node, { paramParsers })
+    const hash = compileHashMatcher(node, { paramParsers })
     const declarations = generateParamParserDeclarations(paramParsers, [
       ...path.paramParsers,
-      ...query.paramParsers,
-      ...hash.paramParsers,
+      ...(query?.paramParsers ?? []),
+      ...(hash?.paramParsers ?? []),
     ])
 
     // only bind what the results ask to import
@@ -493,8 +498,8 @@ describe('compiled matchers', () => {
       'createFixedResolver',
       'normalizeRouteRecord',
       ...path.imports,
-      ...query.imports,
-      ...hash.imports,
+      ...(query?.imports ?? []),
+      ...(hash?.imports ?? []),
     ]) {
       scope[name] = experimental[name as keyof typeof experimental]
     }
@@ -511,8 +516,8 @@ return createFixedResolver([
   normalizeRouteRecord({
     name: 'user',
     path: ${path.code},
-    query: ${query.code},
-    hash: ${hash.code},
+    query: ${query?.code},
+    hash: ${hash?.code},
     components: {},
   }),
 ])`
@@ -542,6 +547,25 @@ return createFixedResolver([
         params: { id: 7, page: 2, tags: new Set(['x']), section: 1 },
       }).fullPath
     ).toBe('/users/7?page=2&tags=x#1')
+  })
+
+  it('compiles the query parsers added with addParams()', () => {
+    const tree = createRouteTree()
+    const node = tree.insert('users/[id=my-int]', '/app/pages/users/[id].vue')
+    new EditableTreeNode(node).addParams({
+      query: { $parsers: ['search'], page: 'int' },
+    })
+
+    const resolver = createResolver(node)
+    expect(resolver.resolve('/users/42?q=vue&page=2').params).toEqual({
+      id: 42,
+      q: 'vue',
+      page: 2,
+    })
+    expect(
+      resolver.resolve({ name: 'user', params: { id: 7, q: 'x', page: 1 } })
+        .fullPath
+    ).toBe('/users/7?q=x&page=1')
   })
 
   it('applies the definePage() params of a page file', () => {

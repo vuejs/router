@@ -51,7 +51,7 @@ Do not call both with equivalent paths in different formats, like `/admin/:id` a
 
 `beforeWriteFiles()` runs each time the routes are written. Inserting the same path again replaces its default component and keeps its children, which makes the callback idempotent. Inserted routes cannot use `definePage()` and are not watched.
 
-`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges path and query params by name, so it does not remove the params of the file or of `definePage()`. A route has only one hash param, so `hash` replaces the hash param of the route. Default values must be JSON serializable because they are inlined into the generated code:
+`addParams(params)` declares [param parsers](../experimental/param-parsers.md), query params and hash params, like `definePage({ params })`. It merges path and query params by name, so it does not remove the params of the file or of `definePage()`. `query.$parsers` replaces the [query parsers](../experimental/param-parsers.md#Query-parsers) of the route. A route has only one hash param, so `hash` replaces the hash param of the route. Default values must be JSON serializable because they are inlined into the generated code:
 
 ```ts
 extendRoute(route) {
@@ -309,7 +309,7 @@ for (const node of tree.getChildrenDeepSorted()) {
 ```
 
 - `compileTreeNodeMatcher(node)` compiles the path of a node, like `compileFilePathMatcher()`. It uses the `caseSensitive` and `trailingSlash` options of the tree and keeps the native param parsers of the file names, e.g. `[id=int]`.
-- `compileQueryMatcher(node)` and `compileHashMatcher(node)` compile the query params and the hash param of a node, e.g. declared with `addParams()` or `definePage()`. They only include the params of the node: the resolver merges the params of the parent records. `default` values are copied as source code: `addParams()` serializes JSON values into code, so defaults cannot refer to bindings of the page file.
+- `compileQueryMatcher(node)` and `compileHashMatcher(node)` compile the query params and query parsers, and the hash param of a node, e.g. declared with `addParams()` or `definePage()`. They only include the params of the node: the resolver merges the params of the parent records. `default` values are copied as source code: `addParams()` serializes JSON values into code, so defaults cannot refer to bindings of the page file.
 - `imports` of each result lists the names to import from `vue-router/experimental`.
 
 ### Custom param parsers
@@ -320,20 +320,23 @@ for (const node of tree.getChildrenDeepSorted()) {
 import { readFile } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import {
+  isQueryParserSource,
   isRawParamParserSource,
   type ParamParserRegistry,
 } from 'vue-router/unplugin'
 
 const paramParsers: ParamParserRegistry = new Map()
 for (const filePath of ['/app/params/date.ts']) {
+  const source = await readFile(filePath, 'utf8')
   paramParsers.set(basename(filePath, extname(filePath)), {
     filePath,
-    isRaw: isRawParamParserSource(await readFile(filePath, 'utf8'), filePath),
+    isRaw: isRawParamParserSource(source, filePath),
+    isQuery: isQueryParserSource(source, filePath),
   })
 }
 ```
 
-`isRawParamParserSource(source, filename)` returns `true` when the `parser` export uses `defineParamParserRaw()`. It does not read the file. A registry entry replaces a native parser with the same name, e.g. `int`.
+`isRawParamParserSource(source, filename)` returns `true` when the `parser` export uses `defineParamParserRaw()`, and `isQueryParserSource(source, filename)` when it uses `defineQueryParser()`. They do not read the file. A registry entry replaces a native parser with the same name, e.g. `int`.
 
 Pass the registry to the compile functions. The compiled code refers to each custom parser with a variable, and `paramParsers` of each result lists the parsers it uses. Collect them to declare the variables once, before the matchers:
 
