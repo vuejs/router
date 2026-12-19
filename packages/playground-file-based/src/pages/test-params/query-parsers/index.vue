@@ -67,8 +67,8 @@ function update(params: Partial<typeof route.params>) {
       </RouterLink>
     </li>
     <li>
-      <RouterLink to="/test-params/query-parsers/order?tab=x">
-        Declaration order
+      <RouterLink to="/test-params/query-parsers/filters">
+        Zod with .catch()
       </RouterLink>
     </li>
   </ul>
