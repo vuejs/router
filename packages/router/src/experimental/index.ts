@@ -99,6 +99,9 @@ export {
   defineParamParser,
   defineHashParamParser,
   defineParamParserRaw,
+  defineQueryParser,
+  type QueryParser,
+  type QueryParserOptions,
 } from './route-resolver/matchers/param-parsers'
 
 export { miss } from './route-resolver/matchers/errors'
@@ -114,6 +117,8 @@ export {
   type DefinePageHashParamOptions,
   type DefinePagePathParamOptions,
   type DefinePageQueryParamOptions,
+  type DefinePageQueryParams,
+  type QueryParserName,
 } from './runtime'
 
 // Data loaders exports
@@ -181,6 +186,8 @@ export {
 export {
   normalizeParamParser as _normalizeParamParser,
   type ExtractParamParserType as _ExtractParamParserType,
+  type ExtractQueryParserParams as _ExtractQueryParserParams,
+  type ExtractQueryParserParamsRaw as _ExtractQueryParserParamsRaw,
 } from './route-resolver/matchers/param-parsers'
 export { MatchMiss as _MatchMiss } from './route-resolver/matchers/errors'
 export {
@@ -188,6 +195,7 @@ export {
   mergeRouteRecordViews as _mergeRouteRecordViews,
   type ParamParsers as _ParamParsers,
   type ParamParsers_Native as _ParamParsers_Native,
+  type QueryParsers as _QueryParsers,
   type DefinePageHashParamOptionsAny as _DefinePageHashParamOptionsAny,
   type DefinePageQueryParamOptionsAny as _DefinePageQueryParamOptionsAny,
   type PathParamNamesForFilePath as _PathParamNamesForFilePath,

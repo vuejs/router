@@ -354,6 +354,50 @@ describe('generateRouteRecordQuery', () => {
   })
 })
 
+describe('query parsers', () => {
+  const paramParsersMap: ParamParserRegistry = new Map([
+    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+  ])
+
+  it('emits query parsers in declaration order among query params', () => {
+    const node = createRootTreeNode(DEFAULT_OPTIONS).insert('a', 'a.vue')
+    node.value.setEditOverride('params', {
+      query: { page: 'int', $parsers: ['search'], tab: {} },
+    })
+    expect(
+      generateRouteRecordQuery({
+        importsMap: new ImportsMap(),
+        node,
+        paramParsersMap,
+      })
+    ).toMatchInlineSnapshot(`
+      "query: [
+          new MatcherPatternQueryParam('page', 'page', 'value', PARAM_PARSER_INT),
+          QUERY_PARSER__search,
+          new MatcherPatternQueryParam('tab', 'tab', 'value')
+        ],"
+    `)
+  })
+
+  it('imports used query parsers without normalizing them', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree
+      .insert('a', 'a.vue')
+      .value.setEditOverride('params', { query: { $parsers: ['search'] } })
+    const importsMap = new ImportsMap()
+    const code = generateRouteResolver(
+      tree,
+      DEFAULT_OPTIONS,
+      importsMap,
+      paramParsersMap
+    )
+    expect(importsMap.toString()).toContain(
+      "import { parser as QUERY_PARSER__search } from '/app/params/search.ts'"
+    )
+    expect(code).not.toContain('_normalizeParamParser')
+  })
+})
+
 describe('generateRouteRecord', () => {
   it('serializes a simple static path', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)

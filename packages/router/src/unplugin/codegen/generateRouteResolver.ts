@@ -1,7 +1,7 @@
 import { getDefinePageImportId } from '../core/moduleConstants'
 import { createRootTreeNode, TreeNode } from '../core/tree'
 import { joinPath, type ImportsMap } from '../core/utils'
-import type { TreePathParam } from '../core/treeNodeValue'
+import { isTreeQueryParam, type TreePathParam } from '../core/treeNodeValue'
 import { type ResolvedOptions } from '../options'
 import {
   encodeImportIdentifierPart,
@@ -15,6 +15,8 @@ import {
   generateParamParserOptions,
   generateParamParserDeclarations,
   collectUsedParamParserNames,
+  getQueryParserVarName,
+  isQueryParser,
 } from './generateParamParsers'
 import { generatePageImport, formatMeta } from './generateRouteRecords'
 import { diagnostics } from '../diagnostics'
@@ -478,17 +480,26 @@ export function generateQueryMatchers({
   paramParsersMap: ParamParserRegistry
 }) {
   // each record only declares its own query params: the resolver matches the
-  // whole chain of records and merges them
-  const queryParams = node.value.queryParams
-  if (queryParams.length === 0) {
+  // whole chain of records and merges them in this order
+  const queryMatchers = node.value.queryMatchers.filter(
+    matcher =>
+      matcher.type === 'query' || isQueryParser(matcher.parser, paramParsersMap)
+  )
+  if (queryMatchers.length === 0) {
     return ''
   }
 
-  importsMap.add('vue-router/experimental', 'MatcherPatternQueryParam')
+  if (queryMatchers.some(isTreeQueryParam)) {
+    importsMap.add('vue-router/experimental', 'MatcherPatternQueryParam')
+  }
 
   return `[
-${queryParams
+${queryMatchers
   .map(param => {
+    if (param.type === 'query-parser') {
+      return `    ${getQueryParserVarName(param.parser)}`
+    }
+
     const parserOptions = generateParamParserOptions(
       param,
       importsMap,

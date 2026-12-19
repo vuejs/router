@@ -47,6 +47,7 @@ interface ResolvedParams {
   pathSubSegments: PathSubSegment[][]
   pathParams: TreePathParam[]
   queryParams: TreeQueryParam[]
+  queryMatchers: TreeQueryMatcher[]
   hashParams: TreeHashParam[]
   unknownPathParamNames: string[]
 }
@@ -149,6 +150,14 @@ class _TreeNodeValueBase {
   }
 
   /**
+   * Query params and query parsers declared on this node, in declaration
+   * order. This does not include the ones of parent nodes.
+   */
+  get queryMatchers(): TreeQueryMatcher[] {
+    return this._resolveParams().queryMatchers
+  }
+
+  /**
    * Gets hash params declared on this node.
    */
   get hashParams(): TreeHashParam[] {
@@ -233,6 +242,8 @@ class _TreeNodeValueBase {
       })
     )
 
+    const queryMatchers = this._resolveQueryMatchers(params?.query)
+
     return (this._resolved = {
       pathSubSegments,
       pathParams,
@@ -241,7 +252,8 @@ class _TreeNodeValueBase {
       unknownPathParamNames: Object.keys(declaredPathParams ?? {}).filter(
         paramName => !paramNames.has(paramName)
       ),
-      queryParams: this._resolveQueryParams(params?.query),
+      queryParams: queryMatchers.filter(isTreeQueryParam),
+      queryMatchers,
       hashParams: this._resolveHashParams(params?.hash),
     })
   }
@@ -285,16 +297,21 @@ class _TreeNodeValueBase {
     return changes
   }
 
-  private _resolveQueryParams(
+  private _resolveQueryMatchers(
     paramsQuery: NonNullable<CustomRouteBlock['params']>['query'] = {}
-  ): TreeQueryParam[] {
-    const queryParams: TreeQueryParam[] = []
+  ): TreeQueryMatcher[] {
+    const queryParams: TreeQueryMatcher[] = []
 
     for (var paramName in paramsQuery) {
       var config = paramsQuery[paramName]
       // shouldn't happen
       if (!config) continue
-      if (typeof config === 'string') {
+      // only `$parsers` takes an array
+      if (Array.isArray(config)) {
+        for (const parser of config) {
+          queryParams.push({ type: 'query-parser', parser })
+        }
+      } else if (typeof config === 'string') {
         queryParams.push({
           type: 'query',
           paramName,
@@ -596,6 +613,26 @@ export function isTreeHashParam(
   param: TreeParam | PathSubSegment
 ): param is TreeHashParam {
   return typeof param !== 'string' && param.type === 'hash'
+}
+
+/**
+ * Query parser listed in `params.query.$parsers`. It reads the whole query and
+ * adds several params.
+ */
+export interface TreeQueryParser {
+  type: 'query-parser'
+  parser: string
+}
+
+/**
+ * Entry of the `query` matchers of a node.
+ */
+export type TreeQueryMatcher = TreeQueryParam | TreeQueryParser
+
+export function isTreeQueryParam(
+  matcher: TreeQueryMatcher
+): matcher is TreeQueryParam {
+  return matcher.type === 'query'
 }
 
 export interface TreeQueryParam {

@@ -115,18 +115,39 @@ To change the URL format (for example `?tags=a,b` to `?tags=a&tags=b`), ask the 
 
 ### Refactors
 
-| Before                                                            | After                                                                                     |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| the same helper in many pages, e.g. `parseDate(route.query.from)` | one parser in `src/params/`, used by all the pages                                        |
-| `['asc', 'desc'].includes(route.query.sort)`                      | an enum parser that calls `miss()` (example below). The type is `'asc' \| 'desc'`         |
-| `route.query.tags.split(',')` and `tags.join(',')`                | a custom parser that returns an array and keeps the comma format                          |
-| `JSON.parse(route.query.filters)` in a `try`/`catch`              | a custom parser that returns the object. `set` uses `JSON.stringify()`                    |
-| `route.hash.slice(1)`, or a tab name in the hash                  | a hash param, or a hash parser that returns an object for more than one value             |
-| a `ref()` and a `watch()` that sync with `route.query`            | a writable `computed()` on `route.params` (example below)                                 |
-| `useRouteQuery()` or `useRouteParams()` from `@vueuse/router`     | a writable `computed()`. On a migrated key, they write `query`: the param keeps its value |
-| ``router.push(`/users/${id}?tab=${tab}`)``                        | `router.push({ name: '/users/[id]', params: { id, tab } })`                               |
-| `props: route => ({ id: Number(route.params.id) })`               | `definePage({ props: true })`                                                             |
-| `if (!isValid(to.params.id)) return '/404'` in a guard            | a parser `get` that calls `miss()`                                                        |
+| Before                                                             | After                                                                                     |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| the same helper in many pages, e.g. `parseDate(route.query.from)`  | one parser in `src/params/`, used by all the pages                                        |
+| `['asc', 'desc'].includes(route.query.sort)`                       | an enum parser that calls `miss()` (example below). The type is `'asc' \| 'desc'`         |
+| `route.query.tags.split(',')` and `tags.join(',')`                 | a custom parser that returns an array and keeps the comma format                          |
+| `JSON.parse(route.query.filters)` in a `try`/`catch`               | a custom parser that returns the object. `set` uses `JSON.stringify()`                    |
+| several related keys read together, e.g. `useFilters(route.query)` | a query parser in `params.query.$parsers` (example below)                                 |
+| `route.hash.slice(1)`, or a tab name in the hash                   | a hash param, or a hash parser that returns an object for more than one value             |
+| a `ref()` and a `watch()` that sync with `route.query`             | a writable `computed()` on `route.params` (example below)                                 |
+| `useRouteQuery()` or `useRouteParams()` from `@vueuse/router`      | a writable `computed()`. On a migrated key, they write `query`: the param keeps its value |
+| ``router.push(`/users/${id}?tab=${tab}`)``                         | `router.push({ name: '/users/[id]', params: { id, tab } })`                               |
+| `props: route => ({ id: Number(route.params.id) })`                | `definePage({ props: true })`                                                             |
+| `if (!isValid(to.params.id)) return '/404'` in a guard             | a parser `get` that calls `miss()`                                                        |
+
+A query parser reads the whole query and adds several params. `set` must return `undefined` for a key to remove it: other keys keep their current value.
+
+```ts
+// src/params/filters.ts
+import { defineQueryParser } from 'vue-router/experimental'
+
+export const parser = defineQueryParser({
+  get: query => ({ color: query.color?.[0], sizes: query.size ?? [] }),
+  set: ({ color, sizes }: { color?: string; sizes?: string[] }) => ({
+    color,
+    size: sizes,
+  }),
+})
+```
+
+```ts
+// in the page or its _parent.vue: parsers merge in array order, at the key position
+definePage({ params: { query: { $parsers: ['filters'], page: 'int' } } })
+```
 
 An enum parser:
 

@@ -1,6 +1,10 @@
 import type { TreeNode, TreeNodeNamed } from '../core/tree'
 import type { ParamParserRegistry } from './generateParamParsers'
-import { generateParamsTypes } from './generateParamParsers'
+import {
+  generateParamsTypes,
+  getQueryParserTypeName,
+  isQueryParser,
+} from './generateParamParsers'
 import {
   EXPERIMENTAL_generateRouteParams,
   generateRouteParams,
@@ -42,6 +46,18 @@ ${node
   )
 }
 
+/**
+ * Adds the params of query parsers to the type of the other params.
+ */
+function withQueryParsersParams(paramsType: string, queryParsers: string[]) {
+  if (!queryParsers.length) return paramsType
+  return (
+    paramsType === 'Record<never, never>'
+      ? queryParsers
+      : [paramsType, ...queryParsers]
+  ).join(' & ')
+}
+
 export function generateRouteRecordInfo(
   node: TreeNodeNamed,
   paramParsers?: ParamParserRegistry
@@ -53,9 +69,18 @@ export function generateRouteRecordInfo(
   if (paramParsers) {
     const params = normalizeParamsForTypes(node, node.params)
     const types = generateParamsTypes(params, paramParsers)
+    const queryParsers = node.queryParsers
+      .filter(({ parser }) => isQueryParser(parser, paramParsers))
+      .map(({ parser }) => getQueryParserTypeName(parser))
     paramsTypes = [
-      EXPERIMENTAL_generateRouteParams(params, types, true, paramParsers),
-      EXPERIMENTAL_generateRouteParams(params, types, false, paramParsers),
+      withQueryParsersParams(
+        EXPERIMENTAL_generateRouteParams(params, types, true, paramParsers),
+        queryParsers.map(type => `_ExtractQueryParserParamsRaw<${type}>`)
+      ),
+      withQueryParsersParams(
+        EXPERIMENTAL_generateRouteParams(params, types, false, paramParsers),
+        queryParsers.map(type => `_ExtractQueryParserParams<${type}>`)
+      ),
     ]
   } else {
     const pathParams = normalizeParamsForTypes(node, node.pathParams)
