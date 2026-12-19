@@ -20,7 +20,7 @@ import {
 import { MatcherPatternQueryParam } from './matchers/matcher-pattern-query'
 import { MatcherPatternHashParam } from './matchers/matcher-pattern-hash'
 import { PARAM_PARSER_BOOL, PARAM_PARSER_INT } from './matchers/param-parsers'
-import { MatchMiss } from './matchers/errors'
+import { MatchMiss, miss } from './matchers/errors'
 import {
   defineParamParser,
   defineParamParserRaw,
@@ -1043,14 +1043,14 @@ describe('generated query parsers', () => {
         tag: tags,
       }),
     }),
-    '/app/params/tab.ts': experimental.defineQueryParser({
-      get: query => ({ tab: `parser:${query.tab?.[0]}` }),
-      set: ({ tab }: { tab?: string }) => ({ tab }),
+    '/app/params/token.ts': experimental.defineQueryParser({
+      get: query => (query.token ? { token: query.token[0]! } : miss()),
+      set: ({ token }: { token: string }) => ({ token }),
     }),
   }
   const paramParsers: ParamParserRegistry = new Map([
     ['search', { filePath: '/app/params/search.ts', isQuery: true }],
-    ['tab', { filePath: '/app/params/tab.ts', isQuery: true }],
+    ['token', { filePath: '/app/params/token.ts', isQuery: true }],
   ])
 
   /**
@@ -1108,16 +1108,23 @@ describe('generated query parsers', () => {
     ).toBe('/search?q=vue&tag=a&page=3')
   })
 
-  it.each([
-    ['the query param', `{ $parsers: ['tab'], tab: 'string' }`, 'x'],
-    ['the query parser', `{ tab: 'string', $parsers: ['tab'] }`, 'parser:x'],
-  ])('gives the param to the last declared one: %s', (_, query, tab) => {
+  it('does not match the child pages when a parent query parser misses', () => {
     const tree = createRootTreeNode(resolveOptions({}))
-    addPage(tree, 'page', `{ query: ${query} }`)
+    addPage(tree, 'admin/_parent', `{ query: { $parsers: ['token'] } }`)
+    addPage(tree, 'admin/index', `{}`)
+    tree.insert('[...path]', '/app/pages/[...path].vue')
+    const resolver = createResolver(tree)
 
-    expect(createResolver(tree).resolve('/page?tab=x').params).toMatchObject({
-      tab,
-    })
+    expect(resolver.resolve('/admin?token=t').name).toBe('/admin/')
+    expect(resolver.resolve('/admin').name).toBe('/[...path]')
+  })
+
+  it('ignores a list of query parsers outside of $parsers', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    addPage(tree, 'page', `{ query: { bool: ['search'] } }`)
+
+    expect(createResolver(tree).resolve('/page?q=x').params).toEqual({})
+    expect('VUE_ROUTER_B0042').toHaveBeenWarned()
   })
 
   it('matches without query parsers that are not in the registry', () => {
