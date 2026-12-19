@@ -1,6 +1,7 @@
-import type {
-  CustomRouteBlock,
-  CustomRouteBlockPathParamOptions,
+import {
+  QUERY_PARSERS_KEY,
+  type CustomRouteBlock,
+  type CustomRouteBlockPathParamOptions,
 } from './customBlock'
 import { joinPath, mergeRouteRecordOverride } from './utils'
 import { diagnostics } from '../diagnostics'
@@ -306,8 +307,15 @@ class _TreeNodeValueBase {
       var config = paramsQuery[paramName]
       // shouldn't happen
       if (!config) continue
-      // only `$parsers` takes an array
       if (Array.isArray(config)) {
+        // the types cannot reject a list on another key
+        if (paramName !== QUERY_PARSERS_KEY) {
+          diagnostics.VUE_ROUTER_B0042({
+            paramName,
+            segment: this.rawSegment,
+          })
+          continue
+        }
         for (const parser of config) {
           queryParams.push({ type: 'query-parser', parser })
         }

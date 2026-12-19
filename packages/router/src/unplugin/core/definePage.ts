@@ -21,11 +21,10 @@ import { walkAST } from 'ast-walker-scope'
 import { diagnostics } from '../diagnostics'
 import type { ParsedStaticImport } from 'mlly'
 import { findStaticImports, parseStaticImport } from 'mlly'
-import {
-  QUERY_PARSERS_KEY,
-  type CustomRouteBlock,
-  type CustomRouteBlockPathParamOptions,
-  type CustomRouteBlockQueryParamOptions,
+import type {
+  CustomRouteBlock,
+  CustomRouteBlockPathParamOptions,
+  CustomRouteBlockQueryParamOptions,
 } from './customBlock'
 
 const MACRO_DEFINE_PAGE = 'definePage'
@@ -789,12 +788,11 @@ function extractQueryParams(
   for (const prop of queryObj.properties) {
     const paramName = getStaticKey(prop)
     if (prop.type === 'ObjectProperty' && paramName !== undefined) {
-      if (paramName === QUERY_PARSERS_KEY) {
-        if (prop.value.type === 'ArrayExpression') {
-          queryParams[paramName] = prop.value.elements.flatMap(element =>
-            element?.type === 'StringLiteral' ? [element.value] : []
-          )
-        }
+      // kept on any key: only `$parsers` takes a list
+      if (prop.value.type === 'ArrayExpression') {
+        queryParams[paramName] = prop.value.elements.flatMap(element =>
+          element?.type === 'StringLiteral' ? [element.value] : []
+        )
       } else if (prop.value.type === 'StringLiteral') {
         // we normalize short form for convenience
         queryParams[paramName] = {
