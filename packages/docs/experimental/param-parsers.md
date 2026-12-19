@@ -203,16 +203,13 @@ export const parser = defineQueryParser({
     q: query.q?.[0] ?? '',
     tags: query.tag ?? [],
   }),
-  set: ({ q, tags }: { q?: string; tags?: string[] }) => ({
-    q: q || undefined,
-    tag: tags,
-  }),
+  set: ({ q, tags }) => ({ q: q || undefined, tag: tags }),
 })
 ```
 
 - `get` receives the whole query: each key has an array of strings. It returns the params to add. Call `miss()` or return `null` to not match the route (see [Errors](#Errors)).
 - `set` receives all the params of the route and returns the query keys to write. A nullish value or an empty array removes the key. Keys that `set` does not return keep their current value, so return `undefined` for a key to remove it.
-- The type of `get`'s result types `route.params`. The type of the `set` argument types the params accepted when navigating. Make its properties optional to not require them in every location.
+- The type of `get`'s result types `route.params`, and also the argument of `set`, i.e. the params accepted when navigating.
 
 Query parsers live in the same folders as param parsers, but they have their own registry: use them only in [`$parsers`](#Query-parsers).
 
@@ -255,10 +252,7 @@ export const parser = defineQueryParser({
       .transform(([sort]) => sort)
       .default('asc'),
   }),
-  set: ({ tags, sort }: { tags?: string[]; sort?: 'asc' | 'desc' }) => ({
-    tags,
-    sort,
-  }),
+  set: ({ tags, sort }) => ({ tags, sort }),
 })
 ```
 
