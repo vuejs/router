@@ -948,6 +948,34 @@ describe('generateRouteNamedMap', () => {
   })
 
   describe('experimental param parsers with query params', () => {
+    it('adds the params of the query parsers of the page and its parents', () => {
+      const tree = createRootTreeNode(DEFAULT_OPTIONS)
+      tree
+        .insert('search/_parent', 'search/_parent.vue')
+        .value.setEditOverride('params', { query: { $parsers: ['search'] } })
+      tree
+        .insert('search/index', 'search/index.vue')
+        .value.setEditOverride('params', {
+          query: { $parsers: ['tab'], page: 'int' },
+        })
+      const paramParsers = new Map([
+        ['search', { filePath: '/params/search.ts', isQuery: true }],
+        ['tab', { filePath: '/params/tab.ts', isQuery: true }],
+      ])
+      expect(formatExports(generateRouteNamedMap(tree, paramParsers)))
+        .toMatchInlineSnapshot(`
+          "export interface RouteNamedMap {
+            '/search/': RouteRecordInfo<
+              '/search/',
+              '/search',
+              { 'page'?: number | undefined } & _ExtractQueryParserParamsRaw<QueryParser_search> & _ExtractQueryParserParamsRaw<QueryParser_tab>,
+              { 'page': number | undefined } & _ExtractQueryParserParams<QueryParser_search> & _ExtractQueryParserParams<QueryParser_tab>,
+              | never
+            >,
+          }"
+        `)
+    })
+
     it('includes undefined for optional query params without default', () => {
       const tree = createRootTreeNode(DEFAULT_OPTIONS)
       const node = tree.insert('search', 'search.vue')

@@ -13,7 +13,8 @@ import { identityFn, isArray } from '../../../utils'
  */
 export interface MatcherPatternQuery<
   TParams extends MatcherParamsFormatted = MatcherParamsFormatted,
-> extends MatcherPattern<MatcherQueryParams, TParams> {}
+  TParamsRaw extends MatcherParamsFormatted = TParams,
+> extends MatcherPattern<MatcherQueryParams, TParams, TParamsRaw> {}
 
 /**
  * Matcher for a specific query parameter. It will read and write the parameter
