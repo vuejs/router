@@ -568,6 +568,27 @@ return createFixedResolver([
     ).toBe('/users/7?q=x&page=1')
   })
 
+  it('ignores query parsers used as the parser of a param', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const tree = createRouteTree()
+    const node = tree.insert('users/[id=search]', '/app/pages/users/[id].vue')
+    new EditableTreeNode(node).addParams({
+      query: { q: 'search' },
+      hash: { section: 'search' },
+    })
+
+    const resolver = createResolver(node)
+    expect(resolver.resolve('/users/42?q=vue#top').params).toEqual({
+      id: '42',
+      q: 'vue',
+      section: 'top',
+    })
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Parameter parser "search" not found')
+    )
+    warn.mockRestore()
+  })
+
   it('applies the definePage() params of a page file', () => {
     const filePath = '/app/pages/users/[id].vue'
     const code = `<script setup lang="ts">
