@@ -57,6 +57,7 @@ export type {
 export {
   generateParamParserDeclarations,
   isRawParamParserSource,
+  isQueryParserSource,
 } from './codegen/generateParamParsers'
 export type {
   ParamParserDeclarations,

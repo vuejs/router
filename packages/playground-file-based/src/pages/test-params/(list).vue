@@ -126,6 +126,22 @@ function tryResolveInvalidSetParam(type: 'required' | 'optional') {
   </section>
 
   <section>
+    <h2>Whole-query parsers <code>$parsers</code></h2>
+    <ul>
+      <li>
+        <RouterLink to="/test-params/query-parsers"
+          >/query-parsers (parent + page)</RouterLink
+        >
+      </li>
+      <li>
+        <RouterLink to="/test-params/query-parsers/filters"
+          >/query-parsers/filters (Zod with .catch())</RouterLink
+        >
+      </li>
+    </ul>
+  </section>
+
+  <section>
     <h2>Raw csv path params (test-csv)</h2>
 
     <h3>Required <code>ids: string[]</code></h3>

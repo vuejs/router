@@ -20,7 +20,7 @@ import {
 import { MatcherPatternQueryParam } from './matchers/matcher-pattern-query'
 import { MatcherPatternHashParam } from './matchers/matcher-pattern-hash'
 import { PARAM_PARSER_BOOL, PARAM_PARSER_INT } from './matchers/param-parsers'
-import { MatchMiss } from './matchers/errors'
+import { MatchMiss, miss } from './matchers/errors'
 import {
   defineParamParser,
   defineParamParserRaw,
@@ -467,10 +467,15 @@ describe('compiled matchers', () => {
         new Set(Array.isArray(value) ? value : []),
       set: (value: Set<string>) => Array.from(value),
     }),
+    '/app/params/search.ts': experimental.defineQueryParser({
+      get: query => ({ q: query.q?.[0] ?? '' }),
+      set: ({ q }: { q?: string }) => ({ q: q || undefined }),
+    }),
   }
   const paramParsers: ParamParserRegistry = new Map([
     ['my-int', { filePath: '/app/params/my-int.ts' }],
     ['my-set', { filePath: '/app/params/my-set.ts', isRaw: true }],
+    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
   ])
 
   /**
@@ -479,12 +484,12 @@ describe('compiled matchers', () => {
    */
   function createResolver(node: TreeNode) {
     const path = compileTreeNodeMatcher(node, { paramParsers })
-    const query = compileQueryMatcher(node, { paramParsers })!
-    const hash = compileHashMatcher(node, { paramParsers })!
+    const query = compileQueryMatcher(node, { paramParsers })
+    const hash = compileHashMatcher(node, { paramParsers })
     const declarations = generateParamParserDeclarations(paramParsers, [
       ...path.paramParsers,
-      ...query.paramParsers,
-      ...hash.paramParsers,
+      ...(query?.paramParsers ?? []),
+      ...(hash?.paramParsers ?? []),
     ])
 
     // only bind what the results ask to import
@@ -493,8 +498,8 @@ describe('compiled matchers', () => {
       'createFixedResolver',
       'normalizeRouteRecord',
       ...path.imports,
-      ...query.imports,
-      ...hash.imports,
+      ...(query?.imports ?? []),
+      ...(hash?.imports ?? []),
     ]) {
       scope[name] = experimental[name as keyof typeof experimental]
     }
@@ -511,8 +516,8 @@ return createFixedResolver([
   normalizeRouteRecord({
     name: 'user',
     path: ${path.code},
-    query: ${query.code},
-    hash: ${hash.code},
+    query: ${query?.code},
+    hash: ${hash?.code},
     components: {},
   }),
 ])`
@@ -542,6 +547,25 @@ return createFixedResolver([
         params: { id: 7, page: 2, tags: new Set(['x']), section: 1 },
       }).fullPath
     ).toBe('/users/7?page=2&tags=x#1')
+  })
+
+  it('compiles the query parsers added with addParams()', () => {
+    const tree = createRouteTree()
+    const node = tree.insert('users/[id=my-int]', '/app/pages/users/[id].vue')
+    new EditableTreeNode(node).addParams({
+      query: { $parsers: ['search'], page: 'int' },
+    })
+
+    const resolver = createResolver(node)
+    expect(resolver.resolve('/users/42?q=vue&page=2').params).toEqual({
+      id: 42,
+      q: 'vue',
+      page: 2,
+    })
+    expect(
+      resolver.resolve({ name: 'user', params: { id: 7, q: 'x', page: 1 } })
+        .fullPath
+    ).toBe('/users/7?q=x&page=1')
   })
 
   it('applies the definePage() params of a page file', () => {
@@ -1004,6 +1028,111 @@ describe('generated route props', () => {
 
     expect(resolver.resolve('/users/1').matched[0]!.props).toEqual({
       default: props,
+    })
+  })
+})
+
+describe('generated query parsers', () => {
+  mockWarn()
+
+  const parserModules: Record<string, unknown> = {
+    '/app/params/search.ts': experimental.defineQueryParser({
+      get: query => ({ q: query.q?.[0] ?? '', tags: query.tag ?? [] }),
+      set: ({ q, tags }: { q?: string; tags?: string[] }) => ({
+        q: q || undefined,
+        tag: tags,
+      }),
+    }),
+    '/app/params/token.ts': experimental.defineQueryParser({
+      get: query => (query.token ? { token: query.token[0]! } : miss()),
+      set: ({ token }: { token: string }) => ({ token }),
+    }),
+  }
+  const paramParsers: ParamParserRegistry = new Map([
+    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ['token', { filePath: '/app/params/token.ts', isQuery: true }],
+  ])
+
+  /**
+   * Adds a page file whose `definePage()` declares `params`.
+   */
+  function addPage(tree: TreeNode, path: string, params: string) {
+    const filePath = `/app/pages/${path}.vue`
+    const code = `<script setup>\ndefinePage({ params: ${params} })\n</script>`
+    tree
+      .insert(path, filePath)
+      .setCustomRouteBlock(filePath, extractDefinePageInfo(code, filePath))
+  }
+
+  function createResolver(tree: TreeNode) {
+    const importsMap = new ImportsMap()
+    const code = generateRouteResolver(
+      tree,
+      tree.options,
+      importsMap,
+      paramParsers
+    ).replace('export const resolver =', 'return')
+    const scope: Record<string, unknown> = {}
+    for (const { name, as } of importsMap.getImportList(
+      'vue-router/experimental'
+    )) {
+      scope[as] = experimental[name as keyof typeof experimental]
+    }
+    for (const [from, mod] of Object.entries(parserModules)) {
+      for (const { as } of importsMap.getImportList(from)) scope[as] = mod
+    }
+    return new Function(...Object.keys(scope), code)(
+      ...Object.values(scope)
+    ) as ReturnType<typeof createFixedResolver>
+  }
+
+  it('merges the params of a parent query parser with the child params', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    addPage(tree, 'search/_parent', `{ query: { $parsers: ['search'] } }`)
+    addPage(
+      tree,
+      'search/index',
+      `{ query: { page: { parser: 'int', default: 1 } } }`
+    )
+    const resolver = createResolver(tree)
+
+    expect(resolver.resolve('/search?q=vue&tag=a&tag=b&page=2')).toMatchObject({
+      name: '/search/',
+      params: { q: 'vue', tags: ['a', 'b'], page: 2 },
+    })
+    expect(
+      resolver.resolve({
+        name: '/search/',
+        params: { q: 'vue', tags: ['a'], page: 3 },
+      }).fullPath
+    ).toBe('/search?q=vue&tag=a&page=3')
+  })
+
+  it('does not match the child pages when a parent query parser misses', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    addPage(tree, 'admin/_parent', `{ query: { $parsers: ['token'] } }`)
+    addPage(tree, 'admin/index', `{}`)
+    tree.insert('[...path]', '/app/pages/[...path].vue')
+    const resolver = createResolver(tree)
+
+    expect(resolver.resolve('/admin?token=t').name).toBe('/admin/')
+    expect(resolver.resolve('/admin').name).toBe('/[...path]')
+  })
+
+  it('ignores a list of query parsers outside of $parsers', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    addPage(tree, 'page', `{ query: { bool: ['search'] } }`)
+
+    expect(createResolver(tree).resolve('/page?q=x').params).toEqual({})
+    expect('VUE_ROUTER_B0042').toHaveBeenWarned()
+  })
+
+  it('matches without query parsers that are not in the registry', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    addPage(tree, 'page', `{ query: { $parsers: ['missing'], page: 'int' } }`)
+
+    expect(createResolver(tree).resolve('/page?page=2').params).toEqual({
+      page: 2,
     })
   })
 })

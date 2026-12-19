@@ -788,8 +788,13 @@ function extractQueryParams(
   for (const prop of queryObj.properties) {
     const paramName = getStaticKey(prop)
     if (prop.type === 'ObjectProperty' && paramName !== undefined) {
-      // we normalize short form for convenience
-      if (prop.value.type === 'StringLiteral') {
+      // kept on any key: only `$parsers` takes a list
+      if (prop.value.type === 'ArrayExpression') {
+        queryParams[paramName] = prop.value.elements.flatMap(element =>
+          element?.type === 'StringLiteral' ? [element.value] : []
+        )
+      } else if (prop.value.type === 'StringLiteral') {
+        // we normalize short form for convenience
         queryParams[paramName] = {
           parser: prop.value.value,
         }

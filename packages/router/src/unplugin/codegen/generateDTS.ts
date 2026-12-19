@@ -7,6 +7,7 @@ import { generateRouteFileInfoMap } from './generateRouteFileInfoMap'
 import {
   generateCustomParamParsersList,
   generateParamParsersTypesDeclarations,
+  generateQueryParsersList,
   type ParamParserRegistry,
 } from './generateParamParsers'
 
@@ -31,6 +32,7 @@ export function generateDTS({
   routeFileInfoMap,
   paramsTypesDeclaration,
   customParamsTypeList,
+  queryParsersTypeList = [],
   dynamicResolver,
 }: {
   routesModule: string
@@ -38,6 +40,7 @@ export function generateDTS({
   routeFileInfoMap: string
   paramsTypesDeclaration: string
   customParamsTypeList: string[]
+  queryParsersTypeList?: string[]
   dynamicResolver?: boolean
 }) {
   return ts`
@@ -59,6 +62,8 @@ import type {
 } from 'vue-router'
 import type {
   _ExtractParamParserType,
+  _ExtractQueryParserParams,
+  _ExtractQueryParserParamsRaw,
 } from 'vue-router/experimental'
 
 ${
@@ -77,6 +82,13 @@ ${paramsTypesDeclaration}
         : `{
 ${customParamsTypeList.map(entry => ' '.repeat(6) + entry).join('\n')}
     }`
+    }${
+      queryParsersTypeList.length
+        ? `
+    _QueryParsers: {
+${queryParsersTypeList.map(entry => ' '.repeat(6) + entry).join('\n')}
+    }`
+        : ''
     }
     RouteNamedMap: import('${routesModule}').RouteNamedMap
     _RouteFileInfoMap: import('${routesModule}')._RouteFileInfoMap${
@@ -181,6 +193,9 @@ export function generateRouteTypes(
       : '',
     customParamsTypeList: paramParsers
       ? generateCustomParamParsersList(paramParsers)
+      : [],
+    queryParsersTypeList: paramParsers
+      ? generateQueryParsersList(paramParsers)
       : [],
     dynamicResolver: resolver === 'dynamic',
   })

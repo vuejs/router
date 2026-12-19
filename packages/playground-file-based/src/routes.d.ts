@@ -16,6 +16,8 @@ import type {
 } from 'vue-router'
 import type {
   _ExtractParamParserType,
+  _ExtractQueryParserParams,
+  _ExtractQueryParserParamsRaw,
 } from 'vue-router/experimental'
 
 // Custom route params parsers
@@ -33,6 +35,9 @@ type Param_testNum = _ExtractParamParserType<typeof import('./params/test-num.ts
 type Param_testSet = _ExtractParamParserType<typeof import('./params/test-set.ts').parser>
 type Param_testSetShape = _ExtractParamParserType<typeof import('./params/test-set-shape.ts').parser>
 type Param_versionRange = _ExtractParamParserType<typeof import('./params/version-range.ts').parser>
+type QueryParser_qFilters = typeof import('./params/q-filters.ts').parser
+type QueryParser_qSearch = typeof import('./params/q-search.ts').parser
+type QueryParser_qSort = typeof import('./params/q-sort.ts').parser
 
 declare module 'vue-router' {
   interface TypesConfig {
@@ -51,6 +56,11 @@ declare module 'vue-router' {
       'test-set': { type: Param_testSet }
       'test-set-shape': { type: Param_testSetShape }
       'version-range': { type: Param_versionRange }
+    }
+    _QueryParsers: {
+      'q-filters': { parser: QueryParser_qFilters }
+      'q-search': { parser: QueryParser_qSearch }
+      'q-sort': { parser: QueryParser_qSort }
     }
     RouteNamedMap: import('vue-router/auto-routes').RouteNamedMap
     _RouteFileInfoMap: import('vue-router/auto-routes')._RouteFileInfoMap
@@ -72,28 +82,28 @@ declare module 'vue-router/auto-routes' {
     '/(packages)/package/[[org=npm-org]]/[pkgName]/[pkgVersion=semver]': RouteRecordInfo<
       '/(packages)/package/[[org=npm-org]]/[pkgName]/[pkgVersion=semver]',
       '/package/:org?/:pkgName/:pkgVersion',
-      { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_semver, unknown[] | null> },
+      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_semver, unknown[] | null> },
       { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_semver, unknown[] | null> },
       | never
     >,
     '/(packages)/package-old/[[org]]/[pkgName]/[pkgVersion]': RouteRecordInfo<
       '/(packages)/package-old/[[org]]/[pkgName]/[pkgVersion]',
       '/package-old/:org?/:pkgName/:pkgVersion',
-      { 'org': string | null, 'pkgName': string, 'pkgVersion': string },
+      { 'org'?: string | null, 'pkgName': string, 'pkgVersion': string },
       { 'org': string | null, 'pkgName': string, 'pkgVersion': string },
       | never
     >,
     '/(packages)/package-range/[[org=npm-org]]/[pkgName]/[pkgVersion=version-range]': RouteRecordInfo<
       '/(packages)/package-range/[[org=npm-org]]/[pkgName]/[pkgVersion=version-range]',
       '/package-range/:org?/:pkgName/:pkgVersion',
-      { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_versionRange, unknown[] | null> },
+      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_versionRange, unknown[] | null> },
       { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_versionRange, unknown[] | null> },
       | never
     >,
     '/(packages)/package-zod/[[org=npm-org]]/[pkgName]/[pkgVersion]': RouteRecordInfo<
       '/(packages)/package-zod/[[org=npm-org]]/[pkgName]/[pkgVersion]',
       '/package-zod/:org?/:pkgName/:pkgVersion',
-      { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': string },
+      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': string },
       { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': string },
       | never
     >,
@@ -135,7 +145,7 @@ declare module 'vue-router/auto-routes' {
     '/blog/[[slugOptional]]+': RouteRecordInfo<
       '/blog/[[slugOptional]]+',
       '/blog/:slugOptional*',
-      { 'slugOptional': string[] },
+      { 'slugOptional'?: string[] },
       { 'slugOptional': string[] },
       | never
     >,
@@ -149,7 +159,7 @@ declare module 'vue-router/auto-routes' {
     '/blog/info/[[section]]': RouteRecordInfo<
       '/blog/info/[[section]]',
       '/blog/info/:section?',
-      { 'section': string | null },
+      { 'section'?: string | null },
       { 'section': string | null },
       | never
     >,
@@ -219,7 +229,7 @@ declare module 'vue-router/auto-routes' {
     '/opt.[[num=int]]': RouteRecordInfo<
       '/opt.[[num=int]]',
       '/opt/:num?',
-      { 'num': number | null },
+      { 'num'?: number | null },
       { 'num': number | null },
       | never
     >,
@@ -254,7 +264,7 @@ declare module 'vue-router/auto-routes' {
     '/test-params/opt.[[id]]': RouteRecordInfo<
       '/test-params/opt.[[id]]',
       '/test-params/opt/:id?',
-      { 'id': Exclude<Param_testNum, unknown[] | null> | null },
+      { 'id'?: Exclude<Param_testNum, unknown[] | null> | null },
       { 'id': Exclude<Param_testNum, unknown[] | null> | null },
       | never
     >,
@@ -265,10 +275,24 @@ declare module 'vue-router/auto-routes' {
       { 'active': Exclude<Param_testBoolQ, unknown[] | null>, 'ids': Param_testCsv /* raw param parser */, 'page': number, 'tag': string[] },
       | never
     >,
+    '/test-params/query-parsers/': RouteRecordInfo<
+      '/test-params/query-parsers/',
+      '/test-params/query-parsers',
+      { 'page'?: number | undefined } & _ExtractQueryParserParamsRaw<QueryParser_qSearch> & _ExtractQueryParserParamsRaw<QueryParser_qSort>,
+      { 'page': number } & _ExtractQueryParserParams<QueryParser_qSearch> & _ExtractQueryParserParams<QueryParser_qSort>,
+      | never
+    >,
+    '/test-params/query-parsers/filters': RouteRecordInfo<
+      '/test-params/query-parsers/filters',
+      '/test-params/query-parsers/filters',
+      _ExtractQueryParserParamsRaw<QueryParser_qSearch> & _ExtractQueryParserParamsRaw<QueryParser_qFilters>,
+      _ExtractQueryParserParams<QueryParser_qSearch> & _ExtractQueryParserParams<QueryParser_qFilters>,
+      | never
+    >,
     '/test-params/raw/opt.[[ids]]': RouteRecordInfo<
       '/test-params/raw/opt.[[ids]]',
       '/test-params/raw/opt/:ids?',
-      { 'ids': Param_testCsv /* raw param parser */ },
+      { 'ids'?: Param_testCsv /* raw param parser */ | null },
       { 'ids': Param_testCsv /* raw param parser */ },
       | never
     >,
@@ -282,7 +306,7 @@ declare module 'vue-router/auto-routes' {
     '/test-params/raw/repo.[[ids]]+': RouteRecordInfo<
       '/test-params/raw/repo.[[ids]]+',
       '/test-params/raw/repo/:ids*',
-      { 'ids': Param_testCsv /* raw param parser */ },
+      { 'ids'?: Param_testCsv /* raw param parser */ | null },
       { 'ids': Param_testCsv /* raw param parser */ },
       | never
     >,
@@ -303,7 +327,7 @@ declare module 'vue-router/auto-routes' {
     '/test-params/repo.[[id]]+': RouteRecordInfo<
       '/test-params/repo.[[id]]+',
       '/test-params/repo/:id*',
-      { 'id': Extract<Param_testNum, unknown[]> },
+      { 'id'?: Extract<Param_testNum, unknown[]> },
       { 'id': Extract<Param_testNum, unknown[]> },
       | never
     >,
@@ -317,7 +341,7 @@ declare module 'vue-router/auto-routes' {
     '/test-params/set/opt.[[ids]]': RouteRecordInfo<
       '/test-params/set/opt.[[ids]]',
       '/test-params/set/opt/:ids?',
-      { 'ids': Param_testSet /* raw param parser */ },
+      { 'ids'?: Param_testSet /* raw param parser */ | null },
       { 'ids': Param_testSet /* raw param parser */ },
       | never
     >,
@@ -331,7 +355,7 @@ declare module 'vue-router/auto-routes' {
     '/test-params/set/repo.[[ids]]+': RouteRecordInfo<
       '/test-params/set/repo.[[ids]]+',
       '/test-params/set/repo/:ids*',
-      { 'ids': Param_testSet /* raw param parser */ },
+      { 'ids'?: Param_testSet /* raw param parser */ | null },
       { 'ids': Param_testSet /* raw param parser */ },
       | never
     >,
@@ -345,14 +369,14 @@ declare module 'vue-router/auto-routes' {
     '/test-params/set-shape/repo.[[ids]]+': RouteRecordInfo<
       '/test-params/set-shape/repo.[[ids]]+',
       '/test-params/set-shape/repo/:ids*',
-      { 'ids': Param_testSetShape /* raw param parser */ },
+      { 'ids'?: Param_testSetShape /* raw param parser */ | null },
       { 'ids': Param_testSetShape /* raw param parser */ },
       | never
     >,
     '/tests/[[optional]]/end': RouteRecordInfo<
       '/tests/[[optional]]/end',
       '/tests/:optional?/end',
-      { 'optional': string | null },
+      { 'optional'?: string | null },
       { 'optional': string | null },
       | never
     >,
@@ -689,6 +713,31 @@ declare module 'vue-router/auto-routes' {
     'src/pages/test-params/query.vue': {
       routes:
         | '/test-params/query'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/test-params/query-parsers/_parent.vue': {
+      routes:
+        | '/test-params/query-parsers/'
+        | '/test-params/query-parsers/filters'
+      views:
+        | 'default'
+      pathParamNames:
+        | never
+    }
+    'src/pages/test-params/query-parsers/index.vue': {
+      routes:
+        | '/test-params/query-parsers/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/test-params/query-parsers/filters.vue': {
+      routes:
+        | '/test-params/query-parsers/filters'
       views:
         | never
       pathParamNames:
