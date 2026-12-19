@@ -1,5 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import type { RouteRecordInfo } from '../../../../typed-routes'
+import type { EXPERIMENTAL_RouteLocationAsNamedTyped } from '../../../route-location'
 import { definePage } from '../../../runtime'
 import {
   defineQueryParser,
@@ -71,11 +73,42 @@ describe('defineQueryParser', () => {
   it('infers the params from a Standard Schema', () => {
     const parser = defineQueryParser({
       get: z.object({ tags: z.array(z.string()).default([]) }),
-      set: ({ tags }) => ({ tags }),
+      set: params => {
+        expectTypeOf(params).toEqualTypeOf<{ tags: string[] }>()
+        return params
+      },
     })
     expectTypeOf<ExtractQueryParserParams<typeof parser>>().toEqualTypeOf<{
       tags: string[]
     }>()
+    expectTypeOf<ExtractQueryParserParamsRaw<typeof parser>>().toEqualTypeOf<{
+      tags: string[]
+    }>()
+  })
+
+  it('requires the params inferred from get when navigating', () => {
+    const parser = defineQueryParser({
+      get: query => ({ q: query.q?.[0] ?? '', tags: query.tag ?? [] }),
+      set: ({ q, tags }) => ({ q, tag: tags }),
+    })
+    // same shape as the generated route map
+    type RouteMap = {
+      search: RouteRecordInfo<
+        'search',
+        '/search',
+        ExtractQueryParserParamsRaw<typeof parser>,
+        ExtractQueryParserParams<typeof parser>
+      >
+    }
+    type Location = EXPERIMENTAL_RouteLocationAsNamedTyped<RouteMap, 'search'>
+
+    const push = (to: Location) => to
+
+    push({ name: 'search', params: { q: 'vue', tags: ['a'] } })
+    // @ts-expect-error: missing tags
+    push({ name: 'search', params: { q: 'vue' } })
+    // @ts-expect-error: missing params
+    push({ name: 'search' })
   })
 
   it('requires set with a Standard Schema', () => {
