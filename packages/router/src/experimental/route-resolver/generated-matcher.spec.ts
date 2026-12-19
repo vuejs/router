@@ -1233,6 +1233,39 @@ describe('generated query parsers', () => {
     ).toBe(1)
   })
 
+  it('keeps a link to an alias of an index page active across a group with params', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree.insert('admin', '/app/pages/admin.vue')
+    tree.insert('admin/(group)/index', '/app/pages/admin/(group)/index.vue')
+    tree.insert(
+      'admin/(group)/settings',
+      '/app/pages/admin/(group)/settings.vue'
+    )
+    // beforeWriteFiles(root)
+    const routes = [...new EditableTreeNode(tree).traverseDFS()]
+    routes
+      .find(route => route.fullPath === '/admin' && !route.isPassThrough)!
+      .addAlias(['/a'])
+    routes
+      .find(route => route.fullPath === '/admin' && route.isPassThrough)!
+      .addParams({ query: { page: { parser: 'int', default: 1 } } })
+    const router = experimental.experimental_createRouter({
+      history: createMemoryHistory(),
+      resolver: createResolver(tree),
+    })
+
+    expect(
+      experimental._getLinkActiveState(
+        router.resolve('/a'),
+        router.resolve('/a/settings')
+      )
+    ).toBe(1)
+    // a group has no path, also as an alias
+    expect(
+      router.resolve('/a/settings').matched.map(record => !!record.path)
+    ).toEqual([true, false, true])
+  })
+
   it('ignores a list of query parsers outside of $parsers', () => {
     const tree = createRootTreeNode(resolveOptions({}))
     addPage(tree, 'page', `{ query: { bool: ['search'] } }`)
