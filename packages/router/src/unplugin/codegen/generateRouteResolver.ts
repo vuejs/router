@@ -149,11 +149,14 @@ export function generateRouteRecord({
   paramParsersMap,
   pageComponent,
   aliasParents = [],
+  pathParent,
 }: {
   node: TreeNode
   parentVar: string | null | undefined
   parentNode: TreeNode | null | undefined
   aliasParents?: AliasParent[]
+  /** nearest record with a path, can be above `parentVar` */
+  pathParent?: { varName: string; node: TreeNode }
   state: GenerateRouteResolverState
   options: ResolvedOptions
   importsMap: ImportsMap
@@ -222,7 +225,7 @@ export function generateRouteRecord({
     })
     const routeRecordObject = `{
   ${recordName}
-  ${generateRouteRecordPath({ node, importsMap, paramParsersMap, parentVar, parentNode })}${
+  ${generateRouteRecordPath({ node, importsMap, paramParsersMap, parentVar: pathParent?.varName, parentNode: pathParent?.node })}${
     queryProperty ? `\n  ${queryProperty}` : ''
   }${hashProperty ? `\n  ${hashProperty}` : ''}${formatMeta(node, '  ')}
   ${recordComponents}${generateRouteRecordProps(node)}${parentVar ? `\n  parent: ${parentVar},` : ''}
@@ -316,6 +319,8 @@ const ${aliasVarName} = normalizeRouteRecord({
       paramParsersMap,
       pageComponent,
       aliasParents: childAliasParents,
+      pathParent:
+        varName && node.hasComponents ? { varName, node } : pathParent,
     })
   )
   return (
@@ -435,6 +440,7 @@ export function generateRouteRecordPath({
   node: TreeNode
   importsMap: ImportsMap
   paramParsersMap: ParamParserRegistry
+  /** nearest record with a path */
   parentVar?: string | null | undefined
   parentNode?: TreeNode | null | undefined
 }) {
@@ -447,12 +453,7 @@ export function generateRouteRecordPath({
   // this allows defining index pages and letting the router
   // recognize them by just checking the recorde.path === record.parent.path
   // it's used for active route matching
-  // Compare against parentNode (which corresponds to parentVar) instead of node.parent
-  if (
-    parentVar &&
-    parentNode?.hasComponents &&
-    node.regexp === parentNode.regexp
-  ) {
+  if (parentVar && parentNode && node.regexp === parentNode.regexp) {
     return `path: ${parentVar}.path,`
   }
 

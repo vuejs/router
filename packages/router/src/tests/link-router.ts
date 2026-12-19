@@ -147,6 +147,37 @@ export function createLinkTestRouter(
     components: { default: Page },
   })
 
+  // a group without path between a parent and its index child
+  const admin = normalizeRouteRecord({
+    name: 'admin',
+    path: new MatcherPatternPathStatic('/admin'),
+    components: { default: Layout },
+  })
+  const adminGroup = normalizeRouteRecord({
+    query: [
+      new MatcherPatternQueryParam(
+        'page',
+        'page',
+        'value',
+        PARAM_PARSER_INT,
+        1
+      ),
+    ],
+    parent: admin,
+  })
+  const adminIndex = normalizeRouteRecord({
+    name: 'admin-index',
+    path: admin.path,
+    components: { default: Page },
+    parent: adminGroup,
+  })
+  const adminSettings = normalizeRouteRecord({
+    name: 'admin-settings',
+    path: new MatcherPatternPathStatic('/admin/settings'),
+    components: { default: Page },
+    parent: adminGroup,
+  })
+
   return experimental_createRouter({
     history: createMemoryHistory(),
     resolver: createFixedResolver([
@@ -164,6 +195,9 @@ export function createLinkTestRouter(
       aboutAlias,
       search,
       files,
+      adminSettings,
+      adminIndex,
+      admin,
     ]),
     ...options,
   })

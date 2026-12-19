@@ -168,6 +168,21 @@ describe('experimental RouterLink', () => {
       expect(classes()).toEqual(['router-link-active'])
     })
 
+    it('is active through the parent across a group without path', async () => {
+      const { classes, go } = await factory(
+        `<RouterLink to="/admin">admin</RouterLink>`,
+        { initial: '/admin/settings' }
+      )
+      expect(classes()).toEqual(['router-link-active'])
+      await go('/admin')
+      expect(classes()).toEqual([
+        'router-link-active',
+        'router-link-exact-active',
+      ])
+      await go('/admin/settings?page=2')
+      expect(classes()).toEqual([])
+    })
+
     it('is not active when the parent itself is displayed', async () => {
       const { classes, router } = await factory(
         `<RouterLink to="/users">users</RouterLink>`
