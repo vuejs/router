@@ -788,11 +788,16 @@ function extractQueryParams(
   for (const prop of queryObj.properties) {
     const paramName = getStaticKey(prop)
     if (prop.type === 'ObjectProperty' && paramName !== undefined) {
+      const value = unwrapStaticExpression(prop.value)
       // kept on any key: only `$parsers` takes a list
-      if (prop.value.type === 'ArrayExpression') {
-        queryParams[paramName] = prop.value.elements.flatMap(element =>
-          element?.type === 'StringLiteral' ? [element.value] : []
-        )
+      if (value.type === 'ArrayExpression') {
+        queryParams[paramName] = value.elements.flatMap(element => {
+          const el =
+            element && element.type !== 'SpreadElement'
+              ? unwrapStaticExpression(element)
+              : element
+          return el?.type === 'StringLiteral' ? [el.value] : []
+        })
       } else if (prop.value.type === 'StringLiteral') {
         // we normalize short form for convenience
         queryParams[paramName] = {

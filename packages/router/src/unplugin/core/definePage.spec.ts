@@ -561,6 +561,22 @@ definePage({
     })
   })
 
+  it('extracts $parsers with TypeScript wrappers', () => {
+    const code = `<script setup lang="ts">
+definePage({
+  params: {
+    query: {
+      $parsers: ['zod' as const, ('valibot' satisfies string), 'raw'] as const,
+    },
+  },
+})
+</script>`
+    expect(extractDefinePageInfo(code, 'src/pages/test.vue')).toEqual({
+      params: { query: { $parsers: ['zod', 'valibot', 'raw'] } },
+      hasRemainingProperties: false,
+    })
+  })
+
   it('extracts hash parser names without retaining runtime properties', () => {
     const code = vue`
 <script setup>
