@@ -30,20 +30,31 @@ Without this option, the route map has only path params, as strings. Query param
 
 ## 2. Replace path param coercion
 
-| Before                                         | After                                                                        |
-| ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| `:id(\\d+)` + `Number(route.params.id)`        | `users/[id=int].vue`, `route.params.id` is a number                          |
-| a custom regexp that the parser does not cover | `definePage({ params: { path: { id: { parser: 'int', re: /\d{1,6}/ } } } })` |
-| a regexp that matches `/`, such as `:rest(.+)` | a splat param with a parser, `[...rest=nonempty].vue` (see below)            |
-| `beforeEach` guard that rejects bad values     | parser `get` that calls `miss()`                                             |
-| `new Date(route.params.date)` in the component | `src/params/date.ts` + `[date=date].vue`                                     |
+Set path param parsers in `definePage()`, not in the file name (`[id=int].vue`). The file and the route name (`/users/[id]`) then do not change: the `push({ name })` calls stay the same, git keeps the file history, and a change of parser changes only one line.
 
-Navigate with typed values: `router.push({ name: '/users/[id=int]', params: { id: 42 } })`.
+```vue
+<!-- src/pages/users/[id].vue -->
+<script setup lang="ts">
+definePage({ params: { path: { id: 'int' } } })
+</script>
+```
+
+| Before                                         | After                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| `:id(\\d+)` + `Number(route.params.id)`        | `id: 'int'`, `route.params.id` is a number                  |
+| a custom regexp that the parser does not cover | `id: { parser: 'int', re: /\d{1,6}/ }`                      |
+| a regexp that matches `/`, such as `:rest(.+)` | a splat param with a parser, `rest: 'nonempty'` (see below) |
+| `beforeEach` guard that rejects bad values     | parser `get` that calls `miss()`                            |
+| `new Date(route.params.date)` in the component | `src/params/date.ts` + `date: 'date'`                       |
+
+Navigate with typed values: `router.push({ name: '/users/[id]', params: { id: 42 } })`.
+
+`params.path` changes only the params of the page segment (its file name, or its `path` override). Declare a param of a folder, such as `tab` in `settings/[[tab]]/index.vue`, in the `_parent.vue` of that folder (`B0041`).
 
 A splat param (`[...rest].vue`) ignores `re` (`B0023`) and matches an empty value. A non-splat param with `re: /.+/` matches `/`, but `set` encodes it: links change from `/a/b` to `/a%2Fb`. To keep `/` and reject an empty value, use a splat param with a parser:
 
 ```ts
-// src/params/nonempty.ts, used as [...rest=nonempty].vue
+// src/params/nonempty.ts, used in [...rest].vue as rest: 'nonempty'
 import { defineParamParser, miss } from 'vue-router/experimental'
 
 export const parser = defineParamParser<string>({
@@ -86,8 +97,8 @@ The route map types the params of each route, path, query, and hash params toget
 - **In a page component:** `useRoute()` with no argument. The `sfc-typed-router` Volar plugin types it for that file, also in `_parent.vue` and named views. Do not pass a route name.
 - **In any other file:** the plugin stores file info only for page components, so `useRoute()` is typed with all routes. In a component that one route renders, `useRoute('/search')` narrows the type to that route and its children. It does not check the route at runtime: use it only when that route renders the component. For a composable that several routes use, give a union of names: `useRoute<'/a' | '/b'>()`. Each of these routes must declare the params that the composable reads. It does not check the route at runtime either, and the type check does not see a new route that uses the composable: add its name to the union.
 - **As props:** `definePage({ props: true })` passes the params as props and adds them to the `defineProps()` type. Prefer this for components that are also used outside the router.
-- **In navigation:** `router.push()` and `<RouterLink :to>` with a `name` check the params against the route map: `{ name: '/users/[id=int]', params: { id: 42 } }`.
-- **In guards:** `to.name` narrows `to.params`: `if (to.name === '/users/[id=int]') to.params.id // number`.
+- **In navigation:** `router.push()` and `<RouterLink :to>` with a `name` check the params against the route map: `{ name: '/users/[id]', params: { id: 42 } }`.
+- **In guards:** `to.name` narrows `to.params`: `if (to.name === '/users/[id]') to.params.id // number`.
 - **Typed `useRouter()`:** keep the `TypesConfig.Router` augmentation from phase 2.
 
 ## 5. Refactor the URL state code
@@ -113,7 +124,7 @@ To change the URL format (for example `?tags=a,b` to `?tags=a&tags=b`), ask the 
 | `route.hash.slice(1)`, or a tab name in the hash                  | a hash param, or a hash parser that returns an object for more than one value             |
 | a `ref()` and a `watch()` that sync with `route.query`            | a writable `computed()` on `route.params` (example below)                                 |
 | `useRouteQuery()` or `useRouteParams()` from `@vueuse/router`     | a writable `computed()`. On a migrated key, they write `query`: the param keeps its value |
-| ``router.push(`/users/${id}?tab=${tab}`)``                        | `router.push({ name: '/users/[id=int]', params: { id, tab } })`                           |
+| ``router.push(`/users/${id}?tab=${tab}`)``                        | `router.push({ name: '/users/[id]', params: { id, tab } })`                               |
 | `props: route => ({ id: Number(route.params.id) })`               | `definePage({ props: true })`                                                             |
 | `if (!isValid(to.params.id)) return '/404'` in a guard            | a parser `get` that calls `miss()`                                                        |
 
@@ -154,7 +165,6 @@ const sort = computed({
 - A path param that fails `get` does not match: the next route (for example the 404) can match.
 - Call `miss()` in `get` for invalid values. Other errors warn `R0126` in dev. An optional query or hash param ignores the error and has no value, with no warning.
 - Define a custom parser in `src/params/<name>.ts` with a named `parser` export. Do not re-export it (`B0018`).
-- Set a parser in the file name or in `definePage()`, not both (`B0021`).
 - A Standard Schema (Zod, Valibot) parser converts back with `String(value)`. Use it only when this gives the original URL value. Else, use `defineParamParser()` with a `set`.
 - Test custom parsers in `src/params/*.spec.ts`. The plugin does not scan these files.
 
@@ -162,8 +172,8 @@ const sort = computed({
 
 - The route map `.d.ts` has typed params, and the type check passes without casts on `route.params`.
 - No `route.query` reads remain for the migrated keys, and no `R0123` in the console.
-- No `B0018`, `B0019`, `B0021`, or `B0024` in the build output.
-- An invalid value (`/users/abc` for `[id=int]`) shows the 404 page.
+- No `B0018`, `B0019`, or `B0024` in the build output.
+- An invalid value (`/users/abc` for `id: 'int'`) shows the 404 page.
 - The old manual coercion and validation guards are removed.
 - No parsing helpers, `JSON.parse()`, `.split()`, or sync `watch()` on the migrated params remain in components and guards.
 - The links that the app creates give the same URLs as before, except the format changes that the user accepted.

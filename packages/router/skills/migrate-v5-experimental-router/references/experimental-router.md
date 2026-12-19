@@ -23,8 +23,8 @@ Router options:
 | Option                                    | Status                                                                       |
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | `routes`                                  | not accepted. Use `resolver`.                                                |
-| `parseQuery`                              | ignored. Use query params ([param-parsers.md](param-parsers.md))             |
-| `stringifyQuery`                          | ignored. The router uses its own serializer                                  |
+| `parseQuery`                              | removed. Use query params ([param-parsers.md](param-parsers.md))             |
+| `stringifyQuery`                          | removed. The router uses its own serializer                                  |
 | `strict`, `sensitive`, `end`              | ignored. See [Case and trailing slash](#case-and-trailing-slash)             |
 | `scrollBehavior`                          | works, but deprecated ([scroll-restoration.md](scroll-restoration.md))       |
 | `linkActiveClass`, `linkExactActiveClass` | removed. Use `linkClass` (Active links in the docs), and return both classes |
@@ -49,7 +49,7 @@ Every value in `route.query` is an array: `?q=vue` gives `['vue']`, and a missin
 | `{ name }`                                         | keeps the current params | does **not** keep params, query, or hash          |
 
 - To replace the whole query, add the current path: `router.push({ path: route.path, query: {} })` clears it. `router.push({ query: {} })` keeps it.
-- Pass every required param in named locations: `{ name: '/users/[id]', params: { id: route.params.id } }`.
+- Pass every required param in named locations: `{ name: '/users/[id]', params: { id: route.params.id } }`. The type check reports named locations without their required params.
 
 Check `<RouterLink :to>` and `useLink()` too.
 
@@ -123,6 +123,8 @@ Use a dynamic resolver only for routes that are not known at build time, for exa
 - **Optional params:** remove them with `null`, not `undefined` or `''` (`R0122`).
 - **Hash:** `route.hash` is not decoded.
 - **Nesting:** records have `parent`, not `children`. Change code that reads `route.matched[i].children`.
+- **Matched records:** `route.matched[i].path` is a path matcher, not a string, and a group record has no `path`. Change code that compares or joins it (breadcrumbs, `r.path === '/admin'`). Use `meta` or the route name.
+- **Nested query:** `qs` formats are not supported: `?filter[name]=vue` gives the key `filter[name]`. Use a custom query param parser in phase 3.
 - **Not changed:** `onBeforeRouteLeave()`, `onBeforeRouteUpdate()`, global guards, `isReady()`, `onError()`, `go()`, `back()`, `forward()`, `<KeepAlive>` and `<Transition>` in `<RouterView>`, named views.
 
 ## 3. Check phase 2

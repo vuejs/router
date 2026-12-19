@@ -31,7 +31,7 @@ By default, each history entry has its own position. Back, forward, and reload r
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `savedPosition \|\| { top: 0 }`                           | defaults                                                                           |
 | `if (to.hash) return { el: to.hash }`                     | defaults                                                                           |
-| `{ el: to.hash, behavior: 'smooth' }`                     | custom `restore`, see below                                                        |
+| `{ el: to.hash, behavior: 'smooth' }`                     | CSS `html { scroll-behavior: smooth }`                                             |
 | `{ el: to.hash, top: 80 }` (fixed header)                 | CSS `scroll-margin-top: 80px`                                                      |
 | a promise that waits before it returns a position         | `useScrollRestoration({ manual: true })`, then `scroll()`                          |
 | `if (to.path === from.path) return false` (query changed) | custom `restore` in that page, see below                                           |
@@ -50,23 +50,6 @@ useScrollRestoration({
 ```
 
 Do not use a `key` such as `to.path + to.hash`: all visits to the page then share one position, and a new visit opens at the old position.
-
-Smooth scroll to the hash:
-
-```ts
-app.use(ScrollRestoration, {
-  router,
-  capture: SCROLL_RESTORATION_CAPTURE_DEFAULT,
-  restore: (saved, context) =>
-    SCROLL_RESTORATION_RESTORE_DEFAULT(
-      saved ??
-        (context.to.hash
-          ? { default: { el: context.to.hash, behavior: 'smooth' } }
-          : null),
-      context
-    ),
-})
-```
 
 ## 4. Check phase 4
 
