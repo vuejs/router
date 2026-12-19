@@ -26,8 +26,9 @@ import { join } from 'node:path'
 
 const DEFAULT_OPTIONS = resolveOptions({})
 
+mockWarn()
+
 describe('warnMissingParamParsers', () => {
-  mockWarn()
   it('shows no warnings for routes without param parsers', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users', 'users.vue')
@@ -818,6 +819,58 @@ describe('query parser types', () => {
     expect(generateQueryParsersList(paramParsers)).toEqual([
       "'search': { parser: QueryParser_search }",
     ])
+  })
+})
+
+describe('query parsers used as param parsers', () => {
+  const paramParsers: ParamParserRegistry = new Map([
+    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ['int', { filePath: '/app/params/int.ts', isQuery: true }],
+  ])
+  const param = (parser: string): TreePathParam => ({
+    type: 'path',
+    paramName: 'id',
+    modifier: '',
+    optional: false,
+    repeatable: false,
+    isSplat: false,
+    re: null,
+    parser,
+  })
+
+  it('falls back to the native parser', () => {
+    const importsMap = new ImportsMap()
+    expect(
+      generateParamParserOptions(param('int'), importsMap, paramParsers)
+    ).toBe('PARAM_PARSER_INT')
+    expect(generateParamsTypes([param('int')], paramParsers)).toEqual([
+      'number',
+    ])
+  })
+
+  it('treats other names as missing parsers', () => {
+    expect(
+      generateParamParserOptions(
+        param('search'),
+        new ImportsMap(),
+        paramParsers
+      )
+    ).toBe('')
+    expect(generateParamsTypes([param('search')], paramParsers)).toEqual([null])
+
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('users/[id=search]', 'users/[id=search].vue')
+    expect(collectMissingParamParsers(tree, paramParsers)).toEqual([
+      {
+        parser: 'search',
+        routePath: '/users/:id',
+        filePaths: ['users/[id=search].vue'],
+      },
+    ])
+    warnMissingParamParsers(tree, paramParsers)
+    expect(
+      'Parameter parser "search" not found for route "/users/:id".'
+    ).toHaveBeenWarned()
   })
 })
 

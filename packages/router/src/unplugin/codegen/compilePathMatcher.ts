@@ -8,6 +8,8 @@ import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
 import {
   NATIVE_PARAM_PARSERS,
+  getParamParserEntry,
+  isQueryParser,
   type ParamParserRegistry,
 } from './generateParamParsers'
 import {
@@ -219,11 +221,12 @@ function warnUnknownParamParsers(
   params: Array<TreeParam | TreeQueryParser>,
   paramParsers: ParamParserRegistry | undefined
 ) {
-  for (const { parser } of params) {
+  for (const param of params) {
+    const { parser } = param
     if (
       parser &&
       !NATIVE_PARAM_PARSERS.includes(parser) &&
-      !paramParsers?.has(parser)
+      !(paramParsers && isRegisteredParser(param, paramParsers))
     ) {
       if (paramParsers) {
         diagnostics.VUE_ROUTER_B0019({ parser, fullPath: node.fullPath })
@@ -245,10 +248,24 @@ function getUsedParamParsers(
   paramParsers: ParamParserRegistry
 ): string[] {
   const used = new Set<string>()
-  for (const { parser } of params) {
-    if (parser && paramParsers.has(parser)) used.add(parser)
+  for (const param of params) {
+    if (param.parser && isRegisteredParser(param, paramParsers)) {
+      used.add(param.parser)
+    }
   }
   return Array.from(used)
+}
+
+/**
+ * Only `$parsers` takes query parsers.
+ */
+function isRegisteredParser(
+  param: TreeParam | TreeQueryParser,
+  paramParsers: ParamParserRegistry
+): boolean {
+  return param.type === 'query-parser'
+    ? isQueryParser(param.parser, paramParsers)
+    : !!(param.parser && getParamParserEntry(param.parser, paramParsers))
 }
 
 /**

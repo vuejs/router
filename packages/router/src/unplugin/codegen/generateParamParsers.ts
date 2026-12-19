@@ -293,7 +293,7 @@ export function warnMissingParamParsers(
 ) {
   for (const node of tree.getChildrenDeepSorted()) {
     for (const param of node.params) {
-      if (param.parser && !paramParsers.has(param.parser)) {
+      if (param.parser && !getParamParserEntry(param.parser, paramParsers)) {
         if (!NATIVE_PARAM_PARSERS.includes(param.parser)) {
           diagnostics.VUE_ROUTER_B0019({
             parser: param.parser,
@@ -303,6 +303,18 @@ export function warnMissingParamParsers(
       }
     }
   }
+}
+
+/**
+ * Entry of a param parser in `paramParsers`. Query parsers are ignored: they
+ * can only be used in `params.query.$parsers`.
+ */
+export function getParamParserEntry(
+  parser: string,
+  paramParsers: ParamParserRegistry
+): ParamParserEntry | undefined {
+  const entry = paramParsers.get(parser)
+  return entry?.isQuery ? undefined : entry
 }
 
 /**
@@ -349,7 +361,7 @@ export function collectMissingParamParsers(
   const missing: MissingParamParser[] = []
   for (const node of tree.getChildrenDeepSorted()) {
     for (const param of node.params) {
-      if (param.parser && !paramParsers.has(param.parser)) {
+      if (param.parser && !getParamParserEntry(param.parser, paramParsers)) {
         if (!NATIVE_PARAM_PARSERS.includes(param.parser)) {
           missing.push({
             parser: param.parser,
@@ -393,7 +405,7 @@ export function generateParamsTypes(
 ): Array<string | null> {
   return params.map(param => {
     if (param.parser) {
-      if (paramParsers.has(param.parser)) {
+      if (getParamParserEntry(param.parser, paramParsers)) {
         return getParamParserTypeName(param.parser)
       } else if (param.parser in NATIVE_PARAM_PARSERS_TYPES) {
         return NATIVE_PARAM_PARSERS_TYPES[
@@ -413,7 +425,7 @@ export function generateParamParserOptions(
   if (!param.parser) return ''
 
   // we prioritize custom parsers to let users override them
-  if (paramParsers.has(param.parser)) {
+  if (getParamParserEntry(param.parser, paramParsers)) {
     return `_normalized_PARAM_PARSER__${getParamParserId(param.parser)}`
     // 'string' is the implicit default but it's part of NATIVE_PARAM_PARSERS
     // so we need to skip it here
