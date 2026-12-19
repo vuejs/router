@@ -77,7 +77,6 @@ definePage({
 </script>
 ```
 
-- Use only literals and imported values (`B0002`), see [rule 8](../SKILL.md#rules). One call per file (`B0020`).
 - Do not use `beforeEnter`. Use `meta` and a global guard.
 - `<route>` custom blocks also work, but the experimental router ignores their `redirect` and accepts only `props: true` or `false` (`B0038`). Prefer `definePage()`, but see [limitations.md](limitations.md#definepage-meta-at-build-time) for `meta` that `extendRoute()` reads.
 - For `meta` on a folder without a component, or for routes from a package, use `extendRoute()` and `beforeWriteFiles()` in the plugin options. `extendRoute()` can also set `route.props` and `route.addParams()` (phase 3, experimental router) for many routes at once. See [Extending routes](https://router.vuejs.org/file-based-routing/extending-routes.md).

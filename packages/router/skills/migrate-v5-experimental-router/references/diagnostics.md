@@ -41,11 +41,13 @@ This list has the codes that the migration usually causes.
 | `B0002`            | `definePage()` uses a `<script setup>` variable               |
 | `B0020`            | more than one `definePage()` call                             |
 | `B0004`, `B0005`   | `name` or `path` in `definePage()` is not a literal           |
+| `B0040`            | `definePage()` has a spread or a computed key                 |
 | `B0025`            | a regexp is in both `path` and `params.path`                  |
 | `B0037`            | an `addParams()` default value is not JSON serializable       |
 | `B0018`            | a param parser is re-exported                                 |
 | `B0019`            | unknown parser name                                           |
 | `B0021`            | a parser is set in the file name and in `params.path`         |
+| `B0041`            | `params.path` names a param that is not in the page segment   |
 | `B0022`            | more than one hash param                                      |
 | `B0023`, `B0024`   | invalid custom `re` for a path param, or `re` on a splat      |
 | `B0027` to `B0029` | invalid param name or position in a file name                 |

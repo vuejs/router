@@ -59,7 +59,7 @@ Rules 3, 5, 6, and 9 apply only to the experimental router (phase 2 and later).
 5. **Use arrays for query values.** `router.push({ query: { q: ['vue'] } })`. Other values warn (`D0002`).
 6. **Add `path` to replace the query.** A location with only `query` is relative: it merges with the current query. `router.push({ query: {} })` does not clear it. Use `router.push({ path: route.path, query: {} })`.
 7. **Use `null` to remove an optional param.** `undefined` or `''` warns (`R0122`).
-8. **Do not use local variables in `definePage()`.** The plugin extracts it at build time (`B0002`). Imported values work in `meta`, but `name`, `path`, and `alias` must be string literals (`B0004`, `B0005`, `B0007`).
+8. **Write route names and paths as string literals in `definePage()`.** Replace constants such as `name: RouteNames.USER` in `name`, `path`, and `alias` (`B0004`, `B0005`, `B0007`). Imported values work in `meta`.
 9. **Check router auto imports.** Text search does not find them. The `'vue-router'` preset of `unplugin-auto-import` imports `useLink` from `vue-router`. Replace it with `{ 'vue-router': ['useRoute', 'useRouter', 'onBeforeRouteLeave', 'onBeforeRouteUpdate'], 'vue-router/experimental': ['useLink'] }`. `VueRouterAutoImports` needs no change.
 10. **Let the diagnostics guide you.** If this skill does not cover a case, run the app and read the warnings and diagnostics in the browser console, the dev server, and the build output. Each diagnostic gives a `why` and a `fix`: apply the fix. See [references/diagnostics.md](references/diagnostics.md).
 
