@@ -1,5 +1,7 @@
 name: Publish Any Commit
 
+# PRs publish from pull_request, main from push: commit previews are immutable,
+# so each SHA must be published by only one event
 on:
   pull_request:
     branches: main
@@ -9,9 +11,7 @@ on:
 
   push:
     branches:
-      - '**'
-    tags:
-      - '!**'
+      - main
     paths-ignore:
       - 'packages/docs/**'
       - 'packages/playground/**'
@@ -21,10 +21,7 @@ permissions:
 
 jobs:
   build:
-    # same-repo PRs are published by the push event, commit previews are immutable
-    if: >-
-      github.repository == 'vuejs/router' &&
-      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: github.repository == 'vuejs/router'
     runs-on: ubuntu-latest
 
     steps:
