@@ -214,9 +214,11 @@ export interface DefinePage<
     }
 
     /**
-     * Parameters extracted from the query.
+     * Parameters extracted from the query. `$parsers` lists query parsers
+     * defined with `defineQueryParser()`, in order. Each one reads the whole
+     * query and adds its params.
      */
-    query?: Record<string, DefinePageQueryParamOptionsAny | ParamParserType>
+    query?: DefinePageQueryParams
 
     /**
      * One parameter extracted from the hash content, without the leading `#`.
@@ -281,6 +283,34 @@ export type ParamParserTypeOf<Name extends ParamParserType> =
       ? T
       : unknown
     : unknown
+
+/**
+ * Query parsers generated from the files of the `params/` folder that use
+ * `defineQueryParser()`. Each entry is shaped `{ parser: QueryParser }`.
+ *
+ * @internal
+ */
+export type QueryParsers = TypesConfig extends { _QueryParsers: infer P }
+  ? P
+  : {}
+
+/**
+ * Union of the names of all query parsers.
+ */
+export type QueryParserName = keyof QueryParsers & string
+
+/**
+ * The `params.query` object of `definePage()`.
+ */
+export type DefinePageQueryParams = {
+  /**
+   * Query parsers that read the whole query, in order.
+   */
+  $parsers?: QueryParserName[]
+} & Record<
+  string,
+  DefinePageQueryParamOptionsAny | ParamParserType | QueryParserName[]
+>
 
 /**
  * Configures how to extract a route param from the path.

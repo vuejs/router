@@ -10,6 +10,8 @@ import {
   generateCustomParamParsersList,
   generateParamParserDeclarations,
   isRawParamParserSource,
+  isQueryParserSource,
+  generateQueryParsersList,
   scanParamParserFiles,
   type ParamParserRegistry,
 } from './generateParamParsers'
@@ -796,6 +798,45 @@ describe('generateParamParserCustomType', () => {
       "'date-with-dashes': { type: Param_dateWithDashes }",
       "'user-id': { type: Param_userId }",
     ])
+  })
+})
+
+describe('query parser types', () => {
+  it('generates a separate registry for query parsers', () => {
+    const paramParsers: ParamParserRegistry = new Map([
+      ['my-int', { filePath: '/app/params/my-int.ts' }],
+      ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ])
+    expect(generateParamParsersTypesDeclarations(paramParsers, '/app'))
+      .toMatchInlineSnapshot(`
+        "type Param_myInt = _ExtractParamParserType<typeof import('./params/my-int.ts').parser>
+        type QueryParser_search = typeof import('./params/search.ts').parser"
+      `)
+    expect(generateCustomParamParsersList(paramParsers)).toEqual([
+      "'my-int': { type: Param_myInt }",
+    ])
+    expect(generateQueryParsersList(paramParsers)).toEqual([
+      "'search': { parser: QueryParser_search }",
+    ])
+  })
+})
+
+describe('isQueryParserSource', () => {
+  it('detects a parser defined with defineQueryParser', () => {
+    const source = `
+      import { defineQueryParser } from 'vue-router/experimental'
+      export const parser = defineQueryParser({ get: q => ({}), set: () => ({}) })
+    `
+    expect(isQueryParserSource(source)).toBe(true)
+    expect(isRawParamParserSource(source)).toBe(false)
+  })
+
+  it('returns false for a param parser', () => {
+    const source = `
+      import { defineParamParserRaw } from 'vue-router/experimental'
+      export const parser = defineParamParserRaw({ get: v => v, set: v => v })
+    `
+    expect(isQueryParserSource(source)).toBe(false)
   })
 })
 

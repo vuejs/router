@@ -12,3 +12,11 @@ export { PARAM_PARSER_BOOL } from './booleans'
 export { PARAM_PARSER_INT } from './integers'
 export { normalizeParamParser } from './standard-schema'
 export type { ExtractParamParserType } from './standard-schema'
+
+export { defineQueryParser } from './define-query-parser'
+export type {
+  QueryParser,
+  QueryParserOptions,
+  ExtractQueryParserParams,
+  ExtractQueryParserParamsRaw,
+} from './define-query-parser'
