@@ -24,9 +24,15 @@ type WithJSONDefault<T> = Omit<T, 'default'> & { default?: JSONValue }
  */
 export interface EditableTreeNodeParams {
   path?: NonNullable<CustomRouteBlock['params']>['path']
-  query?: Record<
+  query?: {
+    /**
+     * Query parsers that read the whole query, in order. Replaces the list of
+     * the route.
+     */
+    $parsers?: string[]
+  } & Record<
     string,
-    string | WithJSONDefault<CustomRouteBlockQueryParamOptions>
+    string | string[] | WithJSONDefault<CustomRouteBlockQueryParamOptions>
   >
   hash?: Record<
     string,
@@ -285,9 +291,14 @@ export class EditableTreeNode {
         query:
           params.query &&
           serializeParamDefaults(params.query, 'query', this.node.fullPath),
+        // hash params never have arrays
         hash:
           params.hash &&
-          serializeParamDefaults(params.hash, 'hash', this.node.fullPath),
+          (serializeParamDefaults(
+            params.hash,
+            'hash',
+            this.node.fullPath
+          ) as NonNullable<CustomRouteBlock['params']>['hash']),
       },
     })
   }
@@ -366,14 +377,19 @@ export class EditableTreeNode {
  * code. Throws `VUE_ROUTER_B0037` when a value is not JSON serializable.
  */
 function serializeParamDefaults(
-  params: NonNullable<EditableTreeNodeParams['query']>,
+  params: NonNullable<
+    EditableTreeNodeParams['query'] | EditableTreeNodeParams['hash']
+  >,
   paramType: 'query' | 'hash',
   fullPath: string
-): Record<string, string | CustomRouteBlockQueryParamOptions> {
-  const serialized: Record<string, string | CustomRouteBlockQueryParamOptions> =
-    {}
+): Record<string, string | string[] | CustomRouteBlockQueryParamOptions> {
+  const serialized: Record<
+    string,
+    string | string[] | CustomRouteBlockQueryParamOptions
+  > = {}
   for (const [paramName, config] of Object.entries(params)) {
-    if (typeof config === 'string') {
+    // strings and the `$parsers` list have no default
+    if (typeof config === 'string' || Array.isArray(config)) {
       serialized[paramName] = config
       continue
     }

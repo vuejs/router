@@ -15,7 +15,7 @@ import {
   generatePathMatcher,
   generateQueryMatchers,
 } from './generateRouteResolver'
-import type { TreeParam } from '../core/treeNodeValue'
+import type { TreeParam, TreeQueryParser } from '../core/treeNodeValue'
 
 /**
  * Options of {@link compileStringPathMatcher}.
@@ -79,8 +79,8 @@ export interface CompiledPathMatcher {
   score: number[][]
 
   /**
-   * Keys of the custom param parsers used in {@link code}, without duplicates.
-   * Pass them to `generateParamParserDeclarations()`.
+   * Keys of the custom param parsers and query parsers used in {@link code},
+   * without duplicates. Pass them to `generateParamParserDeclarations()`.
    */
   paramParsers: string[]
 }
@@ -148,7 +148,7 @@ export interface CompiledParamMatcher {
 }
 
 /**
- * Compiles the query params of a node, e.g. declared with
+ * Compiles the query params and query parsers of a node, e.g. declared with
  * `EditableTreeNode.addParams()`, into the code of the `query` matchers of a
  * record for `createFixedResolver()`. Only the params of the node itself: the
  * resolver merges the params of the parent records.
@@ -163,7 +163,7 @@ export function compileQueryMatcher(
 ): CompiledParamMatcher | undefined {
   return compileParamMatcher(
     node,
-    node.value.queryParams,
+    node.value.queryMatchers,
     generateQueryMatchers,
     options
   )
@@ -192,7 +192,7 @@ export function compileHashMatcher(
 
 function compileParamMatcher(
   node: TreeNode,
-  params: TreeParam[],
+  params: Array<TreeParam | TreeQueryParser>,
   generate: (options: {
     node: TreeNode
     importsMap: ImportsMap
@@ -205,6 +205,8 @@ function compileParamMatcher(
   const paramParsersMap = paramParsers ?? new Map()
   const importsMap = new ImportsMap()
   const code = generate({ node, importsMap, paramParsersMap })
+  // only query parsers missing from the registry
+  if (!code) return
   return {
     code,
     imports: getExperimentalImports(importsMap),
@@ -214,7 +216,7 @@ function compileParamMatcher(
 
 function warnUnknownParamParsers(
   node: TreeNode,
-  params: TreeParam[],
+  params: Array<TreeParam | TreeQueryParser>,
   paramParsers: ParamParserRegistry | undefined
 ) {
   for (const { parser } of params) {
@@ -239,7 +241,7 @@ function getExperimentalImports(importsMap: ImportsMap): string[] {
 }
 
 function getUsedParamParsers(
-  params: TreeParam[],
+  params: Array<TreeParam | TreeQueryParser>,
   paramParsers: ParamParserRegistry
 ): string[] {
   const used = new Set<string>()
