@@ -145,9 +145,11 @@ export const parser = defineQueryParser({
 ```
 
 ```ts
-// in the page or its _parent.vue: parsers merge in array order, at the key position
+// in the page or its _parent.vue
 definePage({ params: { query: { $parsers: ['filters'], page: 'int' } } })
 ```
+
+A query parser behaves like a required param: `miss()`, any error, or `null` in `get` skips the route and, in a `_parent.vue`, all its child pages. Return fallback values for invalid input instead. With a Standard Schema as `get`, use `.catch()` on each field. Do not give the same param name in a parent and in a child page.
 
 An enum parser:
 
