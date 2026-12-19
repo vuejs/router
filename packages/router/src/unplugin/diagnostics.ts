@@ -260,6 +260,11 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     },
 
     // --- core/treeNodeValue.ts ---
+    VUE_ROUTER_B0042: {
+      why: (p: { paramName: string; segment: string }) =>
+        `The query param "${p.paramName}" in "${p.segment}" has a list of query parsers. Only \`$parsers\` takes a list. It is ignored.`,
+      fix: 'Move the query parsers to `$parsers`, or give the param a parser name or an options object.',
+    },
     VUE_ROUTER_B0022: {
       why: (p: {
         segment: string
