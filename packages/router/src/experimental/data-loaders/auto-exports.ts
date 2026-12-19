@@ -1,21 +1,39 @@
-import { createFilter } from 'unplugin-utils'
+import { MagicString } from '@vue/compiler-sfc'
+import picomatch from 'picomatch'
 import type { Plugin } from 'vite'
-import MagicString from 'magic-string'
-import { findStaticImports, parseStaticImport } from 'mlly'
-import { resolve } from 'pathe'
-import type { StringFilter } from 'unplugin'
-import { type UnpluginOptions } from 'unplugin'
+import { isAbsolute, join, resolve } from 'pathe'
+import type { StringFilter, UnpluginOptions } from 'unplugin'
+import { extractStaticImportsFromCode } from '../../unplugin/core/ast'
 import { isAbsolutePath } from '../../utils'
+
+const REGEX_META_RE = /[-^$*+?.()|[\]{}]/g
+
+function createLoaderPathFilter(
+  globs: string | string[],
+  root: string
+): (id: string) => boolean {
+  const patterns = (Array.isArray(globs) ? globs : [globs]).map(glob => {
+    const normalized = glob.replaceAll('\\', '/')
+    if (isAbsolute(normalized) || normalized.startsWith('**')) {
+      return normalized
+    }
+    const base = resolve(root).replaceAll(REGEX_META_RE, '\0$&')
+    return join(base, normalized).replaceAll('\0', '\\')
+  })
+  if (!patterns.length) {
+    return id => !id.includes('\0')
+  }
+  const isMatch = picomatch(patterns, { dot: true })
+  return id => !id.includes('\0') && isMatch(id.replaceAll('\\', '/'))
+}
 
 export function extractLoadersToExport(
   code: string,
   filterPaths: (id: string) => boolean,
   root: string
 ): string[] {
-  const imports = findStaticImports(code)
-  const importNames = imports.flatMap(i => {
-    const parsed = parseStaticImport(i)
-
+  const imports = extractStaticImportsFromCode(code, 'tsx')
+  const importNames = imports.flatMap(parsed => {
     // since we run post-post, vite will add a leading slash to the specifier
     const specifier = resolve(
       root,
@@ -29,7 +47,7 @@ export function extractLoadersToExport(
 
     return [
       parsed.defaultImport,
-      ...Object.values(parsed.namedImports || {}),
+      ...parsed.namedImports.map(spec => spec.local),
     ].filter((v): v is string => !!v && !v.startsWith('_'))
   })
 
@@ -71,7 +89,7 @@ export function AutoExportLoaders({
   loadersPathsGlobs,
   root = process.cwd(),
 }: AutoExportLoadersOptions): Plugin {
-  const filterPaths = createFilter(loadersPathsGlobs)
+  const filterPaths = createLoaderPathFilter(loadersPathsGlobs, root)
   // sourcemaps are only needed for builds that emit them, vite plugins can
   // return a `null` map in dev (vite core transforms do the same)
   let needsSourcemap = true

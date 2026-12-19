@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { getPascalCaseRouteName, joinPath, trimExtension } from './utils'
+import {
+  camelCase,
+  getPascalCaseRouteName,
+  joinPath,
+  pascalCase,
+  trimExtension,
+} from './utils'
 import { createRootTreeNode } from './tree'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 
@@ -68,6 +74,23 @@ describe('utils', () => {
       expect(getPascalCaseRouteName(parent)).toBe('ThingParent')
       expect(getPascalCaseRouteName(index)).toBe('Thing')
       expect(getPascalCaseRouteName(group)).toBe('Root')
+    })
+  })
+
+  describe('pascalCase / camelCase', () => {
+    it('handles separators, camelCase, acronyms, and digits', () => {
+      expect(pascalCase('')).toBe('')
+      expect(pascalCase('my-date')).toBe('MyDate')
+      expect(pascalCase('user_profile.v2/edit')).toBe('UserProfileV2Edit')
+      expect(pascalCase('XMLHttpRequest')).toBe('XMLHttpRequest')
+      expect(pascalCase('fooBARBaz')).toBe('FooBARBaz')
+
+      expect(camelCase('')).toBe('')
+      expect(camelCase('my-date')).toBe('myDate')
+      expect(camelCase('user_id')).toBe('userId')
+      expect(camelCase('MyDate')).toBe('myDate')
+      expect(camelCase('XMLHttpRequest')).toBe('xMLHttpRequest')
+      expect(camelCase('FOO')).toBe('fOO')
     })
   })
 })

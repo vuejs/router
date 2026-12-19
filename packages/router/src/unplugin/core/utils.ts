@@ -1,6 +1,5 @@
 import type { TreeNode } from './tree'
 import type { RouteRecordOverride, TreePathParam } from './treeNodeValue'
-import { pascalCase } from 'scule'
 import type { ResolvedOptions, RoutesFolderOptionResolved } from '../options'
 import { _OverridableOption } from '../options'
 import { toStringLiteral } from '../utils'
@@ -137,6 +136,70 @@ function safeDecode(text: string): string {
     // e.g. a lone `%` from `[x+25]`
     return text
   }
+}
+
+const NUMBER_CHAR_RE = /\d/
+const CASE_SPLITTERS = new Set(['-', '_', '/', '.'])
+
+function isUppercase(char: string): boolean | undefined {
+  if (NUMBER_CHAR_RE.test(char)) return undefined
+  return char !== char.toLowerCase()
+}
+
+function splitByCase(str: string): string[] {
+  const parts: string[] = []
+  if (!str) return parts
+
+  let buff = ''
+  let previousUpper: boolean | undefined
+  let previousSplitter: boolean | undefined
+
+  for (const char of str) {
+    const isSplitter = CASE_SPLITTERS.has(char)
+    if (isSplitter) {
+      parts.push(buff)
+      buff = ''
+      previousUpper = undefined
+      continue
+    }
+
+    const isUpper = isUppercase(char)
+    if (previousSplitter === false) {
+      if (previousUpper === false && isUpper === true) {
+        parts.push(buff)
+        buff = char
+        previousUpper = isUpper
+        continue
+      }
+      if (previousUpper === true && isUpper === false && buff.length > 1) {
+        const lastChar = buff.at(-1)!
+        parts.push(buff.slice(0, -1))
+        buff = lastChar + char
+        previousUpper = isUpper
+        continue
+      }
+    }
+
+    buff += char
+    previousUpper = isUpper
+    previousSplitter = isSplitter
+  }
+
+  parts.push(buff)
+  return parts
+}
+
+function upperFirst(str: string): string {
+  return str ? str[0]!.toUpperCase() + str.slice(1) : ''
+}
+
+export function pascalCase(str: string): string {
+  return str ? splitByCase(str).map(upperFirst).join('') : ''
+}
+
+export function camelCase(str: string): string {
+  const pascal = pascalCase(str)
+  return pascal ? pascal[0]!.toLowerCase() + pascal.slice(1) : ''
 }
 
 /**
