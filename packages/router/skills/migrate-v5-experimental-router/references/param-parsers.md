@@ -137,10 +137,7 @@ import { defineQueryParser } from 'vue-router/experimental'
 
 export const parser = defineQueryParser({
   get: query => ({ color: query.color?.[0], sizes: query.size ?? [] }),
-  set: ({ color, sizes }: { color?: string; sizes?: string[] }) => ({
-    color,
-    size: sizes,
-  }),
+  set: ({ color, sizes }) => ({ color, size: sizes }),
 })
 ```
 
