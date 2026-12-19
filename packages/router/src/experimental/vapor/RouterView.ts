@@ -12,10 +12,13 @@ import {
   onUnmounted,
   queuePostFlushCb,
   watch,
+  type AllowedComponentProps,
   type Block,
+  type ComponentCustomProps,
   type VaporComponent,
   type VaporComponentInstance,
   type VaporFragment,
+  type VNodeProps,
 } from 'vue'
 import type { RouteLocationNormalizedLoaded } from '../../typed-routes'
 import {
@@ -191,7 +194,10 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
  */
 export const RouterView = RouterViewImpl as unknown as {
   new (): {
-    $props: RouterViewProps
+    $props: AllowedComponentProps &
+      ComponentCustomProps &
+      VNodeProps &
+      RouterViewProps
     $slots: {
       default?: (scope: {
         /**

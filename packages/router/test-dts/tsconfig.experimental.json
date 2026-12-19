@@ -9,13 +9,18 @@
     "paths": {
       "vue-router": ["../dist"],
       "vue-router/experimental": ["../dist/experimental/index.d.ts"],
+      "vue-router/experimental/vapor": ["../dist/experimental/vapor.d.ts"],
       "vue-router/auto-resolver": ["../vue-router-auto-resolver.d.mts"]
     }
   },
   // Only experimental files: `experimental.test-d.ts` globally augments
   // `TypesConfig.Router` and must NOT be compiled alongside files that
   // re-export from `../dist`, which carries the un-augmented classic `Router`.
-  "include": ["./experimental.test-d.ts", "./auto-resolver.test-d.ts"],
+  "include": [
+    "./experimental.test-d.ts",
+    "./auto-resolver.test-d.ts",
+    "./vapor.test-d.tsx"
+  ],
   "exclude": [
     "../src",
     "../dist",
