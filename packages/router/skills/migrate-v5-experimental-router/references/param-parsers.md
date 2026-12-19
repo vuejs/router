@@ -151,7 +151,7 @@ definePage({ params: { query: { $parsers: ['filters'], page: 'int' } } })
 
 A query parser behaves like a required param: `miss()`, any error, or `null` in `get` skips the route and, in a `_parent.vue`, all its child pages. Return fallback values for invalid input instead. With a Standard Schema as `get`, use `.catch()` on each field. Do not give the same param name in a parent and in a child page.
 
-Use a query parser only in `$parsers`. As the parser of a path, query, or hash param, its name is a missing parser (`VUE_ROUTER_B0019`), and a native parser with the same name still applies.
+Use a query parser only in `$parsers`. As the parser of a path, query, or hash param, its name is a missing parser (`VUE_ROUTER_B0019`), and a native parser with the same name still applies. In `$parsers`, a name that is not a query parser, native names included, is also a missing parser: the route matches without it.
 
 An enum parser:
 

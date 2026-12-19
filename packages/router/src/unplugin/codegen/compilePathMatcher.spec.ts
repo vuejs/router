@@ -157,6 +157,13 @@ describe('compileQueryMatcher', () => {
     compileQueryMatcher(node, { paramParsers: new Map() })
     expect('VUE_ROUTER_B0019').toHaveBeenWarnedTimes(1)
   })
+
+  it('warns about a native parser name in $parsers', () => {
+    const node = createRouteTree().insert('users', 'users.vue')
+    new EditableTreeNode(node).addParams({ query: { $parsers: ['int'] } })
+    compileQueryMatcher(node, { paramParsers: new Map() })
+    expect('VUE_ROUTER_B0019').toHaveBeenWarnedTimes(1)
+  })
 })
 
 describe('compileHashMatcher', () => {
