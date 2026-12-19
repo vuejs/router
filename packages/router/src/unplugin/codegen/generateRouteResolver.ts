@@ -55,7 +55,16 @@ interface AliasParent {
   pathNode: TreeNode
   /** nearest record in this alias */
   parentVar: string | null | undefined
-  parentNode: TreeNode | null | undefined
+  /** nearest record with a path in this alias */
+  pathParent: PathParent | undefined
+}
+
+/**
+ * A record with a path and its node.
+ */
+interface PathParent {
+  varName: string
+  node: TreeNode
 }
 
 export function generateRouteResolver(
@@ -70,7 +79,6 @@ export function generateRouteResolver(
     generateRouteRecord({
       node,
       parentVar: null,
-      parentNode: null,
       state,
       options,
       importsMap,
@@ -142,7 +150,6 @@ function generateClassicPathOptions({
 export function generateRouteRecord({
   node,
   parentVar,
-  parentNode,
   state,
   options,
   importsMap,
@@ -153,10 +160,9 @@ export function generateRouteRecord({
 }: {
   node: TreeNode
   parentVar: string | null | undefined
-  parentNode: TreeNode | null | undefined
   aliasParents?: AliasParent[]
   /** nearest record with a path, can be above `parentVar` */
-  pathParent?: { varName: string; node: TreeNode }
+  pathParent?: PathParent
   state: GenerateRouteResolverState
   options: ResolvedOptions
   importsMap: ImportsMap
@@ -252,18 +258,26 @@ const ${varName} = normalizeRouteRecord(${routeRecordObject})
   const childAliasParents: AliasParent[] = []
   const addAlias = (pathNode: TreeNode, aliasParent?: AliasParent) => {
     let aliasParentVar = aliasParent ? aliasParent.parentVar : parentVar
-    let aliasParentNode = aliasParent ? aliasParent.parentNode : parentNode
+    let aliasPathParent = aliasParent ? aliasParent.pathParent : pathParent
     if (varName) {
       const aliasVarName = `${ROUTE_RECORD_VAR_PREFIX}${state.id++}`
+      // groups have no path
+      const aliasPath = node.hasComponents
+        ? `\n  ${
+            aliasPathParent?.node.regexp === pathNode.regexp
+              ? `path: ${aliasPathParent.varName}.path,`
+              : // alias paths have no parser syntax
+                generatePathCode(
+                  pathNode,
+                  importsMap,
+                  paramParsersMap,
+                  node.pathParams
+                )
+          }`
+        : ''
       aliasDeclarations += `
 const ${aliasVarName} = normalizeRouteRecord({
-  ...${varName},
-  ${
-    aliasParentVar && aliasParentNode?.regexp === pathNode.regexp
-      ? `path: ${aliasParentVar}.path,`
-      : // alias paths have no parser syntax
-        generatePathCode(pathNode, importsMap, paramParsersMap, node.pathParams)
-  }${aliasParent?.parentVar ? `\n  parent: ${aliasParent.parentVar},` : ''}
+  ...${varName},${aliasPath}${aliasParent?.parentVar ? `\n  parent: ${aliasParent.parentVar},` : ''}
   aliasOf: ${varName},
 })`
       if (isMatchable) {
@@ -274,12 +288,14 @@ const ${aliasVarName} = normalizeRouteRecord({
         })
       }
       aliasParentVar = aliasVarName
-      aliasParentNode = pathNode
+      if (node.hasComponents) {
+        aliasPathParent = { varName: aliasVarName, node: pathNode }
+      }
     }
     childAliasParents.push({
       pathNode,
       parentVar: aliasParentVar,
-      parentNode: aliasParentNode,
+      pathParent: aliasPathParent,
     })
   }
   const createAliasNode = (alias: string, parent: TreeNode | undefined) => {
@@ -311,8 +327,6 @@ const ${aliasVarName} = normalizeRouteRecord({
       node: child,
       // If we skipped this node, pass the parent var from above, otherwise use our var
       parentVar: shouldSkipNode ? parentVar : varName,
-      // Track the actual node that parentVar represents
-      parentNode: shouldSkipNode ? parentNode : node,
       state,
       options,
       importsMap,
