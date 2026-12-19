@@ -129,7 +129,7 @@ export type LinkActiveState = 0 | 1 | 2
  * The link is active if its last route record is in the current matched
  * records and the current params include its params. It is exact active if
  * that record is the last one and the params are the same. A link to an index
- * child is active through its parent.
+ * child is active through its parent, even across groups without a path.
  *
  * @internal Exposed for integrations (e.g. Nuxt). Not covered by semver.
  */
@@ -142,7 +142,9 @@ export const getLinkActiveState = (
   const record = matched.at(-1)
   if (!record) return 0
   let i = indexOfRecord(currentMatched, record)
-  const parent = matched.at(-2)
+  let parent = record.parent
+  // skip groups: they have no path
+  while (parent && !parent.path) parent = parent.parent
   // an index child shares the path matcher of its parent: on a sibling of
   // the index child, the link is active through the parent
   if (

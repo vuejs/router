@@ -31,6 +31,7 @@ import type { createFixedResolver } from './resolver-fixed'
 import { createRouteTree } from '../../unplugin/core/tree'
 import { EditableTreeNode } from '../../unplugin/core/extendRoutes'
 import { extractDefinePageInfo } from '../../unplugin/core/definePage'
+import { createMemoryHistory } from '../../history/memory'
 import { generateResolverModule } from '../../unplugin/codegen/generateResolverModule'
 import {
   compileHashMatcher,
@@ -1140,7 +1141,9 @@ describe('generated query parsers', () => {
     }
     return new Function(...Object.keys(scope), code)(
       ...Object.values(scope)
-    ) as ReturnType<typeof createFixedResolver>
+    ) as ReturnType<
+      typeof createFixedResolver<experimental.EXPERIMENTAL_RouteRecordNormalized_Matchable>
+    >
   }
 
   it('merges the params of a parent query parser with the child params', () => {
@@ -1202,6 +1205,32 @@ describe('generated query parsers', () => {
         params: { token: 't', page: 3 },
       }).fullPath
     ).toBe('/admin?token=t&page=3')
+  })
+
+  it('keeps a link to an index page active across a group with params', () => {
+    const tree = createRootTreeNode(resolveOptions({}))
+    tree.insert('admin', '/app/pages/admin.vue')
+    tree.insert('admin/(group)/index', '/app/pages/admin/(group)/index.vue')
+    tree.insert(
+      'admin/(group)/settings',
+      '/app/pages/admin/(group)/settings.vue'
+    )
+    // beforeWriteFiles(root)
+    const group = [...new EditableTreeNode(tree).traverseDFS()].find(
+      route => route.fullPath === '/admin' && route.isPassThrough
+    )!
+    group.addParams({ query: { page: { parser: 'int', default: 1 } } })
+    const router = experimental.experimental_createRouter({
+      history: createMemoryHistory(),
+      resolver: createResolver(tree),
+    })
+
+    expect(
+      experimental._getLinkActiveState(
+        router.resolve('/admin'),
+        router.resolve('/admin/settings')
+      )
+    ).toBe(1)
   })
 
   it('ignores a list of query parsers outside of $parsers', () => {
