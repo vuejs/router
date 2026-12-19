@@ -41,6 +41,7 @@ This list has the codes that the migration usually causes.
 | `B0002`            | `definePage()` uses a `<script setup>` variable               |
 | `B0020`            | more than one `definePage()` call                             |
 | `B0004`, `B0005`   | `name` or `path` in `definePage()` is not a literal           |
+| `B0007`, `B0008`   | `alias` in `definePage()` is not a literal or literal array   |
 | `B0040`            | `definePage()` has a spread or a computed key                 |
 | `B0025`            | a regexp is in both `path` and `params.path`                  |
 | `B0037`            | an `addParams()` default value is not JSON serializable       |
