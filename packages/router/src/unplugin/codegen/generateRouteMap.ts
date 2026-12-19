@@ -29,9 +29,8 @@ ${node
   }
 
   return (
-    // if the node has a filePath, it's a component, it has a routeName and it should be referenced in the RouteNamedMap
-    // otherwise it should be skipped to avoid navigating to a route that doesn't render anything
-    (node.value.components.size && node.isNamed()
+    // only routes with a component and a name: `''` is no name, like `false`
+    (node.hasComponents && node.isNamed()
       ? pad(
           2,
           `${toStringLiteral(node.name)}: ${generateRouteRecordInfo(node, paramParsers)},\n`
@@ -102,7 +101,8 @@ export function generateRouteRecordInfo(
         Array.from(node.getChildrenDeep())
           // skip routes that are not added to the types
           .reduce<string[]>((acc, childRoute) => {
-            if (childRoute.value.components.size && childRoute.isNamed()) {
+            // only routes with a component and a name: `''` is no name, like `false`
+            if (childRoute.hasComponents && childRoute.isNamed()) {
               acc.push(childRoute.name)
             }
             return acc

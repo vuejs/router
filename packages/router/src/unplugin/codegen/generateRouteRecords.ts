@@ -63,7 +63,7 @@ ${node
   const overrides = node.value.overrides
 
   // parent imports go before children's to keep `_page_N` indices stable
-  const component = node.value.components.size
+  const component = node.hasComponents
     ? generateRouteRecordComponent(
         node,
         indentStr,
@@ -80,7 +80,7 @@ ${node
   const routeRecord = `${startIndent}{
 ${indentStr}path: ${toStringLiteral(node.path)},
 ${indentStr}${
-    node.value.components.size
+    node.hasComponents
       ? node.isNamed()
         ? `name: ${toStringLiteral(node.name)},`
         : `/* no name */`

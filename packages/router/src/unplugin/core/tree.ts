@@ -407,7 +407,7 @@ export class TreeNode {
     }
 
     // if the child doesn't create any route
-    if (child.children.size === 0 && child.value.components.size === 0) {
+    if (child.children.size === 0 && !child.hasComponents) {
       this.children.delete(segment)
     }
   }
@@ -711,7 +711,7 @@ export class TreeNode {
   isMatchable(): this is TreeNode & { name: string } {
     // a node is matchable if it has at least one component
     // and the name is not false
-    return this.value.components.size > 0 && this.name !== false
+    return this.hasComponents && this.name !== false
   }
 
   /**
@@ -720,9 +720,7 @@ export class TreeNode {
    * @returns true if the node is the root node
    */
   isRoot(): boolean {
-    return (
-      !this.parent && this.value.fullPath === '/' && !this.value.components.size
-    )
+    return !this.parent && this.value.fullPath === '/' && !this.hasComponents
   }
 
   /**
@@ -857,7 +855,7 @@ export class RouteTree {
       node.value.removeDefinePageMeta(filePath)
       this.files.delete(filePath)
 
-      if (node.children.size === 0 && node.value.components.size === 0) {
+      if (node.children.size === 0 && !node.hasComponents) {
         node.delete()
         for (const [key, mappedNode] of this.files) {
           if (mappedNode === node) {
