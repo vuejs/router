@@ -134,8 +134,8 @@ function tryResolveInvalidSetParam(type: 'required' | 'optional') {
         >
       </li>
       <li>
-        <RouterLink to="/test-params/query-parsers/order?tab=x"
-          >/query-parsers/order (declaration order)</RouterLink
+        <RouterLink to="/test-params/query-parsers/filters"
+          >/query-parsers/filters (Zod with .catch())</RouterLink
         >
       </li>
     </ul>

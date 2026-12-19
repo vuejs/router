@@ -35,9 +35,9 @@ type Param_testNum = _ExtractParamParserType<typeof import('./params/test-num.ts
 type Param_testSet = _ExtractParamParserType<typeof import('./params/test-set.ts').parser>
 type Param_testSetShape = _ExtractParamParserType<typeof import('./params/test-set-shape.ts').parser>
 type Param_versionRange = _ExtractParamParserType<typeof import('./params/version-range.ts').parser>
+type QueryParser_qFilters = typeof import('./params/q-filters.ts').parser
 type QueryParser_qSearch = typeof import('./params/q-search.ts').parser
 type QueryParser_qSort = typeof import('./params/q-sort.ts').parser
-type QueryParser_qTab = typeof import('./params/q-tab.ts').parser
 
 declare module 'vue-router' {
   interface TypesConfig {
@@ -58,9 +58,9 @@ declare module 'vue-router' {
       'version-range': { type: Param_versionRange }
     }
     _QueryParsers: {
+      'q-filters': { parser: QueryParser_qFilters }
       'q-search': { parser: QueryParser_qSearch }
       'q-sort': { parser: QueryParser_qSort }
-      'q-tab': { parser: QueryParser_qTab }
     }
     RouteNamedMap: import('vue-router/auto-routes').RouteNamedMap
     _RouteFileInfoMap: import('vue-router/auto-routes')._RouteFileInfoMap
@@ -282,11 +282,11 @@ declare module 'vue-router/auto-routes' {
       { 'page': number } & _ExtractQueryParserParams<QueryParser_qSearch> & _ExtractQueryParserParams<QueryParser_qSort>,
       | never
     >,
-    '/test-params/query-parsers/order': RouteRecordInfo<
-      '/test-params/query-parsers/order',
-      '/test-params/query-parsers/order',
-      { 'tab'?: string | undefined } & _ExtractQueryParserParamsRaw<QueryParser_qSearch> & _ExtractQueryParserParamsRaw<QueryParser_qTab>,
-      { 'tab': string | undefined } & _ExtractQueryParserParams<QueryParser_qSearch> & _ExtractQueryParserParams<QueryParser_qTab>,
+    '/test-params/query-parsers/filters': RouteRecordInfo<
+      '/test-params/query-parsers/filters',
+      '/test-params/query-parsers/filters',
+      _ExtractQueryParserParamsRaw<QueryParser_qSearch> & _ExtractQueryParserParamsRaw<QueryParser_qFilters>,
+      _ExtractQueryParserParams<QueryParser_qSearch> & _ExtractQueryParserParams<QueryParser_qFilters>,
       | never
     >,
     '/test-params/raw/opt.[[ids]]': RouteRecordInfo<
@@ -721,7 +721,7 @@ declare module 'vue-router/auto-routes' {
     'src/pages/test-params/query-parsers/_parent.vue': {
       routes:
         | '/test-params/query-parsers/'
-        | '/test-params/query-parsers/order'
+        | '/test-params/query-parsers/filters'
       views:
         | 'default'
       pathParamNames:
@@ -735,9 +735,9 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/test-params/query-parsers/order.vue': {
+    'src/pages/test-params/query-parsers/filters.vue': {
       routes:
-        | '/test-params/query-parsers/order'
+        | '/test-params/query-parsers/filters'
       views:
         | never
       pathParamNames:
