@@ -160,7 +160,7 @@ export function getPascalCaseRouteName(node: TreeNode): string {
     .join('')
 
   if (
-    node.value.components.size &&
+    node.hasComponents &&
     node.children.values().some(child => child.value.isIndex)
   ) {
     name += 'Parent'

@@ -179,7 +179,7 @@ export class EditableTreeNode {
    * used to group other routes under the same prefix `path` and/or `meta` properties.
    */
   get isPassThrough() {
-    return this.node.value.components.size === 0
+    return !this.node.hasComponents
   }
 
   /**
