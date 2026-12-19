@@ -49,7 +49,7 @@ definePage({ params: { path: { id: 'int' } } })
 
 Navigate with typed values: `router.push({ name: '/users/[id]', params: { id: 42 } })`.
 
-`params.path` changes only the params of the page segment (its file name, or its `path` override). Declare a param of a folder, such as `tab` in `settings/[[tab]]/index.vue`, in the `_parent.vue` of that folder (`B0041`).
+`params.path` changes only the params of the page segment (its file name, or its `path` override). Declare a param of a folder, such as `tab` in `settings/[[tab]]/index.vue`, in the parent component of that folder (`B0041`): `settings/[[tab]]/_parent.vue`, or `settings/[[tab]].vue` if it exists. Do not add a `_parent.vue` next to `settings/[[tab]].vue`: it replaces that component (`B0032`). If there is no parent component, create `_parent.vue` with a `<RouterView>`.
 
 A splat param (`[...rest].vue`) ignores `re` (`B0023`) and matches an empty value. A non-splat param with `re: /.+/` matches `/`, but `set` encodes it: links change from `/a/b` to `/a%2Fb`. To keep `/` and reject an empty value, use a splat param with a parser:
 

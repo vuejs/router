@@ -249,7 +249,7 @@ definePage({
 </script>
 ```
 
-`params.path` never changes the params of a folder. Declare a param where it appears: for a param of a folder (e.g. `tab` in `src/pages/settings/[[tab]]/[[subtab]].vue`), use the [`_parent.vue`](../file-based-routing/file-based-routing#Nested-Routes) file of the folder. Its child pages get the same param.
+`params.path` never changes the params of a folder. Declare a param of a folder (e.g. `tab` in `src/pages/settings/[[tab]]/[[subtab]].vue`) in the parent component of that folder: `settings/[[tab]]/_parent.vue`, or [`settings/[[tab]].vue`](../file-based-routing/file-based-routing#Parent-components-next-to-route-folders) if it exists. Its child pages get the same param. If the folder has no parent component, create a [`_parent.vue`](../file-based-routing/file-based-routing#Nested-Routes) that renders its children with `<RouterView>`.
 
 Use the object form to also restrict the values the param matches with a custom regexp:
 
