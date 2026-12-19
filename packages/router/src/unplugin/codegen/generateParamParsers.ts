@@ -1,4 +1,8 @@
-import type { TreeParam, TreePathParam } from '../core/treeNodeValue'
+import type {
+  TreeParam,
+  TreePathParam,
+  TreeQueryParser,
+} from '../core/treeNodeValue'
 import type { ImportsMap } from '../core/utils'
 import type { TreeNode } from '../core/tree'
 import { toStringLiteral } from '../utils'
@@ -292,17 +296,37 @@ export function warnMissingParamParsers(
   paramParsers: ParamParserRegistry
 ) {
   for (const node of tree.getChildrenDeepSorted()) {
-    for (const param of node.params) {
-      if (param.parser && !getParamParserEntry(param.parser, paramParsers)) {
-        if (!NATIVE_PARAM_PARSERS.includes(param.parser)) {
-          diagnostics.VUE_ROUTER_B0019({
-            parser: param.parser,
-            fullPath: node.fullPath,
-          })
-        }
-      }
+    for (const parser of getMissingParsers(node, paramParsers)) {
+      diagnostics.VUE_ROUTER_B0019({ parser, fullPath: node.fullPath })
     }
   }
+}
+
+/**
+ * Whether the parser of `param` is neither registered nor native. Only query
+ * parsers are valid in `$parsers`.
+ */
+export function isMissingParamParser(
+  param: TreeParam | TreeQueryParser,
+  paramParsers: ParamParserRegistry
+): boolean {
+  return param.type === 'query-parser'
+    ? !isQueryParser(param.parser, paramParsers)
+    : !!param.parser &&
+        !NATIVE_PARAM_PARSERS.includes(param.parser) &&
+        !getParamParserEntry(param.parser, paramParsers)
+}
+
+function getMissingParsers(
+  node: TreeNode,
+  paramParsers: ParamParserRegistry
+): string[] {
+  const queryParsers = node.value.queryMatchers.filter(
+    matcher => matcher.type === 'query-parser'
+  )
+  return [...node.params, ...queryParsers]
+    .filter(param => isMissingParamParser(param, paramParsers))
+    .map(param => param.parser!)
 }
 
 /**
@@ -360,16 +384,12 @@ export function collectMissingParamParsers(
 ): MissingParamParser[] {
   const missing: MissingParamParser[] = []
   for (const node of tree.getChildrenDeepSorted()) {
-    for (const param of node.params) {
-      if (param.parser && !getParamParserEntry(param.parser, paramParsers)) {
-        if (!NATIVE_PARAM_PARSERS.includes(param.parser)) {
-          missing.push({
-            parser: param.parser,
-            routePath: node.fullPath,
-            filePaths: Array.from(node.value.components.values()),
-          })
-        }
-      }
+    for (const parser of getMissingParsers(node, paramParsers)) {
+      missing.push({
+        parser,
+        routePath: node.fullPath,
+        filePaths: Array.from(node.value.components.values()),
+      })
     }
   }
   return missing

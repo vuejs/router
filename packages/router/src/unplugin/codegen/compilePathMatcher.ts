@@ -7,8 +7,8 @@ import { ImportsMap } from '../core/utils'
 import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
 import {
-  NATIVE_PARAM_PARSERS,
   getParamParserEntry,
+  isMissingParamParser,
   isQueryParser,
   type ParamParserRegistry,
 } from './generateParamParsers'
@@ -223,11 +223,7 @@ function warnUnknownParamParsers(
 ) {
   for (const param of params) {
     const { parser } = param
-    if (
-      parser &&
-      !NATIVE_PARAM_PARSERS.includes(parser) &&
-      !(paramParsers && isRegisteredParser(param, paramParsers))
-    ) {
+    if (parser && isMissingParamParser(param, paramParsers || new Map())) {
       if (paramParsers) {
         diagnostics.VUE_ROUTER_B0019({ parser, fullPath: node.fullPath })
       } else {

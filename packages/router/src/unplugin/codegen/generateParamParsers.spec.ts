@@ -822,6 +822,33 @@ describe('query parser types', () => {
   })
 })
 
+describe('missing query parsers', () => {
+  const paramParsers: ParamParserRegistry = new Map([
+    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ['uuid', { filePath: '/app/params/uuid.ts' }],
+  ])
+
+  it('reports names in $parsers that are not query parsers', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('users', 'users.vue').setCustomRouteBlock('users.vue', {
+      params: { query: { $parsers: ['search', 'serch', 'uuid', 'int'] } },
+    })
+
+    expect(collectMissingParamParsers(tree, paramParsers)).toEqual(
+      ['serch', 'uuid', 'int'].map(parser => ({
+        parser,
+        routePath: '/users',
+        filePaths: ['users.vue'],
+      }))
+    )
+    warnMissingParamParsers(tree, paramParsers)
+    expect('VUE_ROUTER_B0019').toHaveBeenWarnedTimes(3)
+    expect(
+      'Parameter parser "serch" not found for route "/users".'
+    ).toHaveBeenWarned()
+  })
+})
+
 describe('query parsers used as param parsers', () => {
   const paramParsers: ParamParserRegistry = new Map([
     ['search', { filePath: '/app/params/search.ts', isQuery: true }],
