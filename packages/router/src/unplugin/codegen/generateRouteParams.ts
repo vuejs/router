@@ -169,7 +169,7 @@ export function EXPERIMENTAL_generateRouteParams(
           const type = types[i]
           // if the param has a parser and is defined with defineParamParserRaw
           const isRawParser = !!(
-            param.parser && paramParsersMap?.get(param.parser)?.isRaw
+            param.parser && paramParsersMap?.get(param.parser)?.kind === 'raw'
           )
 
           let extractedType: string

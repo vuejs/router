@@ -56,13 +56,13 @@ export type {
 } from './codegen/compilePathMatcher'
 export {
   generateParamParserDeclarations,
-  isRawParamParserSource,
-  isQueryParserSource,
+  getParamParserKind,
 } from './codegen/generateParamParsers'
 export type {
   ParamParserDeclarations,
   ParamParserEntry,
   ParamParserImport,
+  ParamParserKind,
   ParamParserRegistry,
 } from './codegen/generateParamParsers'
 export { generateRouteTypes } from './codegen/generateDTS'
