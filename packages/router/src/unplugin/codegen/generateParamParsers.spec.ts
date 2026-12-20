@@ -156,6 +156,32 @@ describe('collectMissingParamParsers', () => {
       filePaths: ['posts/[slug=slug].vue'],
     })
   })
+
+  it('collects a missing parser once, on the route that declares it', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('users/[id=uuid]/a', 'users/[id=uuid]/a.vue')
+    tree.insert('users/[id=uuid]/b', 'users/[id=uuid]/b.vue')
+    tree
+      .insert('search', 'search/_parent.vue')
+      .setCustomRouteBlock('search/_parent.vue', {
+        params: { query: { q: 'nope', $parsers: ['filters'] } },
+      })
+    tree.insert('search/a', 'search/a.vue')
+
+    expect(collectMissingParamParsers(tree, new Map())).toEqual([
+      { parser: 'uuid', routePath: '/users/:id', filePaths: [] },
+      {
+        parser: 'nope',
+        routePath: '/search',
+        filePaths: ['search/_parent.vue'],
+      },
+      {
+        parser: 'filters',
+        routePath: '/search',
+        filePaths: ['search/_parent.vue'],
+      },
+    ])
+  })
 })
 
 describe('collectUsedParamParserNames', () => {

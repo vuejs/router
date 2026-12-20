@@ -77,4 +77,19 @@ describe('generateResolverModule', () => {
     expect(code).toContain(`'default': () => import('/pages/index.vue')`)
     expect(code).toContain(`'aside': lazy("/pages/index@aside.vue")`)
   })
+
+  it('logs missing parsers once, with the files of the route', () => {
+    const tree = createRouteTree()
+    tree.insert('users/[id=uuid]/a', '/pages/users/[id=uuid]/a.vue')
+    tree.insert('posts/[slug=slug]', '/pages/posts/[slug=slug].vue')
+
+    const errors = generateResolverModule(tree)
+      .split('\n')
+      .filter(line => line.startsWith('console.error('))
+
+    expect(errors).toEqual([
+      `console.error('[vue-router] Parameter parser "uuid" not found for route "/users/:id".')`,
+      `console.error('[vue-router] Parameter parser "slug" not found for route "/posts/:slug". File: /pages/posts/[slug=slug].vue')`,
+    ])
+  })
 })

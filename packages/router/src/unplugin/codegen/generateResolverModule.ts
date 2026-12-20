@@ -76,7 +76,7 @@ export function generateResolverModule(
       missingParsers
         .map(
           ({ parser, routePath, filePaths }) =>
-            `console.error(${toStringLiteral(`[vue-router] Parameter parser "${parser}" not found for route "${routePath}". File: ${filePaths.join(', ')}`)})`
+            `console.error(${toStringLiteral(`[vue-router] Parameter parser "${parser}" not found for route "${routePath}".${filePaths.length ? ` File: ${filePaths.join(', ')}` : ''}`)})`
         )
         .join('\n') +
       '\n'

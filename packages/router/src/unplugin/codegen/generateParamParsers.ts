@@ -325,7 +325,8 @@ export function collectMissingParamParsers(
 ): MissingParamParser[] {
   const missing: MissingParamParser[] = []
   for (const node of tree.getChildrenDeepSorted()) {
-    for (const param of [...node.params, ...node.value.queryParsers]) {
+    // own params only: once per route that declares the parser
+    for (const param of [...node.value.params, ...node.value.queryParsers]) {
       if (isMissingParser(param, paramParsers)) {
         missing.push({
           parser: param.parser!,
