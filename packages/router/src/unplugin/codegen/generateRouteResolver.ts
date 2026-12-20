@@ -15,8 +15,8 @@ import {
   generateParamParserOptions,
   generateParamParserDeclarations,
   collectUsedParamParserNames,
+  getParserEntry,
   getQueryParserVarName,
-  isQueryParser,
 } from './generateParamParsers'
 import { generatePageImport, formatMeta } from './generateRouteRecords'
 import { diagnostics } from '../diagnostics'
@@ -503,7 +503,7 @@ export function generateQueryMatchers({
   // whole chain of records and merges them in this order
   const queryMatchers = node.value.queryMatchers.filter(
     matcher =>
-      matcher.type === 'query' || isQueryParser(matcher.parser, paramParsersMap)
+      isTreeQueryParam(matcher) || getParserEntry(matcher, paramParsersMap)
   )
   if (queryMatchers.length === 0) {
     return ''

@@ -159,6 +159,14 @@ class _TreeNodeValueBase {
   }
 
   /**
+   * Query parsers listed in `params.query.$parsers` of this node, in order.
+   * This does not include the ones of parent nodes.
+   */
+  get queryParsers(): TreeQueryParser[] {
+    return this.queryMatchers.filter(isTreeQueryParser)
+  }
+
+  /**
    * Gets hash params declared on this node.
    */
   get hashParams(): TreeHashParam[] {
@@ -641,6 +649,12 @@ export function isTreeQueryParam(
   matcher: TreeQueryMatcher
 ): matcher is TreeQueryParam {
   return matcher.type === 'query'
+}
+
+export function isTreeQueryParser(
+  matcher: TreeQueryMatcher
+): matcher is TreeQueryParser {
+  return matcher.type === 'query-parser'
 }
 
 export interface TreeQueryParam {

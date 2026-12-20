@@ -8,16 +8,11 @@ import type { TreeNode } from '../core/tree'
 import { toStringLiteral } from '../utils'
 import { diagnostics } from '../diagnostics'
 import { glob } from 'tinyglobby'
-import { babelParse, walkAST } from '@vue-macros/common'
+import { babelParse } from '@vue-macros/common'
 import { promises as fs } from 'node:fs'
 import { parse as parsePathe, relative, resolve } from 'pathe'
 import { camelCase } from 'scule'
-import type {
-  ExportNamedDeclaration,
-  ImportDeclaration,
-  Program,
-  VariableDeclaration,
-} from '@babel/types'
+import type { Program, VariableDeclaration } from '@babel/types'
 
 /**
  * Custom param parser of a {@link ParamParserRegistry}.
@@ -87,20 +82,8 @@ const NATIVE_PARAM_PARSERS_TYPES = {
 
 const RAW_PARAM_PARSER_DEFINER = 'defineParamParserRaw'
 const QUERY_PARSER_DEFINER = 'defineQueryParser'
+const PARSER_DEFINERS = [RAW_PARAM_PARSER_DEFINER, QUERY_PARSER_DEFINER]
 const PARAM_PARSER_MODULE = 'vue-router/experimental'
-
-function isInitRawCall(
-  declarator: VariableDeclaration['declarations'][number],
-  rawLocalName: string
-): boolean {
-  const init = declarator.init
-  return (
-    !!init &&
-    init.type === 'CallExpression' &&
-    init.callee.type === 'Identifier' &&
-    init.callee.name === rawLocalName
-  )
-}
 
 /**
  * Detects whether a param parser source file declares its `parser` export via
@@ -118,7 +101,7 @@ export function isRawParamParserSource(
   source: string,
   filename: string = 'parser.ts'
 ): boolean {
-  return isParserDefinedWith(source, filename, RAW_PARAM_PARSER_DEFINER)
+  return getParserDefiner(source, filename) === RAW_PARAM_PARSER_DEFINER
 }
 
 /**
@@ -133,120 +116,105 @@ export function isQueryParserSource(
   source: string,
   filename: string = 'parser.ts'
 ): boolean {
-  return isParserDefinedWith(source, filename, QUERY_PARSER_DEFINER)
+  return getParserDefiner(source, filename) === QUERY_PARSER_DEFINER
 }
 
-function isParserDefinedWith(
+/**
+ * Name of the definer in {@link PARSER_DEFINERS} that creates the `parser`
+ * export, if any.
+ */
+function getParserDefiner(
   source: string,
-  filename: string,
-  definer: string
-): boolean {
-  let ast: Program | undefined
+  filename: string
+): string | undefined {
+  let ast: Program
   try {
     ast = babelParse(source, /\.tsx?$/.test(filename) ? 'ts' : 'js')
   } catch {
-    return false
+    return
   }
 
-  // find the local binding for `defineParamParserRaw` imported from
-  // `vue-router/experimental`. Aliased imports (`{ defineParamParserRaw as x }`)
-  // are supported, so we track the local name rather than the imported name.
-  let rawLocalName: string | null = null
+  // local name -> definer, to support aliased imports
+  const definers = new Map<string, string>()
   for (const node of ast.body) {
-    if (node.type !== 'ImportDeclaration') continue
-    const imp = node as ImportDeclaration
-    if (imp.source.value !== PARAM_PARSER_MODULE) continue
-    for (const spec of imp.specifiers) {
+    if (
+      node.type !== 'ImportDeclaration' ||
+      node.source.value !== PARAM_PARSER_MODULE
+    ) {
+      continue
+    }
+    for (const spec of node.specifiers) {
       if (
         spec.type === 'ImportSpecifier' &&
         spec.imported.type === 'Identifier' &&
-        spec.imported.name === definer
+        PARSER_DEFINERS.includes(spec.imported.name)
       ) {
-        rawLocalName = spec.local.name
-        break
+        definers.set(spec.local.name, spec.imported.name)
       }
     }
-    if (rawLocalName) break
   }
+  if (!definers.size) return
 
-  // no import of the definer means the file cannot use it
-  if (!rawLocalName) return false
+  const getDefinerOfInit = ({
+    init,
+  }: VariableDeclaration['declarations'][number]) =>
+    init?.type === 'CallExpression' && init.callee.type === 'Identifier'
+      ? definers.get(init.callee.name)
+      : undefined
 
-  // collect top-level variables initialized via the definer so we can
-  // detect indirect exports like `const p = defineParamParserRaw(...); export { p as parser }`
-  const rawLocals = new Set<string>()
+  // variables exported later, e.g. `const p = defineQueryParser(); export { p as parser }`
+  const locals = new Map<string, string>()
   for (const node of ast.body) {
-    if (node.type === 'VariableDeclaration') {
-      for (const declarator of node.declarations) {
-        if (
-          declarator.id.type === 'Identifier' &&
-          isInitRawCall(declarator, rawLocalName)
-        ) {
-          rawLocals.add(declarator.id.name)
-        }
+    if (node.type !== 'VariableDeclaration') continue
+    for (const declarator of node.declarations) {
+      const definer = getDefinerOfInit(declarator)
+      if (definer && declarator.id.type === 'Identifier') {
+        locals.set(declarator.id.name, definer)
       }
     }
   }
 
-  // walk export declarations looking for the `parser` export and check whether
-  // it ultimately comes from the definer (inline or via a tracked local)
-  let isRaw = false
-  walkAST(ast, {
-    enter(node) {
-      if (isRaw) return
-      if (node.type !== 'ExportNamedDeclaration') return
-      const exportNode = node as ExportNamedDeclaration
-      // re-exports (`export { parser } from '...'`) can't be resolved locally:
-      // we'd need to follow the source module to know if it's raw. Warn so the
-      // user notices: runtime still works, but the generated types may not match.
-      if (exportNode.source) {
-        const reExportsParser = exportNode.specifiers.some(
+  for (const node of ast.body) {
+    if (node.type !== 'ExportNamedDeclaration') continue
+    // the source module would need to be read: runtime still works, but the
+    // generated types may not match
+    if (node.source) {
+      if (
+        node.specifiers.some(
           spec =>
             spec.type === 'ExportSpecifier' &&
             spec.exported.type === 'Identifier' &&
             spec.exported.name === 'parser'
         )
-        if (reExportsParser) {
-          diagnostics.VUE_ROUTER_B0018({
-            filename,
-            source: exportNode.source.value,
-          })
-        }
-        return
+      ) {
+        diagnostics.VUE_ROUTER_B0018({ filename, source: node.source.value })
       }
-      // inline form: `export const parser = defineParamParserRaw(...)`
-      if (exportNode.declaration?.type === 'VariableDeclaration') {
-        const decl = exportNode.declaration as VariableDeclaration
-        for (const declarator of decl.declarations) {
-          if (
-            declarator.id.type === 'Identifier' &&
-            declarator.id.name === 'parser' &&
-            isInitRawCall(declarator, rawLocalName)
-          ) {
-            isRaw = true
-            return
-          }
-        }
-        return
-      }
-      // indirect form: `export { someLocal as parser }` where someLocal was
-      // initialized via the definer earlier in the file
-      for (const spec of exportNode.specifiers) {
+      continue
+    }
+    // `export const parser = defineQueryParser()`
+    if (node.declaration?.type === 'VariableDeclaration') {
+      for (const declarator of node.declaration.declarations) {
         if (
-          spec.type === 'ExportSpecifier' &&
-          spec.exported.type === 'Identifier' &&
-          spec.exported.name === 'parser' &&
-          spec.local.type === 'Identifier' &&
-          rawLocals.has(spec.local.name)
+          declarator.id.type === 'Identifier' &&
+          declarator.id.name === 'parser'
         ) {
-          isRaw = true
-          return
+          return getDefinerOfInit(declarator)
         }
       }
-    },
-  })
-
-  return isRaw
+      continue
+    }
+    for (const spec of node.specifiers) {
+      if (
+        spec.type === 'ExportSpecifier' &&
+        spec.exported.type === 'Identifier' &&
+        spec.exported.name === 'parser' &&
+        spec.local.type === 'Identifier'
+      ) {
+        return locals.get(spec.local.name)
+      }
+    }
+  }
+  return undefined
 }
 
 /**
@@ -262,11 +230,14 @@ export async function addParamParserToMap(
   paramParsers: ParamParserRegistry
 ): Promise<void> {
   const filePath = resolve(folder, file)
-  const source = await fs.readFile(filePath, 'utf8')
+  const definer = getParserDefiner(
+    await fs.readFile(filePath, 'utf8'),
+    filePath
+  )
   paramParsers.set(parsePathe(file).name, {
     filePath,
-    isRaw: isRawParamParserSource(source, filePath),
-    isQuery: isQueryParserSource(source, filePath),
+    isRaw: definer === RAW_PARAM_PARSER_DEFINER,
+    isQuery: definer === QUERY_PARSER_DEFINER,
   })
 }
 
@@ -303,52 +274,41 @@ export function warnMissingParamParsers(
 }
 
 /**
- * Whether the parser of `param` is neither registered nor native. Only query
- * parsers are valid in `$parsers`.
+ * Registry entry of the parser of `param`. Query parsers only apply in
+ * `params.query.$parsers`, and only them.
  */
-export function isMissingParamParser(
+export function getParserEntry(
+  param: TreeParam | TreeQueryParser,
+  paramParsers: ParamParserRegistry
+): ParamParserEntry | undefined {
+  const entry = param.parser ? paramParsers.get(param.parser) : undefined
+  return entry && !!entry.isQuery === (param.type === 'query-parser')
+    ? entry
+    : undefined
+}
+
+/**
+ * Whether the parser of `param` is neither registered nor native.
+ */
+export function isMissingParser(
   param: TreeParam | TreeQueryParser,
   paramParsers: ParamParserRegistry
 ): boolean {
-  return param.type === 'query-parser'
-    ? !isQueryParser(param.parser, paramParsers)
-    : !!param.parser &&
-        !NATIVE_PARAM_PARSERS.includes(param.parser) &&
-        !getParamParserEntry(param.parser, paramParsers)
+  return (
+    !!param.parser &&
+    !getParserEntry(param, paramParsers) &&
+    (param.type === 'query-parser' ||
+      !NATIVE_PARAM_PARSERS.includes(param.parser))
+  )
 }
 
 function getMissingParsers(
   node: TreeNode,
   paramParsers: ParamParserRegistry
 ): string[] {
-  const queryParsers = node.value.queryMatchers.filter(
-    matcher => matcher.type === 'query-parser'
-  )
-  return [...node.params, ...queryParsers]
-    .filter(param => isMissingParamParser(param, paramParsers))
+  return [...node.params, ...node.value.queryParsers]
+    .filter(param => isMissingParser(param, paramParsers))
     .map(param => param.parser!)
-}
-
-/**
- * Entry of a param parser in `paramParsers`. Query parsers are ignored: they
- * can only be used in `params.query.$parsers`.
- */
-export function getParamParserEntry(
-  parser: string,
-  paramParsers: ParamParserRegistry
-): ParamParserEntry | undefined {
-  const entry = paramParsers.get(parser)
-  return entry?.isQuery ? undefined : entry
-}
-
-/**
- * Whether `parser` names a registered query parser.
- */
-export function isQueryParser(
-  parser: string,
-  paramParsers: ParamParserRegistry
-): boolean {
-  return !!paramParsers.get(parser)?.isQuery
 }
 
 export interface MissingParamParser {
@@ -366,13 +326,8 @@ export interface MissingParamParser {
 export function collectUsedParamParserNames(tree: TreeNode): Set<string> {
   const used = new Set<string>()
   for (const node of tree.getChildrenDeepSorted()) {
-    for (const param of node.params) {
-      if (param.parser) {
-        used.add(param.parser)
-      }
-    }
-    for (const matcher of node.value.queryMatchers) {
-      if (matcher.type === 'query-parser') used.add(matcher.parser)
+    for (const { parser } of [...node.params, ...node.value.queryParsers]) {
+      if (parser) used.add(parser)
     }
   }
   return used
@@ -425,7 +380,7 @@ export function generateParamsTypes(
 ): Array<string | null> {
   return params.map(param => {
     if (param.parser) {
-      if (getParamParserEntry(param.parser, paramParsers)) {
+      if (getParserEntry(param, paramParsers)) {
         return getParamParserTypeName(param.parser)
       } else if (param.parser in NATIVE_PARAM_PARSERS_TYPES) {
         return NATIVE_PARAM_PARSERS_TYPES[
@@ -445,7 +400,7 @@ export function generateParamParserOptions(
   if (!param.parser) return ''
 
   // we prioritize custom parsers to let users override them
-  if (getParamParserEntry(param.parser, paramParsers)) {
+  if (getParserEntry(param, paramParsers)) {
     return `_normalized_PARAM_PARSER__${getParamParserId(param.parser)}`
     // 'string' is the implicit default but it's part of NATIVE_PARAM_PARSERS
     // so we need to skip it here
