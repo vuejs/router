@@ -13,7 +13,7 @@ export const parser = defineQueryParser({
       .transform(([dir]) => dir)
       .default('desc'),
   }),
-  set: ({ sort, dir }: { sort?: 'date' | 'name'; dir?: 'asc' | 'desc' }) => ({
+  set: ({ sort, dir }) => ({
     sort,
     dir,
   }),

@@ -11,15 +11,7 @@ export const parser = defineQueryParser({
     max: one(z.coerce.number().int().min(0)).optional().catch(undefined),
     colors: z.array(z.enum(['red', 'green', 'blue'])).catch([]),
   }),
-  set: ({
-    min,
-    max,
-    colors,
-  }: {
-    min?: number
-    max?: number
-    colors?: Array<'red' | 'green' | 'blue'>
-  }) => ({
+  set: ({ min, max, colors }) => ({
     min: min ? String(min) : undefined,
     max: max == null ? undefined : String(max),
     colors,
