@@ -25,15 +25,25 @@ describe('definePage() $parsers', () => {
 
   it('rejects unknown names', () => {
     definePage({
-      // @ts-expect-error: not a query parser
-      params: { query: { $parsers: ['int'] } },
+      params: {
+        query: {
+          $parsers: [
+            // @ts-expect-error: not a query parser
+            'int',
+          ],
+        },
+      },
     })
   })
 
   it('rejects a query parser as a single param parser', () => {
     definePage({
-      // @ts-expect-error: single params take param parsers
-      params: { query: { q: 'search' } },
+      params: {
+        query: {
+          // @ts-expect-error: single params take param parsers
+          q: 'search',
+        },
+      },
     })
   })
 })
@@ -105,8 +115,11 @@ describe('defineQueryParser', () => {
     const push = (to: Location) => to
 
     push({ name: 'search', params: { q: 'vue', tags: ['a'] } })
-    // @ts-expect-error: missing tags
-    push({ name: 'search', params: { q: 'vue' } })
+    push({
+      name: 'search',
+      // @ts-expect-error: missing tags
+      params: { q: 'vue' },
+    })
     // @ts-expect-error: missing params
     push({ name: 'search' })
   })
@@ -117,7 +130,10 @@ describe('defineQueryParser', () => {
   })
 
   it('rejects a get that does not return an object', () => {
-    // @ts-expect-error: params must be an object
-    defineQueryParser({ get: () => 'q', set: () => ({}) })
+    defineQueryParser({
+      // @ts-expect-error: params must be an object
+      get: () => 'q',
+      set: () => ({}),
+    })
   })
 })
