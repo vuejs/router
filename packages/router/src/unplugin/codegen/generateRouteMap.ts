@@ -2,8 +2,8 @@ import type { TreeNode, TreeNodeNamed } from '../core/tree'
 import type { ParamParserRegistry } from './generateParamParsers'
 import {
   generateParamsTypes,
+  getParserEntry,
   getQueryParserTypeName,
-  isQueryParser,
 } from './generateParamParsers'
 import {
   EXPERIMENTAL_generateRouteParams,
@@ -69,7 +69,7 @@ export function generateRouteRecordInfo(
     const params = normalizeParamsForTypes(node, node.params)
     const types = generateParamsTypes(params, paramParsers)
     const queryParsers = node.queryParsers
-      .filter(({ parser }) => isQueryParser(parser, paramParsers))
+      .filter(parser => getParserEntry(parser, paramParsers))
       .map(({ parser }) => getQueryParserTypeName(parser))
     paramsTypes = [
       withQueryParsersParams(

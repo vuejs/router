@@ -12,7 +12,6 @@ import {
   type TreePathParam,
   type TreeQueryParam,
   type TreeQueryParser,
-  isTreeQueryParam,
   type TreeHashParam,
 } from './treeNodeValue'
 import type { TreeNodeValue } from './treeNodeValue'
@@ -527,15 +526,9 @@ export class TreeNode {
    * parents, from parent to child.
    */
   get queryParsers(): TreeQueryParser[] {
-    const parsers: TreeQueryParser[] = []
-    let node: TreeNode | undefined = this
-    while (node) {
-      parsers.unshift(
-        ...node.value.queryMatchers.filter(
-          (matcher): matcher is TreeQueryParser => !isTreeQueryParam(matcher)
-        )
-      )
-      node = node.parent
+    const parsers = [...this.value.queryParsers]
+    for (let node = this.parent; node; node = node.parent) {
+      parsers.unshift(...node.value.queryParsers)
     }
     return parsers
   }

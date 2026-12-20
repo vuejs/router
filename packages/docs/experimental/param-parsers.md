@@ -211,7 +211,7 @@ export const parser = defineQueryParser({
 - `set` receives all the params of the route and returns the query keys to write. A nullish value or an empty array removes the key. Keys that `set` does not return keep their current value, so return `undefined` for a key to remove it.
 - The type of `get`'s result types `route.params`, and also the argument of `set`, i.e. the params accepted when navigating.
 
-Query parsers live in the same folders as param parsers, but they have their own registry: use them only in [`$parsers`](#Query-parsers).
+Query parsers live in the same folders as param parsers. Use them only in [`$parsers`](#Query-parsers): as the parser of a single param, their name is a missing parser.
 
 ## Errors
 
