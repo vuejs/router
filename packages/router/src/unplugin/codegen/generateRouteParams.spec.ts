@@ -24,7 +24,7 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
         name,
         {
           filePath: `/abs/parsers/${name}`,
-          isRaw,
+          kind: isRaw ? 'raw' : undefined,
         },
       ],
     ])

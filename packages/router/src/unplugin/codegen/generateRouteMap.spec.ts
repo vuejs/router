@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateRouteNamedMap } from './generateRouteMap'
+import type { ParamParserRegistry } from './generateParamParsers'
 import { createRootTreeNode } from '../core/tree'
 import { resolveOptions } from '../options'
 import { mockWarn } from '../../tests/vitest-mock-warn'
@@ -958,9 +959,9 @@ describe('generateRouteNamedMap', () => {
         .value.setEditOverride('params', {
           query: { $parsers: ['tab'], page: 'int' },
         })
-      const paramParsers = new Map([
-        ['search', { filePath: '/params/search.ts', isQuery: true }],
-        ['tab', { filePath: '/params/tab.ts', isQuery: true }],
+      const paramParsers: ParamParserRegistry = new Map([
+        ['search', { filePath: '/params/search.ts', kind: 'query' }],
+        ['tab', { filePath: '/params/tab.ts', kind: 'query' }],
       ])
       expect(formatExports(generateRouteNamedMap(tree, paramParsers)))
         .toMatchInlineSnapshot(`

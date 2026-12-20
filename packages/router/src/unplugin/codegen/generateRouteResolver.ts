@@ -509,7 +509,7 @@ ${queryMatchers
     // raw parsers receive the URL value as-is, so force array format to
     // guarantee they see the full set of values for the key.
     const isRawParser = !!(
-      param.parser && paramParsersMap.get(param.parser)?.isRaw
+      param.parser && paramParsersMap.get(param.parser)?.kind === 'raw'
     )
     const invalidFormatWarn =
       isRawParser &&

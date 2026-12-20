@@ -320,23 +320,20 @@ for (const node of tree.getChildrenDeepSorted()) {
 import { readFile } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import {
-  isQueryParserSource,
-  isRawParamParserSource,
+  getParamParserKind,
   type ParamParserRegistry,
 } from 'vue-router/unplugin'
 
 const paramParsers: ParamParserRegistry = new Map()
 for (const filePath of ['/app/params/date.ts']) {
-  const source = await readFile(filePath, 'utf8')
   paramParsers.set(basename(filePath, extname(filePath)), {
     filePath,
-    isRaw: isRawParamParserSource(source, filePath),
-    isQuery: isQueryParserSource(source, filePath),
+    kind: getParamParserKind(await readFile(filePath, 'utf8'), filePath),
   })
 }
 ```
 
-`isRawParamParserSource(source, filename)` returns `true` when the `parser` export uses `defineParamParserRaw()`, and `isQueryParserSource(source, filename)` when it uses `defineQueryParser()`. They do not read the file. A registry entry replaces a native parser with the same name, e.g. `int`.
+`getParamParserKind(source, filename)` returns `'raw'` when the `parser` export uses `defineParamParserRaw()`, `'query'` when it uses `defineQueryParser()`, and `undefined` otherwise. It does not read the file. A registry entry replaces a native parser with the same name, e.g. `int`.
 
 Pass the registry to the compile functions. The compiled code refers to each custom parser with a variable, and `paramParsers` of each result lists the parsers it uses. Collect them to declare the variables once, before the matchers:
 

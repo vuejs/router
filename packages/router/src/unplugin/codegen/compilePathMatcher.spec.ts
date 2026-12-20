@@ -125,7 +125,7 @@ describe('compileQueryMatcher', () => {
 
     const matcher = compileQueryMatcher(node, {
       paramParsers: new Map([
-        ['my-set', { filePath: '/app/params/my-set.ts', isRaw: true }],
+        ['my-set', { filePath: '/app/params/my-set.ts', kind: 'raw' }],
       ]),
     })
     expect(matcher?.code).toContain(

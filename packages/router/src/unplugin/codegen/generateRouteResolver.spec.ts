@@ -272,7 +272,7 @@ describe('generateRouteRecordQuery', () => {
           name,
           {
             filePath: `/abs/parsers/${name}`,
-            isRaw: true,
+            kind: 'raw',
           },
         ],
       ])
@@ -338,7 +338,6 @@ describe('generateRouteRecordQuery', () => {
           'date',
           {
             filePath: '/abs/parsers/date',
-            isRaw: false,
           },
         ],
       ])
@@ -356,7 +355,7 @@ describe('generateRouteRecordQuery', () => {
 
 describe('query parsers', () => {
   const paramParsersMap: ParamParserRegistry = new Map([
-    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ['search', { filePath: '/app/params/search.ts', kind: 'query' }],
   ])
 
   it('emits query parsers in declaration order among query params', () => {
@@ -2070,7 +2069,7 @@ describe('generated hash params', () => {
           'section',
           {
             filePath: '/src/params/section.ts',
-            isRaw: true,
+            kind: 'raw',
           },
         ],
       ])

@@ -9,8 +9,7 @@ import {
   generatePathParamsOptions,
   generateCustomParamParsersList,
   generateParamParserDeclarations,
-  isRawParamParserSource,
-  isQueryParserSource,
+  getParamParserKind,
   generateQueryParsersList,
   scanParamParserFiles,
   type ParamParserRegistry,
@@ -163,7 +162,7 @@ describe('collectUsedParamParserNames', () => {
   const paramParsers: ParamParserRegistry = new Map([
     ['uuid', { filePath: '/params/uuid.ts' }],
     ['slug', { filePath: '/params/slug.ts' }],
-    ['search', { filePath: '/params/search.ts', isQuery: true }],
+    ['search', { filePath: '/params/search.ts', kind: 'query' }],
   ])
 
   it('collects registered parsers of path and query params once', () => {
@@ -795,7 +794,7 @@ describe('query parser types', () => {
   it('generates a separate registry for query parsers', () => {
     const paramParsers: ParamParserRegistry = new Map([
       ['my-int', { filePath: '/app/params/my-int.ts' }],
-      ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+      ['search', { filePath: '/app/params/search.ts', kind: 'query' }],
     ])
     expect(generateParamParsersTypesDeclarations(paramParsers, '/app'))
       .toMatchInlineSnapshot(`
@@ -813,7 +812,7 @@ describe('query parser types', () => {
 
 describe('missing query parsers', () => {
   const paramParsers: ParamParserRegistry = new Map([
-    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ['search', { filePath: '/app/params/search.ts', kind: 'query' }],
     ['uuid', { filePath: '/app/params/uuid.ts' }],
   ])
 
@@ -840,8 +839,8 @@ describe('missing query parsers', () => {
 
 describe('query parsers used as param parsers', () => {
   const paramParsers: ParamParserRegistry = new Map([
-    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
-    ['int', { filePath: '/app/params/int.ts', isQuery: true }],
+    ['search', { filePath: '/app/params/search.ts', kind: 'query' }],
+    ['int', { filePath: '/app/params/int.ts', kind: 'query' }],
   ])
   const param = (parser: string): TreePathParam => ({
     type: 'path',
@@ -890,29 +889,20 @@ describe('query parsers used as param parsers', () => {
   })
 })
 
-describe('isQueryParserSource', () => {
+describe('getParamParserKind with query parsers', () => {
   it('detects a parser defined with defineQueryParser', () => {
     const source = `
       import { defineQueryParser } from 'vue-router/experimental'
       export const parser = defineQueryParser({ get: q => ({}), set: () => ({}) })
     `
-    expect(isQueryParserSource(source)).toBe(true)
-    expect(isRawParamParserSource(source)).toBe(false)
-  })
-
-  it('returns false for a param parser', () => {
-    const source = `
-      import { defineParamParserRaw } from 'vue-router/experimental'
-      export const parser = defineParamParserRaw({ get: v => v, set: v => v })
-    `
-    expect(isQueryParserSource(source)).toBe(false)
+    expect(getParamParserKind(source)).toBe('query')
   })
 })
 
 describe('generateParamParserDeclarations', () => {
   const paramParsers: ParamParserRegistry = new Map([
     ['uuid', { filePath: '/path/to/parsers/uuid.ts' }],
-    ['user-id', { filePath: '/path/to/parsers/user-id.ts', isRaw: true }],
+    ['user-id', { filePath: '/path/to/parsers/user-id.ts', kind: 'raw' }],
   ])
 
   it('is empty without used parsers', () => {
@@ -1023,7 +1013,7 @@ describe('scanParamParserFiles', () => {
   )
 })
 
-describe('isRawParamParserSource', () => {
+describe('getParamParserKind with raw parsers', () => {
   let warnSpy: ReturnType<typeof vi.spyOn>
   beforeEach(() => {
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -1040,7 +1030,7 @@ describe('isRawParamParserSource', () => {
         set: v => v,
       })
     `
-    expect(isRawParamParserSource(source)).toBe(true)
+    expect(getParamParserKind(source)).toBe('raw')
   })
 
   it('returns false when parser is defined via defineParamParser', () => {
@@ -1051,7 +1041,7 @@ describe('isRawParamParserSource', () => {
         set: v => String(v),
       })
     `
-    expect(isRawParamParserSource(source)).toBe(false)
+    expect(getParamParserKind(source)).toBeUndefined()
   })
 
   it('supports aliased imports of defineParamParserRaw', () => {
@@ -1062,7 +1052,7 @@ describe('isRawParamParserSource', () => {
         set: v => v,
       })
     `
-    expect(isRawParamParserSource(source)).toBe(true)
+    expect(getParamParserKind(source)).toBe('raw')
   })
 
   it('returns false when the parser export uses a different identifier', () => {
@@ -1077,7 +1067,7 @@ describe('isRawParamParserSource', () => {
         set: v => v,
       })
     `
-    expect(isRawParamParserSource(source)).toBe(false)
+    expect(getParamParserKind(source)).toBeUndefined()
   })
 
   it('returns false when defineParamParserRaw is not imported', () => {
@@ -1087,11 +1077,11 @@ describe('isRawParamParserSource', () => {
         set: v => v,
       }
     `
-    expect(isRawParamParserSource(source)).toBe(false)
+    expect(getParamParserKind(source)).toBeUndefined()
   })
 
   it('returns false for unparseable source', () => {
-    expect(isRawParamParserSource('this is not { valid ts')).toBe(false)
+    expect(getParamParserKind('this is not { valid ts')).toBeUndefined()
   })
 
   it('detects raw parser when declared under another name and re-exported as parser', () => {
@@ -1103,7 +1093,7 @@ describe('isRawParamParserSource', () => {
       })
       export { myParser as parser }
     `
-    expect(isRawParamParserSource(source)).toBe(true)
+    expect(getParamParserKind(source)).toBe('raw')
   })
 
   it('returns false when defineParamParserRaw comes from another module', () => {
@@ -1114,7 +1104,7 @@ describe('isRawParamParserSource', () => {
         set: v => v,
       })
     `
-    expect(isRawParamParserSource(source)).toBe(false)
+    expect(getParamParserKind(source)).toBeUndefined()
   })
 
   it('warns when parser is re-exported from another module (direct name)', () => {
@@ -1122,7 +1112,7 @@ describe('isRawParamParserSource', () => {
       import { defineParamParserRaw } from 'vue-router/experimental'
       export { parser } from './other-parser'
     `
-    expect(isRawParamParserSource(source, 'my-parser.ts')).toBe(false)
+    expect(getParamParserKind(source, 'my-parser.ts')).toBeUndefined()
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining(
         'Cannot statically determine if "parser" is raw in "my-parser.ts"'
@@ -1135,7 +1125,7 @@ describe('isRawParamParserSource', () => {
       import { defineParamParserRaw } from 'vue-router/experimental'
       export { something as parser } from './other-parser'
     `
-    expect(isRawParamParserSource(source, 'my-parser.ts')).toBe(false)
+    expect(getParamParserKind(source, 'my-parser.ts')).toBeUndefined()
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining(
         'Cannot statically determine if "parser" is raw in "my-parser.ts"'
@@ -1152,7 +1142,7 @@ describe('isRawParamParserSource', () => {
         set: v => v,
       })
     `
-    expect(isRawParamParserSource(source, 'my-parser.ts')).toBe(true)
+    expect(getParamParserKind(source, 'my-parser.ts')).toBe('raw')
     expect(warnSpy).not.toHaveBeenCalled()
   })
 })

@@ -475,8 +475,8 @@ describe('compiled matchers', () => {
   }
   const paramParsers: ParamParserRegistry = new Map([
     ['my-int', { filePath: '/app/params/my-int.ts' }],
-    ['my-set', { filePath: '/app/params/my-set.ts', isRaw: true }],
-    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
+    ['my-set', { filePath: '/app/params/my-set.ts', kind: 'raw' }],
+    ['search', { filePath: '/app/params/search.ts', kind: 'query' }],
   ])
 
   /**
@@ -1107,8 +1107,8 @@ describe('generated query parsers', () => {
     }),
   }
   const paramParsers: ParamParserRegistry = new Map([
-    ['search', { filePath: '/app/params/search.ts', isQuery: true }],
-    ['token', { filePath: '/app/params/token.ts', isQuery: true }],
+    ['search', { filePath: '/app/params/search.ts', kind: 'query' }],
+    ['token', { filePath: '/app/params/token.ts', kind: 'query' }],
   ])
 
   /**
