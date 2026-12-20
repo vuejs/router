@@ -7,7 +7,7 @@ import { ImportsMap } from '../core/utils'
 import { resolveOptions, type Options } from '../options'
 import { diagnostics } from '../diagnostics'
 import {
-  getParserEntry,
+  getUsedParsers,
   isMissingParser,
   type ParamParserRegistry,
 } from './generateParamParsers'
@@ -211,7 +211,7 @@ function compileParamMatcher(
   return {
     code,
     imports: getExperimentalImports(importsMap),
-    paramParsers: getUsedParamParsers(params, paramParsersMap),
+    paramParsers: getUsedParsers(params, paramParsersMap),
   }
 }
 
@@ -236,17 +236,6 @@ function getExperimentalImports(importsMap: ImportsMap): string[] {
   return importsMap
     .getImportList('vue-router/experimental')
     .map(({ name }) => name)
-}
-
-function getUsedParamParsers(
-  params: Array<TreeParam | TreeQueryParser>,
-  paramParsers: ParamParserRegistry
-): string[] {
-  const used = new Set<string>()
-  for (const param of params) {
-    if (getParserEntry(param, paramParsers)) used.add(param.parser!)
-  }
-  return Array.from(used)
 }
 
 /**
@@ -300,6 +289,6 @@ function compileNode(
       repeatable,
     })),
     score: node.score,
-    paramParsers: getUsedParamParsers(params, paramParsers),
+    paramParsers: getUsedParsers(params, paramParsers),
   }
 }

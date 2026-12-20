@@ -4,6 +4,7 @@ import {
   type CustomRouteBlock,
   type CustomRouteBlockHashParamOptions,
   type CustomRouteBlockQueryParamOptions,
+  type CustomRouteBlockQueryParams,
 } from './customBlock'
 import type { TreeNode } from './tree'
 import { diagnostics } from '../diagnostics'
@@ -24,15 +25,8 @@ type WithJSONDefault<T> = Omit<T, 'default'> & { default?: JSONValue }
  */
 export interface EditableTreeNodeParams {
   path?: NonNullable<CustomRouteBlock['params']>['path']
-  query?: {
-    /**
-     * Query parsers that read the whole query, in order. Replaces the list of
-     * the route.
-     */
-    $parsers?: string[]
-  } & Record<
-    string,
-    string | string[] | WithJSONDefault<CustomRouteBlockQueryParamOptions>
+  query?: CustomRouteBlockQueryParams<
+    WithJSONDefault<CustomRouteBlockQueryParamOptions>
   >
   hash?: Record<
     string,
@@ -280,7 +274,8 @@ export class EditableTreeNode {
    * `definePage({ params })`, except that `default` values must be JSON
    * serializable: they are serialized into the generated code. `path` and
    * `query` merge by param name: a new param is added, a param with the same
-   * name is replaced. `hash` replaces the hash param of the route.
+   * name is replaced. `query.$parsers` replaces the query parsers of the
+   * route. `hash` replaces the hash param of the route.
    *
    * @param params - params to merge
    */

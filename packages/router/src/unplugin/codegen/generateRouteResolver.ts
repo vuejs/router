@@ -101,7 +101,7 @@ export function generateRouteResolver(
   const { imports: parserImports, code: normalizedDeclarations } =
     generateParamParserDeclarations(
       paramParsersMap,
-      collectUsedParamParserNames(tree)
+      collectUsedParamParserNames(tree, paramParsersMap)
     )
   for (const { from, name, as } of parserImports) {
     importsMap.add(from, { name, as })
@@ -231,7 +231,7 @@ export function generateRouteRecord({
     })
     const routeRecordObject = `{
   ${recordName}
-  ${generateRouteRecordPath({ node, importsMap, paramParsersMap, parentVar: pathParent?.varName, parentNode: pathParent?.node })}${
+  ${generateRouteRecordPath({ node, importsMap, paramParsersMap, pathParent })}${
     queryProperty ? `\n  ${queryProperty}` : ''
   }${hashProperty ? `\n  ${hashProperty}` : ''}${formatMeta(node, '  ')}
   ${recordComponents}${generateRouteRecordProps(node)}${parentVar ? `\n  parent: ${parentVar},` : ''}
@@ -261,23 +261,16 @@ const ${varName} = normalizeRouteRecord(${routeRecordObject})
     let aliasPathParent = aliasParent ? aliasParent.pathParent : pathParent
     if (varName) {
       const aliasVarName = `${ROUTE_RECORD_VAR_PREFIX}${state.id++}`
-      // groups have no path
-      const aliasPath = node.hasComponents
-        ? `\n  ${
-            aliasPathParent?.node.regexp === pathNode.regexp
-              ? `path: ${aliasPathParent.varName}.path,`
-              : // alias paths have no parser syntax
-                generatePathCode(
-                  pathNode,
-                  importsMap,
-                  paramParsersMap,
-                  node.pathParams
-                )
-          }`
-        : ''
+      const aliasPath = generateRouteRecordPath({
+        node,
+        pathNode,
+        importsMap,
+        paramParsersMap,
+        pathParent: aliasPathParent,
+      })
       aliasDeclarations += `
 const ${aliasVarName} = normalizeRouteRecord({
-  ...${varName},${aliasPath}${aliasParent?.parentVar ? `\n  parent: ${aliasParent.parentVar},` : ''}
+  ...${varName},${aliasPath && `\n  ${aliasPath}`}${aliasParent?.parentVar ? `\n  parent: ${aliasParent.parentVar},` : ''}
   aliasOf: ${varName},
 })`
       if (isMatchable) {
@@ -430,48 +423,35 @@ export function generatePathMatcher(
 }
 
 /**
- * Generates the dynamic/static `path: ...` property from a TreeNode.
- */
-function generatePathCode(
-  node: TreeNode,
-  importsMap: ImportsMap,
-  paramParsersMap: ParamParserRegistry,
-  parserParams?: TreePathParam[]
-): string {
-  return `path: ${generatePathMatcher(node, importsMap, paramParsersMap, parserParams)},`
-}
-
-/**
  * Generates the `path` property of a route record for the static resolver.
  */
 export function generateRouteRecordPath({
   node,
+  pathNode = node,
   importsMap,
   paramParsersMap,
-  parentVar,
-  parentNode,
+  pathParent,
 }: {
   node: TreeNode
+  /** node of the path, e.g. an alias of `node` */
+  pathNode?: TreeNode
   importsMap: ImportsMap
   paramParsersMap: ParamParserRegistry
   /** nearest record with a path */
-  parentVar?: string | null | undefined
-  parentNode?: TreeNode | null | undefined
+  pathParent?: PathParent
 }) {
-  // pass-through records are never matched
+  // pass-through records and groups are never matched
   if (!node.hasComponents) {
     return ''
   }
 
-  // reuse the parent path matcher if it's exactly the same
-  // this allows defining index pages and letting the router
-  // recognize them by just checking the recorde.path === record.parent.path
-  // it's used for active route matching
-  if (parentVar && parentNode && node.regexp === parentNode.regexp) {
-    return `path: ${parentVar}.path,`
+  // the same matcher as the parent marks an index child, for active links
+  if (pathParent?.node.regexp === pathNode.regexp) {
+    return `path: ${pathParent.varName}.path,`
   }
 
-  return generatePathCode(node, importsMap, paramParsersMap)
+  // alias paths have no parser syntax: take the parsers of `node`
+  return `path: ${generatePathMatcher(pathNode, importsMap, paramParsersMap, node.pathParams)},`
 }
 
 /**

@@ -396,6 +396,25 @@ describe('query parsers', () => {
     )
     expect(code).not.toContain('_normalizeParamParser')
   })
+
+  it('does not import parsers used as the wrong kind', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('a', 'a.vue').value.setEditOverride('params', {
+      query: { q: 'search', $parsers: ['date'] },
+    })
+    const importsMap = new ImportsMap()
+    const code = generateRouteResolver(
+      tree,
+      DEFAULT_OPTIONS,
+      importsMap,
+      new Map([
+        ...paramParsersMap,
+        ['date', { filePath: '/app/params/date.ts' }],
+      ])
+    )
+    expect(importsMap.toString()).not.toContain('/app/params/')
+    expect(code).not.toContain('PARSER__')
+  })
 })
 
 describe('generateRouteRecord', () => {

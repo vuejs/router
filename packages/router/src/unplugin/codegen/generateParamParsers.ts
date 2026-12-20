@@ -65,6 +65,13 @@ export function getQueryParserTypeName(key: string): `QueryParser_${string}` {
 }
 
 /**
+ * Identifier of a normalized param parser, e.g. `_normalized_PARAM_PARSER__date`.
+ */
+function getParamParserVarName(key: string): string {
+  return `_normalized_PARAM_PARSER__${getParamParserId(key)}`
+}
+
+/**
  * Identifier of an imported query parser, e.g. `QUERY_PARSER__search`.
  */
 export function getQueryParserVarName(key: string): `QUERY_PARSER__${string}` {
@@ -266,10 +273,11 @@ export function warnMissingParamParsers(
   tree: TreeNode,
   paramParsers: ParamParserRegistry
 ) {
-  for (const node of tree.getChildrenDeepSorted()) {
-    for (const parser of getMissingParsers(node, paramParsers)) {
-      diagnostics.VUE_ROUTER_B0019({ parser, fullPath: node.fullPath })
-    }
+  for (const { parser, routePath } of collectMissingParamParsers(
+    tree,
+    paramParsers
+  )) {
+    diagnostics.VUE_ROUTER_B0019({ parser, fullPath: routePath })
   }
 }
 
@@ -302,13 +310,18 @@ export function isMissingParser(
   )
 }
 
-function getMissingParsers(
-  node: TreeNode,
+/**
+ * Names of the registered parsers that `params` use, without duplicates.
+ */
+export function getUsedParsers(
+  params: Array<TreeParam | TreeQueryParser>,
   paramParsers: ParamParserRegistry
 ): string[] {
-  return [...node.params, ...node.value.queryParsers]
-    .filter(param => isMissingParser(param, paramParsers))
-    .map(param => param.parser!)
+  const used = new Set<string>()
+  for (const param of params) {
+    if (getParserEntry(param, paramParsers)) used.add(param.parser!)
+  }
+  return Array.from(used)
 }
 
 export interface MissingParamParser {
@@ -318,19 +331,22 @@ export interface MissingParamParser {
 }
 
 /**
- * Walks the route tree and returns the set of parser names referenced by any
- * path or query param. Native parser names (`int`, `bool`) and references to
- * parsers not present on disk are included as-is, leaving the decision of
- * how to handle them to the caller.
+ * Names of the registered parsers that the routes of `tree` use.
  */
-export function collectUsedParamParserNames(tree: TreeNode): Set<string> {
-  const used = new Set<string>()
-  for (const node of tree.getChildrenDeepSorted()) {
-    for (const { parser } of [...node.params, ...node.value.queryParsers]) {
-      if (parser) used.add(parser)
-    }
-  }
-  return used
+export function collectUsedParamParserNames(
+  tree: TreeNode,
+  paramParsers: ParamParserRegistry
+): Set<string> {
+  return new Set(
+    tree
+      .getChildrenDeepSorted()
+      .flatMap(node =>
+        getUsedParsers(
+          [...node.params, ...node.value.queryParsers],
+          paramParsers
+        )
+      )
+  )
 }
 
 export function collectMissingParamParsers(
@@ -339,12 +355,14 @@ export function collectMissingParamParsers(
 ): MissingParamParser[] {
   const missing: MissingParamParser[] = []
   for (const node of tree.getChildrenDeepSorted()) {
-    for (const parser of getMissingParsers(node, paramParsers)) {
-      missing.push({
-        parser,
-        routePath: node.fullPath,
-        filePaths: Array.from(node.value.components.values()),
-      })
+    for (const param of [...node.params, ...node.value.queryParsers]) {
+      if (isMissingParser(param, paramParsers)) {
+        missing.push({
+          parser: param.parser!,
+          routePath: node.fullPath,
+          filePaths: Array.from(node.value.components.values()),
+        })
+      }
     }
   }
   return missing
@@ -401,7 +419,7 @@ export function generateParamParserOptions(
 
   // we prioritize custom parsers to let users override them
   if (getParserEntry(param, paramParsers)) {
-    return `_normalized_PARAM_PARSER__${getParamParserId(param.parser)}`
+    return getParamParserVarName(param.parser)
     // 'string' is the implicit default but it's part of NATIVE_PARAM_PARSERS
     // so we need to skip it here
   } else if (param.parser === 'string') {
@@ -478,7 +496,7 @@ export function generateParamParserDeclarations(
     const id = getParamParserId(key)
     imports.push({ from: filePath, name: 'parser', as: `PARAM_PARSER__${id}` })
     declarations.push(
-      `const _normalized_PARAM_PARSER__${id} = _normalizeParamParser(PARAM_PARSER__${id})`
+      `const ${getParamParserVarName(key)} = _normalizeParamParser(PARAM_PARSER__${id})`
     )
   }
   if (declarations.length) {

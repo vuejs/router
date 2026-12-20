@@ -59,9 +59,11 @@ export const QUERY_PARSERS_KEY = '$parsers'
  * Query params of a {@link CustomRouteBlock}. The `$parsers` key holds the
  * names of query parsers, in order.
  */
-export type CustomRouteBlockQueryParams = {
+export type CustomRouteBlockQueryParams<
+  TOptions = CustomRouteBlockQueryParamOptions,
+> = {
   $parsers?: string[]
-} & Record<string, string | string[] | CustomRouteBlockQueryParamOptions>
+} & Record<string, string | string[] | TOptions>
 
 export interface CustomRouteBlockPathParamOptions {
   parser?: string | null
