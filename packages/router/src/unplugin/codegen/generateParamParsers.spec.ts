@@ -160,45 +160,34 @@ describe('collectMissingParamParsers', () => {
 })
 
 describe('collectUsedParamParserNames', () => {
-  it('returns an empty set when no route references a parser', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree.insert('users', 'users.vue')
-    tree.insert('posts/[id]', 'posts/[id].vue')
+  const paramParsers: ParamParserRegistry = new Map([
+    ['uuid', { filePath: '/params/uuid.ts' }],
+    ['slug', { filePath: '/params/slug.ts' }],
+    ['search', { filePath: '/params/search.ts', isQuery: true }],
+  ])
 
-    expect(collectUsedParamParserNames(tree).size).toBe(0)
-  })
-
-  it('collects parser names from path params', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
-    tree.insert('posts/[slug=slug]', 'posts/[slug=slug].vue')
-
-    expect(collectUsedParamParserNames(tree)).toEqual(new Set(['uuid', 'slug']))
-  })
-
-  it('includes native parser names', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    tree.insert('users/[id=int]', 'users/[id=int].vue')
-
-    expect(collectUsedParamParserNames(tree)).toEqual(new Set(['int']))
-  })
-
-  it('collects parser names from query params', () => {
-    const tree = createRootTreeNode(DEFAULT_OPTIONS)
-    const node = tree.insert('search', 'search.vue')
-    node.setCustomRouteBlock('search.vue', {
-      params: { query: { id: 'uuid' } },
-    })
-
-    expect(collectUsedParamParserNames(tree)).toEqual(new Set(['uuid']))
-  })
-
-  it('deduplicates parsers referenced multiple times', () => {
+  it('collects registered parsers of path and query params once', () => {
     const tree = createRootTreeNode(DEFAULT_OPTIONS)
     tree.insert('users/[id=uuid]', 'users/[id=uuid].vue')
     tree.insert('teams/[id=uuid]', 'teams/[id=uuid].vue')
+    tree.insert('search', 'search.vue').setCustomRouteBlock('search.vue', {
+      params: { query: { slug: 'slug', $parsers: ['search'] } },
+    })
 
-    expect(collectUsedParamParserNames(tree)).toEqual(new Set(['uuid']))
+    expect(collectUsedParamParserNames(tree, paramParsers)).toEqual(
+      new Set(['uuid', 'slug', 'search'])
+    )
+  })
+
+  it('ignores native, unknown and wrong kind parsers', () => {
+    const tree = createRootTreeNode(DEFAULT_OPTIONS)
+    tree.insert('users/[id=int]', 'users/[id=int].vue')
+    tree.insert('posts/[id=nope]', 'posts/[id=nope].vue')
+    tree.insert('search', 'search.vue').setCustomRouteBlock('search.vue', {
+      params: { query: { q: 'search', $parsers: ['uuid'] } },
+    })
+
+    expect(collectUsedParamParserNames(tree, paramParsers).size).toBe(0)
   })
 })
 
@@ -1183,7 +1172,9 @@ describe('hash param parsers', () => {
         },
       ],
     ])
-    expect(collectUsedParamParserNames(tree)).toEqual(new Set(['section']))
+    expect(collectUsedParamParserNames(tree, parsers)).toEqual(
+      new Set(['section'])
+    )
     expect(generateParamsTypes(node.params, parsers)).toEqual(['Param_section'])
     expect(collectMissingParamParsers(tree, parsers)).toEqual([])
     expect(collectMissingParamParsers(tree, new Map())).toEqual([

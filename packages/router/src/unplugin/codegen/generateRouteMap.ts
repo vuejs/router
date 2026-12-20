@@ -45,18 +45,6 @@ ${node
   )
 }
 
-/**
- * Adds the params of query parsers to the type of the other params.
- */
-function withQueryParsersParams(paramsType: string, queryParsers: string[]) {
-  if (!queryParsers.length) return paramsType
-  return (
-    paramsType === 'Record<never, never>'
-      ? queryParsers
-      : [paramsType, ...queryParsers]
-  ).join(' & ')
-}
-
 export function generateRouteRecordInfo(
   node: TreeNodeNamed,
   paramParsers?: ParamParserRegistry
@@ -71,16 +59,20 @@ export function generateRouteRecordInfo(
     const queryParsers = node.queryParsers
       .filter(parser => getParserEntry(parser, paramParsers))
       .map(({ parser }) => getQueryParserTypeName(parser))
-    paramsTypes = [
-      withQueryParsersParams(
-        EXPERIMENTAL_generateRouteParams(params, types, true, paramParsers),
-        queryParsers.map(type => `_ExtractQueryParserParamsRaw<${type}>`)
-      ),
-      withQueryParsersParams(
-        EXPERIMENTAL_generateRouteParams(params, types, false, paramParsers),
-        queryParsers.map(type => `_ExtractQueryParserParams<${type}>`)
-      ),
-    ]
+    const generateParamsType = (isLoose: boolean) => {
+      const extract = isLoose
+        ? '_ExtractQueryParserParamsRaw'
+        : '_ExtractQueryParserParams'
+      const parts = queryParsers.map(type => `${extract}<${type}>`)
+      // the empty params type is only needed without query parsers
+      if (params.length || !parts.length) {
+        parts.unshift(
+          EXPERIMENTAL_generateRouteParams(params, types, isLoose, paramParsers)
+        )
+      }
+      return parts.join(' & ')
+    }
+    paramsTypes = [generateParamsType(true), generateParamsType(false)]
   } else {
     const pathParams = normalizeParamsForTypes(node, node.pathParams)
     paramsTypes = [
