@@ -14,6 +14,7 @@
 - Write at the right layer
 - Make them readable
 - No redundancy
+- In type tests, put `@ts-expect-error` on the line that has the error: split objects and arrays across lines to isolate it. Do not put it on the whole call, unless TypeScript reports the error on the whole argument (e.g. a missing property).
 
 ## Docs
 
