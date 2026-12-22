@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   mkdir,
@@ -12,7 +13,7 @@ import { dirname, join } from 'pathe'
 import { createRoutesContext } from './context'
 import type { EditableTreeNode } from './extendRoutes'
 import { resolveOptions } from '../options'
-import type { RoutesFolderOptionResolved } from '../options'
+import type { RoutesFolderOptionResolved, ServerContext } from '../options'
 import type * as RoutesFolderWatcherModule from './RoutesFolderWatcher'
 import type { HandlerContext } from './RoutesFolderWatcher'
 import { asRoutePath } from './utils'
@@ -46,6 +47,18 @@ vi.mock('./RoutesFolderWatcher', async importOriginal => ({
     close() {}
   },
 }))
+
+function createServerContext(
+  invalidatePage: ServerContext['invalidatePage'] = () => false
+): ServerContext {
+  return {
+    invalidate: () => false,
+    invalidatePage,
+    updateRoutes: async () => {},
+    reload: () => {},
+    watcher: Object.assign(new EventEmitter(), { add: () => {} }),
+  }
+}
 
 function page(definePageArg = '{ props: true }') {
   return `<script setup lang="ts">
@@ -91,15 +104,12 @@ describe('createRoutesContext', () => {
       ctx = createRoutesContext(
         resolveOptions({ root, dts: false, logs: false, watch: true })
       )
-      ctx.setServerContext({
-        invalidate: () => false,
-        invalidatePage: filePath => {
+      ctx.setServerContext(
+        createServerContext(filePath => {
           invalidated.push(filePath)
           return false
-        },
-        updateRoutes: async () => {},
-        reload: () => {},
-      })
+        })
+      )
       await ctx.scanPages()
     }
 
@@ -206,6 +216,7 @@ describe('createRoutesContext', () => {
       const ctx = createRoutesContext(
         resolveOptions({ root, dts: false, logs: false })
       )
+      ctx.setServerContext(createServerContext())
       await ctx.scanPages(true)
       ctx.stopWatcher()
 

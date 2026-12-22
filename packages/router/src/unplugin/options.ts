@@ -1,4 +1,5 @@
-import { isPackageExists as isPackageInstalled } from 'local-pkg'
+import { createRequire } from 'node:module'
+import { resolve as resolveNodePath } from 'node:path'
 import { getFileBasedRouteName, isArray } from './core/utils'
 import { diagnostics } from './diagnostics'
 import type { TreeNode } from './core/tree'
@@ -7,6 +8,28 @@ import type { EditableTreeNode } from './core/extendRoutes'
 import { type ParseSegmentOptions } from './core/treeNodeValue'
 import { type _Awaitable } from './utils'
 import type { UnpluginContextMeta } from 'unplugin'
+
+/**
+ * Checks if a package can be resolved from `root`.
+ *
+ * @internal
+ */
+export function isPackageInstalled(
+  name: string,
+  root = process.cwd()
+): boolean {
+  const req = createRequire(resolveNodePath(root, 'package.json'))
+  try {
+    req.resolve(`${name}/package.json`)
+    return true
+  } catch {}
+  try {
+    req.resolve(name)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Options for a routes folder.
@@ -264,7 +287,9 @@ export interface Options {
   resolver?: 'fixed' | 'dynamic'
 
   /**
-   * Whether to watch the files for changes.
+   * Whether to watch the files for changes. This uses the watcher of the Vite
+   * dev server, so the `server.watch` option of Vite applies: by default, files
+   * in `node_modules` are not watched.
    *
    * Defaults to `true` unless the `CI` environment variable is set.
    *
@@ -356,6 +381,26 @@ export const DEFAULT_OPTIONS = {
 } satisfies Options
 
 /**
+ * Minimal watcher interface compatible with Vite's `server.watcher`.
+ *
+ * @internal
+ */
+export interface FileWatcher {
+  on(
+    event: 'add' | 'change' | 'unlink',
+    listener: (filePath: string) => void
+  ): unknown
+  off(
+    event: 'add' | 'change' | 'unlink',
+    listener: (filePath: string) => void
+  ): unknown
+  add(path: string): unknown
+  getMaxListeners(): number
+  setMaxListeners(count: number): unknown
+  options?: { cwd?: string }
+}
+
+/**
  * Expected server context provided to hooks.
  *
  * @internal
@@ -386,6 +431,11 @@ export interface ServerContext {
    * Triggers a full page reload.
    */
   reload: () => void
+
+  /**
+   * Filesystem watcher of the dev server. Files are not watched without it.
+   */
+  watcher?: FileWatcher
 }
 
 function normalizeRoutesFolderOption(routesFolder: RoutesFolder) {

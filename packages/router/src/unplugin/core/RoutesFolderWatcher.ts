@@ -1,16 +1,61 @@
-import { type FSWatcher, watch as fsWatch } from 'chokidar'
 import picomatch from 'picomatch'
-import { resolve } from 'pathe'
+import path, { isAbsolute, relative, resolve } from 'pathe'
 import type {
+  FileWatcher,
   ResolvedOptions,
   RoutesFolderOption,
   RoutesFolderOptionResolved,
 } from '../options'
 import { _OverridableOption } from '../options'
 import { appendExtensionListToPattern, asRoutePath } from './utils'
-import path from 'pathe'
 
-// TODO: export an implementable interface to create a watcher and let users provide a different watcher than chokidar to improve performance on windows
+export type FolderWatchEvent = 'add' | 'change' | 'unlink'
+
+export interface FolderWatcherHandle {
+  on(event: FolderWatchEvent, listener: (filePath: string) => void): this
+  close(): void
+}
+
+function isOutsideRoot(rel: string): boolean {
+  return rel === '..' || rel.startsWith('../') || isAbsolute(rel)
+}
+
+/**
+ * Reports the events of `watcher` for the files in `dir` that match, with
+ * paths relative to `dir`.
+ */
+export function createFolderWatcher(
+  dir: string,
+  isMatch: (relativePath: string) => boolean,
+  watcher: FileWatcher
+): FolderWatcherHandle {
+  const rootDir = resolve(dir)
+  const cwd = watcher.options?.cwd ?? ''
+  const cleanups: Array<() => void> = []
+
+  watcher.add(rootDir)
+
+  return {
+    on(event, listener) {
+      const wrapped = (filePath: string) => {
+        const rel = relative(rootDir, resolve(cwd, filePath))
+        if (rel && !isOutsideRoot(rel) && isMatch(rel)) listener(rel)
+      }
+      // the watcher is shared: each folder adds its own listeners
+      watcher.setMaxListeners(watcher.getMaxListeners() + 1)
+      watcher.on(event, wrapped)
+      cleanups.push(() => {
+        watcher.off(event, wrapped)
+        watcher.setMaxListeners(watcher.getMaxListeners() - 1)
+      })
+      return this
+    },
+    close() {
+      for (const cleanup of cleanups) cleanup()
+      cleanups.length = 0
+    },
+  }
+}
 
 export class RoutesFolderWatcher {
   src: string
@@ -19,50 +64,27 @@ export class RoutesFolderWatcher {
   filePatterns: string[]
   exclude: string[]
 
-  watcher: FSWatcher
+  watcher: FolderWatcherHandle
 
-  constructor(folderOptions: RoutesFolderOptionResolved) {
+  constructor(folderOptions: RoutesFolderOptionResolved, watcher: FileWatcher) {
     this.src = folderOptions.src
     this.path = folderOptions.path
     this.exclude = folderOptions.exclude
     this.extensions = folderOptions.extensions
-    // the pattern includes the extenions, so we leverage picomatch check
+    // the pattern includes the extensions, so we leverage picomatch check
     this.filePatterns = folderOptions.pattern
 
     const isMatch = picomatch(this.filePatterns, {
-      ignore: this.exclude,
-      // it seems like cwd isn't used by picomatch
-      // so we need to use path.relative to get the relative path
-      // cwd: this.src,
+      ignore: this.exclude.map(f =>
+        f.startsWith('**') ? f : relative(this.src, f)
+      ),
     })
 
-    this.watcher = fsWatch('.', {
-      cwd: this.src,
-      ignoreInitial: true,
-      ignorePermissionErrors: true,
-      // usePolling: !!process.env.CI,
-      // interval: process.env.CI ? 100 : undefined,
-      awaitWriteFinish: !!process.env.CI,
-      ignored: (filePath, stats) => {
-        // let folders pass, they are ignored by the glob pattern
-        if (!stats || stats.isDirectory()) {
-          return false
-        }
-
-        return !isMatch(path.relative(this.src, filePath))
-      },
-
-      // TODO: allow user options
-    })
+    this.watcher = createFolderWatcher(this.src, isMatch, watcher)
   }
 
-  on(
-    event: 'add' | 'change' | 'unlink' | 'unlinkDir',
-    handler: (context: HandlerContext) => void
-  ) {
+  on(event: FolderWatchEvent, handler: (context: HandlerContext) => void) {
     this.watcher.on(event, (filePath: string) => {
-      // console.log('📦 Event', event, filePath)
-
       // ensure consistent absolute path for Windows and Unix
       filePath = resolve(this.src, filePath)
 
