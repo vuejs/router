@@ -52,6 +52,7 @@ VueRouter({
   trailingSlash: 'never',
 
   // watch the routes folders for changes during dev
+  // uses the watcher of Vite: it ignores `node_modules` by default
   // disabled by default when the `CI` env variable is set
   watch: !process.env.CI,
 

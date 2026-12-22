@@ -1,109 +1,86 @@
-import {
-  describe,
-  expect,
-  it,
-  vi,
-  beforeAll,
-  type Mock,
-  afterAll,
-} from 'vitest'
-import type { HandlerContext } from './RoutesFolderWatcher'
+import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
+import type { FolderWatchEvent, HandlerContext } from './RoutesFolderWatcher'
 import {
   RoutesFolderWatcher,
   resolveFolderOptions,
 } from './RoutesFolderWatcher'
 import type { RoutesFolderOption } from '../options'
 import { resolveOptions } from '../options'
-import pathe from 'pathe'
-import fs from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { type FSWatcher } from 'chokidar'
+import { join, resolve } from 'pathe'
 
-const FIXTURES_ROOT = pathe.resolve(
-  pathe.join(tmpdir(), 'vue-router-' + Date.now())
-)
+const root = resolve('/project')
+const pagesDir = join(root, 'src/pages')
 
-const TEST_TIMEOUT = 4000
+function createWatcher(folder: Partial<RoutesFolderOption> = {}) {
+  const serverWatcher = Object.assign(new EventEmitter(), { add: vi.fn() })
+  const watcher = new RoutesFolderWatcher(
+    resolveFolderOptions(resolveOptions({ root }), {
+      src: 'src/pages',
+      ...folder,
+    }),
+    serverWatcher
+  )
+  return { watcher, serverWatcher }
+}
 
 describe('RoutesFolderWatcher', () => {
-  beforeAll(async () => {
-    await fs.mkdir(FIXTURES_ROOT, { recursive: true })
+  it('adds the folder to the server watcher', () => {
+    const { serverWatcher } = createWatcher()
+    expect(serverWatcher.add).toHaveBeenCalledWith(pagesDir)
   })
 
-  // keep track of all watchers to close them after the tests
-  let watcherList: RoutesFolderWatcher[] = []
-  let testId = 0
-  async function createWatcher(routesFolderOptions: RoutesFolderOption) {
-    const rootDir = pathe.join(FIXTURES_ROOT, `test-${testId++}`)
-    const srcDir = pathe.join(rootDir, routesFolderOptions.src)
-    const options = resolveFolderOptions(
-      resolveOptions({ root: rootDir, watch: false }),
-      routesFolderOptions
+  it.each<FolderWatchEvent>(['add', 'change', 'unlink'])(
+    'reports %s events of pages',
+    event => {
+      const { watcher, serverWatcher } = createWatcher()
+      const handler = vi.fn<(ctx: HandlerContext) => void>()
+      watcher.on(event, handler)
+
+      const filePath = join(pagesDir, 'users/[id].vue')
+      serverWatcher.emit(event, filePath)
+      expect(handler).toHaveBeenCalledExactlyOnceWith({
+        filePath,
+        routePath: 'users/[id]',
+      })
+    }
+  )
+
+  it('ignores files that are not pages of the folder', () => {
+    const { watcher, serverWatcher } = createWatcher({
+      exclude: ['**/ignored/**', join(pagesDir, 'skip.vue')],
+    })
+    const handler = vi.fn<(ctx: HandlerContext) => void>()
+    watcher.on('add', handler)
+
+    serverWatcher.emit('add', join(root, 'src/outside.vue'))
+    serverWatcher.emit('add', join(root, 'src/pages-other/index.vue'))
+    serverWatcher.emit('add', join(pagesDir, 'notes.txt'))
+    serverWatcher.emit('add', join(pagesDir, 'ignored/index.vue'))
+    serverWatcher.emit('add', join(pagesDir, 'skip.vue'))
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('reports files whose names start with two dots', () => {
+    const { watcher, serverWatcher } = createWatcher({ filePatterns: '**/.*' })
+    const handler = vi.fn<(ctx: HandlerContext) => void>()
+    watcher.on('add', handler)
+
+    const filePath = join(pagesDir, '..profile.vue')
+    serverWatcher.emit('add', filePath)
+    expect(handler).toHaveBeenCalledWith({ filePath, routePath: '..profile' })
+  })
+
+  it('raises the listener limit of the server watcher until it closes', () => {
+    const { watcher, serverWatcher } = createWatcher()
+    const limit = serverWatcher.getMaxListeners()
+    for (let i = 0; i <= limit; i++) watcher.on('add', () => {})
+    expect(serverWatcher.getMaxListeners()).toBeGreaterThanOrEqual(
+      serverWatcher.listenerCount('add')
     )
 
-    await fs.mkdir(srcDir, { recursive: true })
-
-    const watcher = new RoutesFolderWatcher(options)
-    await waitForWatcher(watcher.watcher)
-    watcherList.push(watcher)
-
-    return { watcher, options, rootDir, srcDir }
-  }
-
-  afterAll(async () => {
-    await Promise.all(watcherList.map(watcher => watcher.close()))
-    watcherList = []
-  })
-
-  function waitForSpy(...spies: Mock[]) {
-    if (spies.length < 1) {
-      throw new Error('No spies provided')
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      const checkInterval = setInterval(() => {
-        if (spies.every(spy => spy.mock.calls.length > 0)) {
-          clearInterval(checkInterval)
-          clearTimeout(checkTimeout)
-          resolve()
-        }
-      }, 20)
-      const checkTimeout = setTimeout(() => {
-        clearInterval(checkInterval)
-        clearTimeout(checkTimeout)
-        reject(new Error('Spy was not called'))
-      }, TEST_TIMEOUT)
-    })
-  }
-
-  function waitForWatcher(watcher: FSWatcher) {
-    return new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('timeout'))
-      }, TEST_TIMEOUT)
-      watcher.on('error', (...args) => {
-        clearTimeout(timeout)
-        reject(...args)
-      })
-      watcher.on('ready', (...args) => {
-        clearTimeout(timeout)
-        resolve(...args)
-      })
-    })
-  }
-
-  it('triggers when new pages are added', async () => {
-    const { watcher, srcDir } = await createWatcher({ src: 'src/pages' })
-
-    const add = vi.fn<(ctx: HandlerContext) => void>()
-    // chokidar triggers change and/or add ???
-    watcher.on('add', add)
-    watcher.on('change', add)
-
-    expect(add).toHaveBeenCalledTimes(0)
-
-    await fs.writeFile(pathe.join(srcDir, 'a.vue'), '', 'utf-8')
-
-    await waitForSpy(add)
+    watcher.close()
+    expect(serverWatcher.listenerCount('add')).toBe(0)
+    expect(serverWatcher.getMaxListeners()).toBe(limit)
   })
 })

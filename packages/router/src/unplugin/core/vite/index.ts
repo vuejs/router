@@ -56,5 +56,7 @@ export function createViteContext(server: ViteDevServer): ServerContext {
     invalidatePage,
     updateRoutes,
     reload,
+    // `null` disables watching
+    watcher: server.config.server.watch === null ? undefined : server.watcher,
   }
 }
