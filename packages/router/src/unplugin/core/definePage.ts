@@ -1,14 +1,11 @@
 import {
-  generateTransform,
-  isCallOf,
-  parseSFC,
   MagicString,
-  checkInvalidScopeReference,
-  babelParse,
-  getLang,
-} from '@vue-macros/common'
+  extractIdentifiers,
+  parse as parseSFC,
+  walk,
+  walkIdentifiers,
+} from '@vue/compiler-sfc'
 import type { Thenable, TransformResult } from 'unplugin'
-import type { SourceMap } from 'magic-string'
 import type {
   CallExpression,
   Node,
@@ -17,10 +14,15 @@ import type {
   Program,
   Statement,
 } from '@babel/types'
-import { walkAST } from 'ast-walker-scope'
 import { diagnostics } from '../diagnostics'
-import type { ParsedStaticImport } from 'mlly'
-import { findStaticImports, parseStaticImport } from 'mlly'
+import { toStringLiteral } from '../utils'
+import {
+  extractStaticImports,
+  getLang,
+  isCallOf,
+  parseCode,
+  type StaticImport,
+} from './ast'
 import type {
   CustomRouteBlock,
   CustomRouteBlockPathParamOptions,
@@ -164,31 +166,40 @@ function extractStaticMeta(prop: ObjectProperty) {
 function getCodeAst(code: string, id: string) {
   let offset = 0
   let ast: Program | undefined
+  let extraScriptAst: Program | undefined
   const lang = getLang(id.split(MACRO_DEFINE_PAGE_QUERY)[0]!)
   if (lang === 'vue') {
-    const sfc = parseSFC(code, id)
-    if (sfc.scriptSetup) {
-      ast = sfc.getSetupAst()
-      offset = sfc.scriptSetup.loc.start.offset
-    } else if (sfc.script) {
-      ast = sfc.getScriptAst()
-      offset = sfc.script.loc.start.offset
+    const { descriptor } = parseSFC(code, { filename: id })
+    if (descriptor.scriptSetup) {
+      ast = parseCode(
+        descriptor.scriptSetup.content,
+        descriptor.scriptSetup.lang
+      )
+      offset = descriptor.scriptSetup.loc.start.offset
+      if (descriptor.script) {
+        extraScriptAst = parseCode(
+          descriptor.script.content,
+          descriptor.script.lang
+        )
+      }
+    } else if (descriptor.script) {
+      ast = parseCode(descriptor.script.content, descriptor.script.lang)
+      offset = descriptor.script.loc.start.offset
     }
   } else if (/[jt]sx?$/.test(lang)) {
-    ast = babelParse(code, lang)
+    ast = parseCode(code, lang)
   }
 
-  const definePageNodes: CallExpression[] = (ast?.body || [])
-    .map(node => {
-      const definePageCallNode =
-        node.type === 'ExpressionStatement' ? node.expression : node
-      return isCallOf(definePageCallNode, MACRO_DEFINE_PAGE)
-        ? definePageCallNode
-        : null
-    })
-    .filter(node => !!node)
+  const definePageNodes: CallExpression[] = []
+  for (const node of ast?.body || []) {
+    const definePageCallNode =
+      node.type === 'ExpressionStatement' ? node.expression : node
+    if (isCallOf(definePageCallNode, MACRO_DEFINE_PAGE)) {
+      definePageNodes.push(definePageCallNode)
+    }
+  }
 
-  return { ast, offset, definePageNodes }
+  return { ast, extraScriptAst, offset, definePageNodes }
 }
 
 /**
@@ -253,12 +264,14 @@ export function definePageTransform({
   }
 
   let ast: Program | undefined
+  let extraScriptAst: Program | undefined
   let offset: number
   let definePageNodes: CallExpression[]
 
   try {
     const result = getCodeAst(code, id)
     ast = result.ast
+    extraScriptAst = result.extraScriptAst
     offset = result.offset
     definePageNodes = result.definePageNodes
   } catch (error) {
@@ -294,7 +307,7 @@ export function definePageTransform({
     )
   }
 
-  const scriptBindings = ast.body ? getIdentifiers(ast.body) : []
+  const scriptBindings = ast.body ? getIdentifiers(ast.body) : new Set<string>()
 
   // this will throw if a property from the script setup is used in definePage
   try {
@@ -363,62 +376,15 @@ export function definePageTransform({
     }
   }
 
-  // find all static imports and filter out the ones that are not used
-  const staticImports = findStaticImports(code)
+  const staticImports = [
+    ...(extraScriptAst ? extractStaticImports(extraScriptAst) : []),
+    ...extractStaticImports(ast),
+  ]
 
-  const usedIds = new Set<string>()
-  const localIds = new Set<string>()
-
-  walkAST(routeRecord, {
-    enter(node) {
-      if (strippedProps.has(node)) {
-        this.skip()
-        // skip literal keys from object properties
-      } else if (
-        this.parent?.type === 'ObjectProperty' &&
-        this.parent.key === node &&
-        // still track computed keys [a + b]: 1
-        !this.parent.computed &&
-        node.type === 'Identifier'
-      ) {
-        this.skip()
-      } else if (
-        // filter out things like 'log' in console.log
-        this.parent?.type === 'MemberExpression' &&
-        this.parent.property === node &&
-        !this.parent.computed &&
-        node.type === 'Identifier'
-      ) {
-        this.skip()
-        // types are stripped off so we can skip them
-      } else if (node.type === 'TSTypeAnnotation') {
-        this.skip()
-        // track everything else
-      } else if (node.type === 'Identifier' && !localIds.has(node.name)) {
-        usedIds.add(node.name)
-        // track local ids that could shadow an import
-      } else if ('scopeIds' in node && node.scopeIds instanceof Set) {
-        // avoid adding them to the usedIds list
-        for (const id of node.scopeIds as Set<string>) {
-          localIds.add(id)
-        }
-      }
-    },
-    leave(node) {
-      if ('scopeIds' in node && node.scopeIds instanceof Set) {
-        // clear out local ids
-        for (const id of node.scopeIds as Set<string>) {
-          localIds.delete(id)
-        }
-      }
-    },
-  })
+  const usedIds = collectUsedIdentifiers(routeRecord, strippedProps)
 
   for (const imp of staticImports) {
-    const importCode = generateFilteredImportStatement(
-      parseStaticImport(imp),
-      usedIds
-    )
+    const importCode = generateFilteredImportStatement(imp, usedIds)
     if (importCode) {
       s.prepend(importCode + '\n')
     }
@@ -471,6 +437,20 @@ export function transformPageComponent(
 }
 
 /**
+ * Sourcemap returned by {@link transformPageComponent}.
+ */
+export interface TransformSourceMap {
+  version: number
+  file: string
+  sources: string[]
+  sourcesContent?: string[]
+  names: string[]
+  mappings: string
+  toString(): string
+  toUrl(): string
+}
+
+/**
  * Result of {@link transformPageComponent}.
  */
 export interface TransformPageComponentResult {
@@ -478,7 +458,7 @@ export interface TransformPageComponentResult {
   /**
    * Sourcemap of the transform. `null` with `sourcemap: false`.
    */
-  map: SourceMap | null
+  map: TransformSourceMap | null
 }
 
 function stripDefinePage(
@@ -520,19 +500,22 @@ function stripDefinePage(
   return s.hasChanged() ? toTransformResult(s, id, sourcemap) : undefined
 }
 
-/**
- * Same as `generateTransform()` but skips the sourcemap when it's not needed
- * (e.g. a build without `build.sourcemap`).
- */
 function toTransformResult(
   s: MagicString,
   id: string,
   sourcemap: boolean
 ): TransformPageComponentResult {
-  // `s` always changed: `generateTransform()` returns a result
-  return sourcemap
-    ? generateTransform(s, id)!
-    : { code: s.toString(), map: null }
+  if (!sourcemap) return { code: s.toString(), map: null }
+  return {
+    code: s.toString(),
+    get map() {
+      return s.generateMap({
+        source: id,
+        includeContent: true,
+        hires: 'boundary',
+      })
+    },
+  }
 }
 
 /**
@@ -551,15 +534,14 @@ function declareRouteProps(
   offset: number,
   propNames: string[]
 ) {
-  walkAST(ast, {
-    enter(node) {
+  walk(ast, {
+    enter(node: Node) {
       if (!isCallOf(node, 'defineProps') || node.arguments.length) return
       this.skip()
 
-      // babel 7 uses `typeParameters`
       const typeArg = (
-        node.typeArguments ??
-        (node as { typeParameters?: typeof node.typeArguments }).typeParameters
+        node.typeParameters ??
+        (node as { typeArguments?: typeof node.typeParameters }).typeArguments
       )?.params[0]
       if (typeArg) {
         // `?:` keeps the optionality and runtime types of the props declared
@@ -982,48 +964,141 @@ export function extractRouteAlias(
   return undefined
 }
 
-const getIdentifiers = (stmts: Statement[]) => {
-  let ids: string[] = []
-  walkAST(
-    {
-      type: 'Program',
-      body: stmts,
-      directives: [],
-      sourceType: 'module',
-    },
-    {
-      enter(node) {
-        if (node.type === 'BlockStatement') {
-          this.skip()
-        }
-      },
-      leave(node) {
-        if (node.type !== 'Program') return
-        ids = Object.keys(this.scope)
-      },
+function checkInvalidScopeReference(
+  node: Node | undefined,
+  method: string,
+  setupBindings: Set<string>
+) {
+  if (!node || !setupBindings.size) return
+  walkIdentifiers(node, id => {
+    if (setupBindings.has(id.name)) {
+      throw new SyntaxError(
+        `\`${method}()\` in <script setup> cannot reference locally declared variables (${id.name}) because it will be hoisted outside of the setup() function.`
+      )
     }
-  )
-
-  return ids
+  })
 }
 
 /**
- * Generate a filtere import statement based on a set of identifiers that should be kept.
- *
- * @param parsedImports - parsed imports with mlly
- * @param usedIds - set of used identifiers
- * @returns `null` if no import statement should be generated, otherwise the import statement as a string without a newline
+ * Collects the names a node references at runtime, ignoring `excluded` nodes.
  */
+function collectUsedIdentifiers(root: Node, excluded: Set<Node>): Set<string> {
+  const usedIds = new Set<string>()
+  const collect = (node: Node) =>
+    walkIdentifiers(node, id => {
+      // `parentStack` is unreliable after a TypeScript type, so compare ranges
+      for (const { start, end } of excluded) {
+        if (id.start! >= start! && id.end! <= end!) return
+      }
+      usedIds.add(id.name)
+    })
+
+  collect(root)
+
+  // `walkIdentifiers()` skips JSX tags and the runtime code in these TS nodes
+  walk(root, {
+    enter(node: Node, parent: Node | null) {
+      if (excluded.has(node)) {
+        this.skip()
+      } else if (node.type === 'JSXIdentifier') {
+        if (
+          parent?.type === 'JSXOpeningElement' ||
+          (parent?.type === 'JSXMemberExpression' && parent.object === node)
+        ) {
+          usedIds.add(node.name)
+        }
+      } else if (
+        node.type === 'TSParameterProperty' &&
+        node.parameter.type === 'AssignmentPattern'
+      ) {
+        collect(node.parameter.right)
+      } else if (node.type === 'TSEnumMember' && node.initializer) {
+        collect(node.initializer)
+      }
+    },
+  })
+
+  return usedIds
+}
+
+const SCOPE_BOUNDARY_TYPES = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'ObjectMethod',
+  'ClassMethod',
+  'ClassPrivateMethod',
+  'ClassDeclaration',
+  'ClassExpression',
+  'StaticBlock',
+])
+
+function getIdentifiers(stmts: Statement[]): Set<string> {
+  const ids = new Set<string>()
+  const addPattern = (node: Node) => {
+    for (const id of extractIdentifiers(node)) {
+      ids.add(id.name)
+    }
+  }
+
+  for (const stmt of stmts) {
+    const node =
+      stmt.type === 'ExportDefaultDeclaration' ||
+      (stmt.type === 'ExportNamedDeclaration' && stmt.declaration)
+        ? stmt.declaration!
+        : stmt
+    if (node.type === 'VariableDeclaration') {
+      if (node.declare) continue
+      for (const decl of node.declarations) addPattern(decl.id)
+    } else if (
+      node.type === 'FunctionDeclaration' ||
+      node.type === 'ClassDeclaration'
+    ) {
+      if (node.declare || !node.id) continue
+      ids.add(node.id.name)
+    } else if (node.type === 'TSEnumDeclaration') {
+      if (node.declare) continue
+      ids.add(node.id.name)
+    } else if (
+      node.type === 'TSModuleDeclaration' &&
+      !node.declare &&
+      node.id.type === 'Identifier'
+    ) {
+      ids.add(node.id.name)
+    } else {
+      walk(node, {
+        enter(child: Node) {
+          if (SCOPE_BOUNDARY_TYPES.has(child.type)) {
+            this.skip()
+            return
+          }
+          if (
+            child.type === 'VariableDeclaration' &&
+            child.kind === 'var' &&
+            !child.declare
+          ) {
+            for (const decl of child.declarations) addPattern(decl.id)
+          }
+        },
+      })
+    }
+  }
+  return ids
+}
+
 function generateFilteredImportStatement(
-  parsedImports: ParsedStaticImport,
+  parsedImports: StaticImport,
   usedIds: Set<string>
 ) {
-  if (!parsedImports || usedIds.size < 1) return null
+  if (usedIds.size < 1) return null
 
   const { namedImports, defaultImport, namespacedImport } = parsedImports
+  const specifier = toStringLiteral(parsedImports.specifier)
 
   if (namespacedImport && usedIds.has(namespacedImport)) {
-    return `import * as ${namespacedImport} from '${parsedImports.specifier}'`
+    const defaultBinding =
+      defaultImport && usedIds.has(defaultImport) ? `${defaultImport}, ` : ''
+    return `import ${defaultBinding}* as ${namespacedImport} from ${specifier}`
   }
 
   let importListCode = ''
@@ -1032,14 +1107,14 @@ function generateFilteredImportStatement(
   }
 
   let namedImportListCode = ''
-  for (const importName in namedImports) {
-    const localName = namedImports[importName]
-    if (usedIds.has(localName)) {
-      // add comma if we have more than one named import
+  for (const { imported, local, isStringLiteral } of namedImports) {
+    if (usedIds.has(local)) {
       namedImportListCode += namedImportListCode ? `, ` : ''
-
-      namedImportListCode +=
-        importName === localName ? importName : `${importName} as ${localName}`
+      namedImportListCode += isStringLiteral
+        ? `${JSON.stringify(imported)} as ${local}`
+        : imported === local
+          ? imported
+          : `${imported} as ${local}`
     }
   }
 
@@ -1048,5 +1123,5 @@ function generateFilteredImportStatement(
 
   if (!importListCode) return null
 
-  return `import ${importListCode} from '${parsedImports.specifier}'`
+  return `import ${importListCode} from ${specifier}`
 }

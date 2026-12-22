@@ -12,6 +12,7 @@ export function getRouteBlock(
   content: string,
   options: ResolvedOptions
 ) {
+  if (!content.includes('<route')) return
   const parsedSFC = parseSFC(content, { pad: 'space' }).descriptor
   const blockStr = parsedSFC?.customBlocks.find(b => b.type === 'route')
 

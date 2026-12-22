@@ -194,6 +194,132 @@ definePage({
       expect(result).toHaveProperty('code')
       expect(result?.code).toMatchSnapshot()
     })
+
+    it('keeps imports from normal <script> when definePage is in <script setup>', async () => {
+      const result = (await definePageTransform({
+        code: vue`
+<script lang="ts">
+import { fromScript } from './script-lib'
+</script>
+<script setup lang="ts">
+import { fromSetup } from './setup-lib'
+import type { OnlyType } from './types'
+definePage({
+  meta: {
+    a: fromScript,
+    b: fromSetup,
+  },
+  beforeEnter(fromSetup: OnlyType) {
+    return !!fromSetup
+  },
+})
+</script>
+`,
+        id: 'src/pages/dual-script.vue?definePage&vue&lang.ts',
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import {fromScript} from './script-lib'`)
+      expect(result.code).toContain(`import {fromSetup} from './setup-lib'`)
+      expect(result.code).not.toContain('./types')
+    })
+
+    it('omits imported identifiers that are only shadowed by local parameters', async () => {
+      const result = (await definePageTransform({
+        code: vue`
+<script setup lang="ts">
+import { to, realGuard } from './guards'
+definePage({
+  beforeEnter(to) {
+    return realGuard(to)
+  },
+})
+</script>
+`,
+        id: 'src/pages/shadowed.vue?definePage&vue&lang.ts',
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import {realGuard} from './guards'`)
+      expect(result.code).not.toContain('import {to')
+    })
+
+    it.each([
+      [
+        'after extracted properties with type annotations',
+        `{
+  params: { query: { tags: { default: (): string[] => [] as string[] } } },
+  beforeEnter: used,
+}`,
+      ],
+      [
+        'in constructor parameter properties',
+        `{ beforeEnter() { class A { constructor(public a = used()) {} } return !!new A().a } }`,
+      ],
+      [
+        'in enum initializers',
+        `{ beforeEnter() { enum E { A = used() } return !!E.A } }`,
+      ],
+      ['as a JSX tag', `{ meta: { icon: () => <used /> } }`],
+      ['as a JSX namespace', `{ meta: { icon: () => <used.Icon /> } }`],
+    ])('keeps imports used %s', async (_, record) => {
+      const result = (await definePageTransform({
+        code: `<script setup lang="tsx">
+import { used, unused } from './lib'
+definePage(${record})
+</script>`,
+        id: 'src/pages/used-import.vue?definePage&vue&lang.tsx',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import {used} from './lib'`)
+    })
+
+    it('omits imports only used in extracted properties, attributes and member names', async () => {
+      const result = (await definePageTransform({
+        code: `<script setup lang="tsx">
+import Used, { parse, title, Icon } from './lib'
+definePage({
+  params: { query: { tags: { default: () => parse(<Icon />) } } },
+  meta: { icon: () => <Used.Icon title="a" /> },
+})
+</script>`,
+        id: 'src/pages/unused-import.vue?definePage&vue&lang.tsx',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import Used from './lib'`)
+    })
+
+    it('keeps both bindings of a default plus namespace import', async () => {
+      const result = (await definePageTransform({
+        code: vue`
+<script setup>
+import defaults, * as config from './config'
+definePage({ meta: { defaults, value: config.value } })
+</script>
+`,
+        id: 'src/pages/default-namespace.vue?definePage&vue&lang.ts',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(
+        `import defaults, * as config from './config'`
+      )
+    })
+
+    it('escapes quotes in preserved import specifiers', async () => {
+      const result = (await definePageTransform({
+        code: `<script setup>
+import * as ns from "./it's"
+import { x } from "./a'b"
+definePage({ meta: { a: ns.value, x } })
+</script>`,
+        id: 'src/pages/quoted-specifier.vue?definePage&vue&lang.ts',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import * as ns from './it\\'s'`)
+      expect(result.code).toContain(`import {x} from './a\\'b'`)
+    })
   })
 
   it('works with jsx', async () => {
@@ -340,6 +466,83 @@ definePage({
     expect(
       '`definePage()` in <script setup> cannot reference locally declared variables'
     ).toHaveBeenWarned()
+  })
+
+  it('rejects function-scoped var declarations inside control flow but allows vars inside nested functions', async () => {
+    for (const stmt of [
+      'for (var i = 0; i < 1; i++) {}',
+      'if (true) { var i = 1 }',
+    ]) {
+      const result = await definePageTransform({
+        code: `<script setup>\n${stmt}\ndefinePage({ meta: { value: i } })\n</script>`,
+        id: 'src/pages/var-scope.vue?definePage&vue',
+        sourcemap: false,
+      })
+      expect(result).toBe('export default {}')
+      expect(
+        '`definePage()` in <script setup> cannot reference locally declared variables (i)'
+      ).toHaveBeenWarned()
+    }
+
+    const ok = (await definePageTransform({
+      code: `<script setup>
+import { value } from './lib'
+if (true) {
+  const fn = () => {
+    var value = 1
+    return value
+  }
+  fn()
+}
+definePage({
+  meta: { value },
+  beforeEnter() {
+    var local = 1
+    return !!local
+  },
+})
+</script>`,
+      id: 'src/pages/var-nested.vue?definePage&vue',
+      sourcemap: false,
+    })) as Exclude<TransformResult, string>
+
+    expect(ok.code).toContain(`import {value} from './lib'`)
+    expect(ok.code).toContain('beforeEnter()')
+  })
+
+  it('rejects references to local TypeScript namespaces in definePage', async () => {
+    const result = await definePageTransform({
+      code: `<script setup lang="ts">
+namespace Cfg {
+  export const value = 1
+}
+definePage({ meta: { value: Cfg.value } })
+</script>`,
+      id: 'src/pages/namespace-scope.vue?definePage&vue&lang.ts',
+      sourcemap: false,
+    })
+
+    expect(result).toBe('export default {}')
+    expect(
+      '`definePage()` in <script setup> cannot reference locally declared variables (Cfg)'
+    ).toHaveBeenWarned()
+  })
+
+  it('rejects references to default-exported named functions and classes', async () => {
+    for (const decl of [
+      'export default function Page() { return null }',
+      'export default class Page {}',
+    ]) {
+      const result = await definePageTransform({
+        code: `<script lang="ts">\n${decl}\ndefinePage({ beforeEnter: () => !!Page })\n</script>`,
+        id: 'src/pages/default-export.vue?definePage&vue&lang.ts',
+        sourcemap: false,
+      })
+      expect(result).toBe('export default {}')
+      expect(
+        'cannot reference locally declared variables (Page)'
+      ).toHaveBeenWarned()
+    }
   })
 
   describe('routeProps option', () => {
