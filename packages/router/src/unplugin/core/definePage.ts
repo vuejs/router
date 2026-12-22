@@ -381,12 +381,7 @@ export function definePageTransform({
     ...extractStaticImports(ast),
   ]
 
-  const usedIds = new Set<string>()
-  walkIdentifiers(routeRecord, (idNode, _parent, parentStack) => {
-    if (!parentStack.some(p => strippedProps.has(p))) {
-      usedIds.add(idNode.name)
-    }
-  })
+  const usedIds = collectUsedIdentifiers(routeRecord, strippedProps)
 
   for (const imp of staticImports) {
     const importCode = generateFilteredImportStatement(imp, usedIds)
@@ -982,6 +977,48 @@ function checkInvalidScopeReference(
       )
     }
   })
+}
+
+/**
+ * Collects the names a node references at runtime, ignoring `excluded` nodes.
+ */
+function collectUsedIdentifiers(root: Node, excluded: Set<Node>): Set<string> {
+  const usedIds = new Set<string>()
+  const collect = (node: Node) =>
+    walkIdentifiers(node, id => {
+      // `parentStack` is unreliable after a TypeScript type, so compare ranges
+      for (const { start, end } of excluded) {
+        if (id.start! >= start! && id.end! <= end!) return
+      }
+      usedIds.add(id.name)
+    })
+
+  collect(root)
+
+  // `walkIdentifiers()` skips JSX tags and the runtime code in these TS nodes
+  walk(root, {
+    enter(node: Node, parent: Node | null) {
+      if (excluded.has(node)) {
+        this.skip()
+      } else if (node.type === 'JSXIdentifier') {
+        if (
+          parent?.type === 'JSXOpeningElement' ||
+          (parent?.type === 'JSXMemberExpression' && parent.object === node)
+        ) {
+          usedIds.add(node.name)
+        }
+      } else if (
+        node.type === 'TSParameterProperty' &&
+        node.parameter.type === 'AssignmentPattern'
+      ) {
+        collect(node.parameter.right)
+      } else if (node.type === 'TSEnumMember' && node.initializer) {
+        collect(node.initializer)
+      }
+    },
+  })
+
+  return usedIds
 }
 
 const SCOPE_BOUNDARY_TYPES = new Set([

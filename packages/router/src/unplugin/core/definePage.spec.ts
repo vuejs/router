@@ -242,6 +242,53 @@ definePage({
       expect(result.code).not.toContain('import {to')
     })
 
+    it.each([
+      [
+        'after extracted properties with type annotations',
+        `{
+  params: { query: { tags: { default: (): string[] => [] as string[] } } },
+  beforeEnter: used,
+}`,
+      ],
+      [
+        'in constructor parameter properties',
+        `{ beforeEnter() { class A { constructor(public a = used()) {} } return !!new A().a } }`,
+      ],
+      [
+        'in enum initializers',
+        `{ beforeEnter() { enum E { A = used() } return !!E.A } }`,
+      ],
+      ['as a JSX tag', `{ meta: { icon: () => <used /> } }`],
+      ['as a JSX namespace', `{ meta: { icon: () => <used.Icon /> } }`],
+    ])('keeps imports used %s', async (_, record) => {
+      const result = (await definePageTransform({
+        code: `<script setup lang="tsx">
+import { used, unused } from './lib'
+definePage(${record})
+</script>`,
+        id: 'src/pages/used-import.vue?definePage&vue&lang.tsx',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import {used} from './lib'`)
+    })
+
+    it('omits imports only used in extracted properties, attributes and member names', async () => {
+      const result = (await definePageTransform({
+        code: `<script setup lang="tsx">
+import Used, { parse, title, Icon } from './lib'
+definePage({
+  params: { query: { tags: { default: () => parse(<Icon />) } } },
+  meta: { icon: () => <Used.Icon title="a" /> },
+})
+</script>`,
+        id: 'src/pages/unused-import.vue?definePage&vue&lang.tsx',
+        sourcemap: false,
+      })) as Exclude<TransformResult, string>
+
+      expect(result.code).toContain(`import Used from './lib'`)
+    })
+
     it('keeps both bindings of a default plus namespace import', async () => {
       const result = (await definePageTransform({
         code: vue`
