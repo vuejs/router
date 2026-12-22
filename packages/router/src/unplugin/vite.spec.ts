@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'pathe'
 import { createServer, type ServerOptions, type ViteDevServer } from 'vite'
@@ -47,11 +54,14 @@ describe('vite plugin', () => {
     return typeof result === 'string' ? result : result?.code
   }
 
-  function writePage(path: string) {
-    return writeFile(
-      join(root, 'src/pages/about.js'),
+  // atomic: chokidar can drop the event of the content after a truncate
+  async function writePage(path: string) {
+    const tempFile = join(root, 'about.tmp')
+    await writeFile(
+      tempFile,
       `definePage({ path: '${path}' }); export default {}\n`
     )
+    await rename(tempFile, join(root, 'src/pages/about.js'))
   }
 
   it.each([
@@ -60,11 +70,16 @@ describe('vite plugin', () => {
   ])('updates the routes from %s watcher paths', async (_name, watch) => {
     const { pluginContainer, watcher } = await createTestServer(watch())
     await pluginContainer.buildStart({})
+    // `getWatched()` lists files before the OS reports their changes
+    let isLive = false
+    watcher.on('all', (_event, path) => {
+      isLive ||= path.endsWith('probe.tmp')
+    })
     await vi.waitFor(
-      () =>
-        expect(Object.values(watcher.getWatched()).flat()).toContain(
-          'index.js'
-        ),
+      async () => {
+        await writeFile(join(root, 'src/pages/probe.tmp'), `${Date.now()}`)
+        expect(isLive).toBe(true)
+      },
       { timeout: 5000 }
     )
 
