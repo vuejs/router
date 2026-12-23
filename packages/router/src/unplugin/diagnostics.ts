@@ -253,12 +253,6 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       docs: 'https://router.vuejs.org/errors/vue_router_b0033',
     },
 
-    // --- index.ts ---
-    VUE_ROUTER_B0030: {
-      why: '`caseSensitive` will default to `true` in the next major.',
-      fix: 'Set `caseSensitive` to silence this warning.',
-    },
-
     // --- core/treeNodeValue.ts ---
     VUE_ROUTER_B0042: {
       why: (p: { paramName: string; segment: string }) =>
