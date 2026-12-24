@@ -219,6 +219,14 @@ describe('compileStringPathMatcher', () => {
     ).toBe(`new MatcherPatternPathStatic('/about/')`)
   })
 
+  it('throws an error with the path for an invalid custom regexp', () => {
+    // the first `)` must be escaped: `/files/:name((a|b\\)c)`
+    expect(() => compileStringPathMatcher('/files/:name((a|b)c)')).toThrow(
+      '/files/:name((a|b)c)'
+    )
+    expect('VUE_ROUTER_B0043').toHaveBeenWarned()
+  })
+
   it('takes the parsers of the params of parsersFrom by name', () => {
     const node = createRouteTree().insert(
       'users/[id=int]/[when=my-date]',

@@ -52,6 +52,7 @@ This list has the codes that the migration usually causes.
 | `B0022`            | more than one hash param                                      |
 | `B0042`            | a query param other than `$parsers` has a list of parsers     |
 | `B0023`, `B0024`   | invalid custom `re` for a path param, or `re` on a splat      |
+| `B0043`            | invalid custom regexp in a path, e.g. a `)` without an escape |
 | `B0027` to `B0029` | invalid param name or position in a file name                 |
 
 A missing parser also logs `Parameter parser "x" not found` in the browser: create `src/params/x.ts`.
