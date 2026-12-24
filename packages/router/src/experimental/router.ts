@@ -807,7 +807,8 @@ export function experimental_createRouter(
   function pushWithRedirect(
     to: EXPERIMENTAL_RouteLocationResolved,
     replace?: boolean,
-    redirectedFrom?: EXPERIMENTAL_RouteLocationNormalized
+    redirectedFrom?: EXPERIMENTAL_RouteLocationNormalized,
+    redirects = 0
   ): Promise<NavigationFailure | void | undefined> {
     replace = to.replace ?? replace
     pendingLocation = to
@@ -815,6 +816,17 @@ export function experimental_createRouter(
       diagnostics.VUE_ROUTER_R0004({ location: to })
     }
     const from = currentRoute.value
+    // guards redirect in microtasks: an infinite loop blocks the page or server
+    if (redirects > 30) {
+      if (__DEV__) {
+        diagnostics.VUE_ROUTER_R0009({ from: from.fullPath, to: to.fullPath })
+      }
+      return triggerError(
+        new Error('Infinite redirect'),
+        assign(to, { redirectedFrom }),
+        from
+      ) as Promise<never>
+    }
     const data: HistoryState | undefined = (to as RouteLocationOptions).state
     const force: boolean | undefined = (to as RouteLocationOptions).force
 
@@ -833,7 +845,8 @@ export function experimental_createRouter(
         },
         replace,
         // keep original redirectedFrom if it exists
-        redirectedFrom || to
+        redirectedFrom || to,
+        redirects + 1
       )
     }
 
@@ -880,26 +893,6 @@ export function experimental_createRouter(
                 ? undefined
                 : toLocation
             )
-            if (
-              __DEV__ &&
-              // we are redirecting to the same location we were already at
-              isSameRouteLocation(stringifyQuery, redirectTo, toLocation) &&
-              // and we have done it a couple of times
-              redirectedFrom &&
-              // @ts-expect-error: added only in dev
-              (redirectedFrom._count = redirectedFrom._count
-                ? // @ts-expect-error
-                  redirectedFrom._count + 1
-                : 1) > 30
-            ) {
-              warn(
-                `Detected a possibly infinite redirection in a navigation guard when going from "${from.fullPath}" to "${toLocation.fullPath}". Aborting to avoid a Stack Overflow.\n Are you always returning a new location within a navigation guard? That would lead to this error. Only return when redirecting or aborting, that should fix this. This might break in production if not fixed.`
-              )
-              return Promise.reject(
-                new Error('Infinite redirect in navigation guard')
-              )
-            }
-
             return pushWithRedirect(
               {
                 ...redirectTo,
@@ -912,7 +905,8 @@ export function experimental_createRouter(
               // preserve an existing replacement but allow the redirect to override it
               replace,
               // preserve the original redirectedFrom if any
-              redirectedFrom || toLocation
+              redirectedFrom || toLocation,
+              redirects + 1
             )
           }
         } else {

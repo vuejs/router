@@ -593,13 +593,28 @@ export function createRouter(options: RouterOptions): Router {
 
   function pushWithRedirect(
     to: RouteLocationRaw | RouteLocation,
-    redirectedFrom?: RouteLocation
+    redirectedFrom?: RouteLocation,
+    redirects = 0
   ): Promise<NavigationFailure | void | undefined> {
     const targetLocation: RouteLocation = (pendingLocation = resolve(to))
     if (__DEV__ && !targetLocation.matched.length) {
       diagnostics.VUE_ROUTER_R0004({ location: to })
     }
     const from = currentRoute.value
+    // guards redirect in microtasks: an infinite loop blocks the page or server
+    if (redirects > 30) {
+      if (__DEV__) {
+        diagnostics.VUE_ROUTER_R0009({
+          from: from.fullPath,
+          to: targetLocation.fullPath,
+        })
+      }
+      return triggerError(
+        new Error('Infinite redirect'),
+        assign(targetLocation as RouteLocationNormalized, { redirectedFrom }),
+        from
+      ) as Promise<never>
+    }
     const data: HistoryState | undefined = (to as RouteLocationOptions).state
     const force: boolean | undefined = (to as RouteLocationOptions).force
     // to could be a string where `replace` is a function
@@ -618,7 +633,8 @@ export function createRouter(options: RouterOptions): Router {
           replace,
         }),
         // keep original redirectedFrom if it exists
-        redirectedFrom || targetLocation
+        redirectedFrom || targetLocation,
+        redirects + 1
       )
 
     // if it was a redirect we already called `pushWithRedirect` above
@@ -655,31 +671,6 @@ export function createRouter(options: RouterOptions): Router {
           if (
             isNavigationFailure(failure, ErrorTypes.NAVIGATION_GUARD_REDIRECT)
           ) {
-            if (
-              __DEV__ &&
-              // we are redirecting to the same location we were already at
-              isSameRouteLocation(
-                stringifyQuery,
-                resolve(failure.to),
-                toLocation
-              ) &&
-              // and we have done it a couple of times
-              redirectedFrom &&
-              // @ts-expect-error: added only in dev
-              (redirectedFrom._count = redirectedFrom._count
-                ? // @ts-expect-error
-                  redirectedFrom._count + 1
-                : 1) > 30
-            ) {
-              diagnostics.VUE_ROUTER_R0009({
-                from: from.fullPath,
-                to: toLocation.fullPath,
-              })
-              return Promise.reject(
-                new Error('Infinite redirect in navigation guard')
-              )
-            }
-
             return pushWithRedirect(
               // keep options
               assign(
@@ -697,7 +688,8 @@ export function createRouter(options: RouterOptions): Router {
                 }
               ),
               // preserve the original redirectedFrom if any
-              redirectedFrom || toLocation
+              redirectedFrom || toLocation,
+              redirects + 1
             )
           }
         } else {

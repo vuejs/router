@@ -962,6 +962,38 @@ describe('Router', () => {
   })
 
   describe('redirect', () => {
+    it('rejects an infinite redirect between two locations in production', async () => {
+      vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+      const { router } = await newRouter()
+      let calls = 0
+      router.beforeEach(to =>
+        // stops the loop so a missing limit fails the test
+        ++calls > 1000 ? false : to.path === '/foo' ? '/search' : '/foo'
+      )
+      __DEV__ = false
+      try {
+        await expect(router.push('/foo')).rejects.toThrow('Infinite redirect')
+      } finally {
+        __DEV__ = true
+      }
+    })
+
+    it('rejects an infinite redirect between two route records', async () => {
+      const { router } = await newRouter({
+        routes: [
+          { path: '/', component: components.Home },
+          { path: '/old', redirect: '/new' },
+          { path: '/new', redirect: '/old' },
+        ],
+      })
+      const onError = vi.fn()
+      router.onError(onError)
+
+      await expect(router.push('/old')).rejects.toThrow('Infinite redirect')
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect('infinite redirection').toHaveBeenWarned()
+    })
+
     it('handles one redirect from route record', async () => {
       const { router } = await newRouter()
       await expect(router.push('/to-foo')).resolves.toEqual(undefined)
