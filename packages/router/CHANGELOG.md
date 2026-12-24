@@ -1,3 +1,23 @@
+## [5.7.7](https://github.com/vuejs/router/compare/v5.7.6...v5.7.7) (2026-12-24)
+
+### Bug Fixes
+
+- avoid crash on filename wrong usage ([b477cdb](https://github.com/vuejs/router/commit/b477cdbada076e38e96346d76b1fcbc3b6544b3f))
+- **experimental:** keep index links active across groups ([cb1a38e](https://github.com/vuejs/router/commit/cb1a38e9936b3b23d4899660264b9cd510118b1e))
+- **experimental:** keep pass-through records with query params ([9d0db31](https://github.com/vuejs/router/commit/9d0db31cae758d92ca33a1098d9ad62e36781bec))
+- **experimental:** no path on alias copies of groups ([201a743](https://github.com/vuejs/router/commit/201a7435bb53c03539197293899743d7c77e2ef5))
+- **experimental:** warn on query parsers outside of $parsers ([73e3e54](https://github.com/vuejs/router/commit/73e3e54218def66de09d5777a5637c70befdaa7f))
+- **types:** allow class, style and key on the Vapor RouterView ([#3067](https://github.com/vuejs/router/issues/3067)) ([a159260](https://github.com/vuejs/router/commit/a15926043a286ea001243802a5333c44badc3da7))
+- **unplugin:** only import parsers used with their kind ([c57c02f](https://github.com/vuejs/router/commit/c57c02f878f54b45a14aee90868897188619a683))
+- **unplugin:** report a missing parser once, on the route that declares it ([e46ae51](https://github.com/vuejs/router/commit/e46ae51d2f81e39640614a80131e0a73535b8404))
+- **unplugin:** unwrap TS expressions in $parsers ([ca34dd1](https://github.com/vuejs/router/commit/ca34dd100f900c0744e4e4b63a082e905a109c58))
+- **unplugin:** warn on unknown query parsers in $parsers ([99f7ceb](https://github.com/vuejs/router/commit/99f7ceba426f722631e8a3e64e3467e63e638dfe))
+
+### Features
+
+- **experimental:** add query parsers ([8adf183](https://github.com/vuejs/router/commit/8adf1838fa9eeb8a33e4cdffcb82177b9cd9b39e))
+- **experimental:** support query parsers in addParams and compileQueryMatcher ([d09c4fc](https://github.com/vuejs/router/commit/d09c4fc43a246d650f997f372067f8d650e72272))
+
 ## [5.7.6](https://github.com/vuejs/router/compare/v5.7.5...v5.7.6) (2026-12-18)
 
 ### Bug Fixes
