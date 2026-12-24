@@ -280,6 +280,36 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
   })
 
   describe('non-parser types', () => {
+    it.each([
+      ['[ids]+', "{ 'ids': (string | number)[] }"],
+      ['[...path]', "{ 'path': string | number }"],
+      ['[id=string]', "{ 'id': string | number }"],
+    ])('accepts numbers when pushing %s', (segment, expected) => {
+      const { params } = createTreeWithParam(segment)
+      const paramParsers: ParamParserRegistry = new Map()
+      expect(
+        EXPERIMENTAL_generateRouteParams(
+          params,
+          generateParamsTypes(params, paramParsers),
+          true,
+          paramParsers
+        )
+      ).toBe(expected)
+    })
+
+    it("keeps the type of a custom parser named 'string' when pushing", () => {
+      const { params } = createTreeWithParam('[id=string]')
+      const paramParsers = makeParsersMap('string', false)
+      expect(
+        EXPERIMENTAL_generateRouteParams(
+          params,
+          generateParamsTypes(params, paramParsers),
+          true,
+          paramParsers
+        )
+      ).toBe("{ 'id': Exclude<Param_string, unknown[] | null> }")
+    })
+
     it('required path param is string', () => {
       const node = createTreeWithParam('[id]')
       const result = EXPERIMENTAL_generateRouteParams(
@@ -399,9 +429,9 @@ describe('EXPERIMENTAL_generateRouteParams', () => {
   })
 
   it.each([
-    ['[id]', null, "{ 'id': string }"],
-    ['[[id]]', null, "{ 'id'?: string | null }"],
-    ['[[id]]+', null, "{ 'id'?: string[] }"],
+    ['[id]', null, "{ 'id': string | number }"],
+    ['[[id]]', null, "{ 'id'?: string | number | null }"],
+    ['[[id]]+', null, "{ 'id'?: (string | number)[] }"],
     [
       '[[id=semver]]',
       'Param_semver',

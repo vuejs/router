@@ -58,7 +58,7 @@ The plugin scans only the top level of each folder (no nested folders). Use `inc
 
 - `int` accepts only safe integers (`42`, `-1`). Floats, empty values, and other text do not match.
 - `bool` accepts only `true` and `false`. Other values, including empty ones (`?flag`), do not match.
-- `string` is the default param parser and does nothing. It's equivalent to not setting the parser.
+- `string` is the default param parser and does nothing. It's equivalent to not setting the parser. When you navigate, path params with this parser also accept numbers: `params: { id: 42 }` gives `route.params.id === '42'`.
 
 A custom parser with the same file name as a built-in one (e.g. `src/params/int.ts`) replaces it.
 
