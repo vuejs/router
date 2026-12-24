@@ -2,6 +2,7 @@ packages:
   - 'packages/*'
 
 shamefullyHoist: true
+virtualStoreType: global
 
 overrides:
   '@types/node': '^26.6.11'
