@@ -170,6 +170,13 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
       fix: 'Check the param name. Declare the param of a folder in the `_parent.vue` file of the folder, and the param of a parent page in that page.',
     },
 
+    // --- core/tree.ts ---
+    VUE_ROUTER_B0043: {
+      why: (p: { path: string }) =>
+        `The path "${p.path}" has an invalid custom regexp.`,
+      fix: 'Fix the regexp. Escape each ")" inside it, e.g. ":lang((?:en|fr\\\\)-x)".',
+    },
+
     // --- core/customBlock.ts ---
     VUE_ROUTER_B0012: {
       why: (p: { type: string; filePath: string; message: string }) =>

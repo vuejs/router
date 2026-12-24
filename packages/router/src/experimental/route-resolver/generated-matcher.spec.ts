@@ -420,6 +420,34 @@ describe('generated path matchers', () => {
     expect(pattern.match('/orgs/vue')).toBe(null)
   })
 
+  describe('slash in a custom regexp', () => {
+    const path = '/compare/:range(\\w+/\\w+)'
+
+    it.each([
+      [
+        'a path override',
+        (tree: TreeNode) => {
+          const node = tree.insert('compare', 'compare.vue')
+          node.setCustomRouteBlock('compare.vue', { path })
+          return node
+        },
+      ],
+      [
+        'an inserted route',
+        (tree: TreeNode) => tree.insertParsedPath(path, 'compare.vue'),
+      ],
+    ])('matches %s', (_title, insert) => {
+      const pattern = compilePath(
+        insert(createRootTreeNode(resolveOptions({})))
+      )
+
+      expect(pattern.match('/compare/main/next')).toEqual({
+        range: 'main/next',
+      })
+      expect(pattern.match('/compare/main')).toBe(null)
+    })
+  })
+
   describe('trailingSlash and caseSensitive options', () => {
     it('requires a trailing slash on static paths with "always"', () => {
       const pattern = generatePath('users', {
