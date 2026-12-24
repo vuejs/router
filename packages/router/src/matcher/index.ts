@@ -86,12 +86,13 @@ export function createRouterMatcher(
   ) {
     // used later on to remove by name
     const isRootAdd = !originalRecord
-    const mainNormalizedRecord = normalizeRouteRecord(record)
+    const mainNormalizedRecord = normalizeRouteRecord(
+      // we might be the child of an alias
+      assign({}, record, { aliasOf: originalRecord && originalRecord.record })
+    )
     if (__DEV__) {
       checkChildMissingNameWithEmptyPath(mainNormalizedRecord, parent)
     }
-    // we might be the child of an alias
-    mainNormalizedRecord.aliasOf = originalRecord && originalRecord.record
     const options: PathParserOptions = mergeOptions(globalOptions, record)
     // generate an array of records to correctly handle aliases
     const normalizedRecords: RouteRecordNormalized[] = [mainNormalizedRecord]
@@ -444,7 +445,8 @@ export function normalizeRouteRecord(
   // logged or anything. It's just used for internal
   // advanced use cases like data loaders
   Object.defineProperty(normalized, 'mods', {
-    value: {},
+    // aliases share their components, which are only loaded once
+    value: record.aliasOf ? record.aliasOf.mods : {},
   })
 
   return normalized as RouteRecordNormalized

@@ -17,9 +17,13 @@ import {
   expect,
   it,
   vi,
+  type Mock,
 } from 'vitest'
 import { createRouter } from '../../router'
 import { createMemoryHistory } from '../../history/memory'
+import { experimental_createRouter, normalizeRouteRecord } from '../router'
+import { createFixedResolver } from '../route-resolver/resolver-fixed'
+import { parseClassicPath } from '../route-resolver/matchers/matcher-pattern-path-classic'
 import type { DataLoaderPluginOptions } from './entries/index'
 import {
   ABORT_CONTROLLER_KEY,
@@ -680,5 +684,82 @@ describe('navigation-guard', () => {
       // the navigation was not aborted
       expect(router.currentRoute.value.fullPath).toBe('/')
     })
+  })
+
+  describe('aliases of lazy pages', () => {
+    const component = defineComponent({ render: () => null })
+
+    async function expectLoaderOnEachVisit(
+      router: Pick<Router, 'push'>,
+      spy: Mock,
+      paths: string[]
+    ) {
+      for (const [i, path] of paths.entries()) {
+        await router.push(path)
+        expect(spy).toHaveBeenCalledTimes(i + 1)
+        await router.push('/')
+      }
+    }
+
+    it.each([
+      ['original first', ['/users', '/people']],
+      ['alias first', ['/people', '/users']],
+    ])('runs the loaders on every path, %s', async (_title, paths) => {
+      const { spy, loader } = mockedLoader()
+      spy.mockResolvedValue('data')
+      // same shape as the generated records
+      const users = normalizeRouteRecord({
+        name: 'users',
+        path: parseClassicPath('/users'),
+        components: {
+          default: async () => ({ default: component, useUsers: loader }),
+        },
+      })
+      const people = normalizeRouteRecord({
+        ...users,
+        path: parseClassicPath('/people'),
+        aliasOf: users,
+      })
+      const home = normalizeRouteRecord({
+        name: 'home',
+        path: parseClassicPath('/'),
+        components: { default: component },
+      })
+      const router = experimental_createRouter({
+        history: createMemoryHistory(),
+        resolver: createFixedResolver([home, users, people]),
+      })
+      globalApp = createApp({ render: () => null })
+      globalApp.use(DataLoaderPlugin, {
+        router: router as unknown as Router,
+        isSSR: false,
+      })
+      globalApp.use(router)
+
+      await expectLoaderOnEachVisit(router, spy, paths)
+    })
+
+    it.each([
+      ['original first', ['/users', '/people']],
+      ['alias first', ['/people', '/users']],
+      ['named views in an aliased parent', ['/users/list', '/people/list']],
+    ])(
+      'runs the loaders on every path with createRouter(), %s',
+      async (_title, paths) => {
+        setupApp({ isSSR: false })
+        const router = getRouter()
+        const { spy, loader } = mockedLoader()
+        spy.mockResolvedValue('data')
+        const page = async () => ({ default: component, useUsers: loader })
+        router.addRoute({ path: '/users', alias: '/people', component: page })
+        router.addRoute({
+          path: '/users',
+          alias: '/people',
+          children: [{ path: 'list', components: { default: page } }],
+        })
+
+        await expectLoaderOnEachVisit(router, spy, paths)
+      }
+    )
   })
 })
