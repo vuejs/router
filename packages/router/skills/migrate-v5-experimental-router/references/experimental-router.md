@@ -16,6 +16,7 @@ Follow the Installation section of the docs. Then check these points:
 - Replace `active-class` and `exact-active-class` props on `<RouterLink>` with `:link-class`. It takes a function that receives the state of the link: `0` inactive, `1` active, `2` exact active. A class name string is a runtime `TypeError`. A custom function replaces the default classes: keep `router-link-exact-active` if the app styles it. For `active-class="active"`, write `:link-class="state => ({ active: state > 0, 'router-link-exact-active': state > 1 })"`. Use `state > 1` for `exact-active-class`.
 - UI libraries: components that call `useLink()` on the registered `RouterLink` (Vuetify) use the experimental one. Components that import `RouterLink` from `vue-router` (Nuxt UI) use the stable one: links navigate, but check the active classes.
 - Add the `TypesConfig.Router` augmentation for a typed `useRouter()`.
+- Add `RouterLink: typeof RouterLink` and `RouterView: typeof RouterView` to the same augmentation, with the components that the app registers. Without them, templates use the types of the stable components: `:link-class` is a type error and `active-class` is accepted.
 - Install `DataLoaderPlugin` and `ScrollRestoration` before `app.use(router)`. If `DataLoaderPlugin` gives a type error with the experimental router, cast at the call and tell the user.
 
 Router options:
@@ -129,7 +130,7 @@ Use a dynamic resolver only for routes that are not known at build time, for exa
 
 ## 3. Check phase 2
 
-- The type check passes with the `TypesConfig.Router` augmentation.
+- The type check passes with the `TypesConfig` augmentation (`Router`, `RouterLink`, and `RouterView`).
 - No `D0001`, `D0002`, `R0008`, or `R0122` in the console.
 - Links with only a query or hash give the expected URL.
 - Back/forward, redirects, and trailing slash URLs work.
