@@ -145,8 +145,8 @@ export const diagnostics = /*#__PURE__*/ defineDiagnostics({
     },
     VUE_ROUTER_R0009: {
       why: (p: { from: string; to: string }) =>
-        `Detected a possibly infinite redirection in a navigation guard when going from "${p.from}" to "${p.to}". Aborting to avoid a Stack Overflow. This might break in production if not fixed.`,
-      fix: 'A guard is returning a new location on every call; make that return conditional so it only redirects when actually needed.',
+        `Detected a possibly infinite redirection when going from "${p.from}" to "${p.to}". Aborting the navigation.`,
+      fix: 'A navigation guard or a record `redirect` returns a new location on every call; make it conditional so it only redirects when actually needed.',
       docs: 'https://router.vuejs.org/guide/advanced/navigation-guards.html#Global-Before-Guards',
     },
     VUE_ROUTER_R0010: {

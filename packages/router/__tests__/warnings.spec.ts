@@ -3,7 +3,7 @@ import { createRouter } from '../src/router'
 import { createRouterMatcher } from '../src/matcher'
 import type { FunctionalComponent } from 'vue'
 import { defineAsyncComponent, defineComponent, h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mockWarn } from './vitest-mock-warn'
 
 let component = defineComponent({})
@@ -271,10 +271,12 @@ describe('warnings', () => {
       return
     })
 
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
     await router.push('/b').catch(() => {})
     expect(
-      'Detected a possibly infinite redirection in a navigation guard when going from "/" to "/b"'
+      'Detected a possibly infinite redirection when going from "/" to "/b"'
     ).toHaveBeenWarned()
+    expect('VUE_ROUTER_R0010').toHaveBeenWarned()
   })
 
   it('warns if `next` is called twice', async () => {

@@ -44,6 +44,7 @@ import {
   createFixedResolver,
   MatcherPatternPathStatic,
   MatcherPatternPathDynamic,
+  type EXPERIMENTAL_NavigationGuard,
   type EXPERIMENTAL_RouteRecord_Matchable,
   type EXPERIMENTAL_RouterOptions,
   normalizeRouteRecord,
@@ -65,6 +66,7 @@ import {
   beforeAll,
   afterAll,
   beforeEach,
+  afterEach,
 } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { mockWarn } from '../../__tests__/vitest-mock-warn'
@@ -1848,6 +1850,73 @@ describe('Experimental Router', () => {
       expect(loc.redirectedFrom).toMatchObject({
         name: 'parent-with-redirect',
         path: '/parent-with-redirect',
+      })
+    })
+
+    describe.each([true, false])('infinite redirects, dev: %s', dev => {
+      beforeEach(() => {
+        __DEV__ = dev
+      })
+      afterEach(() => {
+        __DEV__ = true
+      })
+
+      it.each([
+        [
+          'to the same location',
+          // the redirect is relative: it keeps `token`
+          ({ query: { token, ...query } }) => token && { query },
+        ],
+        [
+          'between two locations',
+          to => (to.path === '/foo' ? '/search' : '/foo'),
+        ],
+      ] satisfies [string, EXPERIMENTAL_NavigationGuard][])(
+        'rejects a guard that always redirects %s',
+        async (_title, guard) => {
+          const { router } = await newRouter()
+          let calls = 0
+          router.beforeEach(to =>
+            // stops the loop so a missing limit fails the test
+            ++calls > 1000 ? false : guard(to)
+          )
+          const onError = vi.fn()
+          router.onError(onError)
+
+          await expect(router.push('/foo?token=a&x=1')).rejects.toThrow(
+            'Infinite redirect'
+          )
+          expect(onError).toHaveBeenCalledTimes(1)
+          expect(onError.mock.calls[0][1].redirectedFrom.fullPath).toBe(
+            '/foo?token=a&x=1'
+          )
+          expect(router.currentRoute.value.path).toBe('/')
+          if (dev) expect('infinite redirection').toHaveBeenWarned()
+        }
+      )
+
+      it('rejects two records that redirect to each other', async () => {
+        const { router } = await newRouter({
+          resolver: createFixedResolver([
+            normalizeRouteRecord({
+              name: 'old',
+              path: new MatcherPatternPathStatic('/old'),
+              redirect: '/new',
+            }),
+            normalizeRouteRecord({
+              name: 'new',
+              path: new MatcherPatternPathStatic('/new'),
+              redirect: '/old',
+            }),
+            ...experimentalRoutes,
+          ]),
+        })
+        const onError = vi.fn()
+        router.onError(onError)
+
+        await expect(router.push('/old')).rejects.toThrow('Infinite redirect')
+        expect(onError).toHaveBeenCalledTimes(1)
+        if (dev) expect('infinite redirection').toHaveBeenWarned()
       })
     })
   })
