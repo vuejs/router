@@ -85,8 +85,8 @@ export interface AutoExportLoadersOptions {
 
  */
 export function AutoExportLoaders(options: AutoExportLoadersOptions): Plugin {
-  // created on the first transform: vue-router updates the options with the
-  // root of Vite in `configResolved()`
+  // created on the first transform after `configResolved()`, where vue-router
+  // updates the options with the root of Vite
   let root: string
   let filterPaths: ReturnType<typeof createLoaderPathFilter> | undefined
   // sourcemaps are only needed for builds that emit them, vite plugins can
@@ -97,6 +97,8 @@ export function AutoExportLoaders(options: AutoExportLoadersOptions): Plugin {
     name: PLUGIN_NAME,
     configResolved(config) {
       needsSourcemap = config.command === 'build' && !!config.build.sourcemap
+      // the root can change if the plugin instance is reused
+      filterPaths = undefined
     },
 
     transform: {

@@ -73,5 +73,35 @@ describe('auto-exports', () => {
       )
       expect(result?.map).toBeNull()
     })
+
+    it('uses the current root when the plugin is reused with another config', () => {
+      const options = {
+        transformFilter: /pages\/.*\.vue$/,
+        loadersPathsGlobs: '/workspace/shared/loaders/*',
+        root: '/workspace/web',
+      }
+      const plugin = AutoExportLoaders(options)
+      const configResolved = plugin.configResolved as (config: any) => void
+      const transform = plugin.transform as {
+        handler: (code: string, id: string) => { code: string } | undefined
+      }
+
+      configResolved({ command: 'serve' })
+      expect(
+        transform.handler(
+          `import { useShared } from '../shared/loaders/auth.ts'`,
+          '/workspace/web/src/pages/index.vue'
+        )?.code
+      ).toContain('__loaders')
+
+      options.root = '/workspace/apps/admin'
+      configResolved({ command: 'serve' })
+      expect(
+        transform.handler(
+          `import { useShared } from '../../shared/loaders/auth.ts'`,
+          '/workspace/apps/admin/src/pages/index.vue'
+        )?.code
+      ).toContain('__loaders')
+    })
   })
 })
