@@ -2,14 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rename,
   rm,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'pathe'
-import { createServer, type ServerOptions, type ViteDevServer } from 'vite'
+import { dirname, join } from 'pathe'
+import {
+  build,
+  createServer,
+  type Rolldown,
+  type ServerOptions,
+  type ViteDevServer,
+} from 'vite'
+import type { Options } from './options'
 import VueRouter from './vite'
 
 describe('vite plugin', () => {
@@ -36,7 +44,6 @@ describe('vite plugin', () => {
       server: { port: 0, watch },
       plugins: [
         VueRouter({
-          root,
           extensions: ['.js'],
           dts: false,
           watch: true,
@@ -112,5 +119,78 @@ describe('vite plugin', () => {
     const on = vi.spyOn(watcher, 'on')
     await pluginContainer.buildStart({})
     expect(on).not.toHaveBeenCalled()
+  })
+
+  describe('project root', () => {
+    async function writeProjectFile(path: string, content: string) {
+      const filePath = join(root, path)
+      await mkdir(dirname(filePath), { recursive: true })
+      await writeFile(filePath, content)
+    }
+
+    async function buildRoutes(viteRoot: string, options: Options) {
+      const { output } = (await build({
+        root: viteRoot,
+        configFile: false,
+        logLevel: 'silent',
+        build: {
+          write: false,
+          minify: false,
+          rolldownOptions: {
+            input: 'vue-router/auto-routes',
+            preserveEntrySignatures: 'strict',
+          },
+        },
+        plugins: [
+          VueRouter({
+            extensions: ['.js'],
+            dts: 'typed-router.d.ts',
+            caseSensitive: false,
+            ...options,
+          }),
+        ],
+      })) as Rolldown.RolldownOutput
+      return output
+        .map(file => (file.type === 'chunk' ? file.code : ''))
+        .join('\n')
+    }
+
+    function readDts() {
+      return readFile(join(root, 'typed-router.d.ts'), 'utf8')
+    }
+
+    it('resolves paths from the Vite root by default', async () => {
+      await writeProjectFile(
+        'src/loaders/data.js',
+        'export const useData = () => {}\n'
+      )
+      await writeProjectFile(
+        'src/pages/about.js',
+        `import { useData } from '/src/loaders/data.js'
+definePage({ path: '/about-us' })
+export default { useData }
+`
+      )
+
+      const code = await buildRoutes(root, {
+        experimental: { autoExportsDataLoaders: 'src/loaders/*' },
+      })
+
+      expect(code).toContain('/about-us')
+      // both transforms apply to the pages
+      expect(code).not.toContain('definePage(')
+      expect(code).toContain('__loaders')
+      expect(await readDts()).toContain("'src/pages/about.js'")
+    })
+
+    it('prefers the `root` option over the Vite root', async () => {
+      await writeProjectFile('app/src/pages/other.js', 'export default {}\n')
+
+      await buildRoutes(join(root, 'app'), { root })
+
+      const dts = await readDts()
+      expect(dts).toContain("'src/pages/index.js'")
+      expect(dts).not.toContain('other')
+    })
   })
 })

@@ -213,8 +213,11 @@ export interface Options {
   importMode?: 'sync' | 'async' | ((filepath: string) => 'sync' | 'async')
 
   /**
-   * Root of the project. All paths are resolved relatively to this one.
-   * @default `process.cwd()`
+   * Root of the project. All paths are resolved relatively to this one. Defaults to the
+   * [`root` of Vite](https://vite.dev/config/shared-options.html#root) when using Vite, and to `process.cwd()` with
+   * other bundlers.
+   *
+   * @default `config.root` in Vite, `process.cwd()` otherwise
    */
   root?: string
 

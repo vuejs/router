@@ -85,9 +85,10 @@ export { AutoExportLoaders } from '../experimental/data-loaders/auto-exports'
 export type { AutoExportLoadersOptions } from '../experimental/data-loaders/auto-exports'
 
 export default createUnplugin<Options | undefined>((opt = {}, meta) => {
-  const options = resolveOptions({ ...opt, _framework: meta.framework })
+  // recreated in `configResolved()` if Vite has a different root
+  let options = resolveOptions({ ...opt, _framework: meta.framework })
   if (opt.caseSensitive == null) diagnostics.VUE_ROUTER_B0030()
-  const ctx = createRoutesContext(options)
+  let ctx = createRoutesContext(options)
   // watchers only update a dev server, builds close them in `buildEnd()`
   let isDevServer = false
   // sourcemaps are only needed in dev or in builds that emit them
@@ -104,15 +105,17 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
     return _asVirtualId(id)
   }
 
-  // create the transform filter to detect `definePage()` inside page component
-  const pageFilePattern = appendExtensionListToPattern(
-    options.filePatterns,
-    mergeAllExtensions(options)
-  )
-
-  const IDS_TO_INCLUDE = options.routesFolder.flatMap(routeOption =>
-    pageFilePattern.map(pattern => join(routeOption.src, pattern))
-  )
+  // globs of the page components, for the transform filters. The filters must
+  // call it in a getter: Vite reads them after `configResolved()`
+  function getPageGlobs() {
+    const pageFilePattern = appendExtensionListToPattern(
+      options.filePatterns,
+      mergeAllExtensions(options)
+    )
+    return options.routesFolder.flatMap(routeOption =>
+      pageFilePattern.map(pattern => join(routeOption.src, pattern))
+    )
+  }
 
   const plugins: UnpluginOptions[] = [
     {
@@ -147,10 +150,13 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
         ctx.stopWatcher()
       },
 
+      // detects `definePage()` inside page components
       transform: {
         filter: {
           id: {
-            include: [...IDS_TO_INCLUDE, DEFINE_PAGE_QUERY_RE],
+            get include() {
+              return [...getPageGlobs(), DEFINE_PAGE_QUERY_RE]
+            },
             exclude: options.exclude,
           },
         },
@@ -214,6 +220,19 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
             Object.values(config.environments).some(
               env => !!env.build.sourcemap
             )
+
+          if (!opt.root && config.root !== options.root) {
+            options = resolveOptions({
+              ...opt,
+              // already normalized, avoids repeating its warnings
+              extensions: options.extensions,
+              root: config.root,
+              _framework: meta.framework,
+            })
+            // no-op unless the plugin instance is reused by another server
+            ctx.stopWatcher()
+            ctx = createRoutesContext(options)
+          }
         },
 
         configureServer(server) {
@@ -230,11 +249,17 @@ export default createUnplugin<Options | undefined>((opt = {}, meta) => {
     plugins.push(
       createAutoExportPlugin({
         transformFilter: {
-          include: IDS_TO_INCLUDE,
+          get include() {
+            return getPageGlobs()
+          },
           exclude: options.exclude,
         },
-        loadersPathsGlobs: options.experimental.autoExportsDataLoaders,
-        root: options.root,
+        get loadersPathsGlobs() {
+          return options.experimental.autoExportsDataLoaders!
+        },
+        get root() {
+          return options.root
+        },
       })
     )
   }

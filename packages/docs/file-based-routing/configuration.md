@@ -40,6 +40,7 @@ VueRouter({
   importMode: 'async',
 
   // where are paths relative to
+  // defaults to the `root` of Vite, or to `process.cwd()` with other bundlers
   root: process.cwd(),
 
   // options for the path parser
