@@ -20,7 +20,7 @@ Remove `trailingSlash: 'ignore'`. The default `'never'` matches `/users` but not
 
 The app relies on `'ignore'` if one of these is true:
 
-- The host or server redirects `/users` to `/users/`. Static hosts (Netlify, GitHub Pages) and SSG output (`users/index.html`) often do this. The app code does not show it: ask the user.
+- The host or server redirects `/users` to `/users/`. Static hosts (Netlify, GitHub Pages) and SSG output (`users/index.html`) often do this. The app code does not show it: ask the user. To adopt `'always'` or `'never'` on these hosts, see [Static hosts](https://router.vuejs.org/experimental/router-resolver.md#Static-hosts).
 - Links, the sitemap, or canonical tags use a trailing slash.
 - URLs with a trailing slash leave the app (see the case section).
 
