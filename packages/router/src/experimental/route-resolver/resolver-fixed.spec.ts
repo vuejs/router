@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   createFixedResolver,
   type EXPERIMENTAL_ResolverRecord_Matchable,
@@ -15,6 +15,7 @@ import {
   MatcherPatternQueryParam,
 } from './matchers/matcher-pattern-query'
 import { PARAM_PARSER_INT } from './matchers/param-parsers'
+import { parseClassicPath } from './matchers/matcher-pattern-path-classic'
 import { MatcherPatternPathStar } from './matchers/matcher-pattern-path-star'
 import {
   EMPTY_PATH_PATTERN_MATCHER,
@@ -23,7 +24,7 @@ import {
   ANY_HASH_PATTERN_MATCHER,
   PAGE_QUERY_PATTERN_MATCHER,
 } from './matchers/test-utils'
-import { MatchMiss, miss } from './matchers/errors'
+import { miss } from './matchers/errors'
 import { mockWarn } from '../../../__tests__/vitest-mock-warn'
 import type { MatcherPatternPath } from './matchers/matcher-pattern'
 
@@ -709,6 +710,40 @@ describe('fixed resolver', () => {
         ).toThrowError('Record "nonexistent" not found')
       })
 
+      it('does not use the current route when the name is empty', () => {
+        const resolver = createFixedResolver([
+          { name: 'home', path: EMPTY_PATH_PATTERN_MATCHER },
+        ])
+        expect(() =>
+          resolver.resolve({ name: '', params: {} }, resolver.resolve('/'))
+        ).toThrowError('Record "" not found')
+      })
+
+      describe('in production', () => {
+        beforeEach(() => {
+          __DEV__ = false
+        })
+        afterEach(() => {
+          __DEV__ = true
+        })
+
+        it('names the route that does not exist', () => {
+          const resolver = createFixedResolver([])
+          expect(() =>
+            resolver.resolve({ name: 'nonexistent', params: {} })
+          ).toThrowError('Record "nonexistent" not found')
+        })
+
+        it('throws an Error that names the route with a missing param', () => {
+          const resolver = createFixedResolver([
+            { name: 'user', path: parseClassicPath('/users/:id') },
+          ])
+          expect(() =>
+            resolver.resolve({ name: 'user', params: {} })
+          ).toThrowError('Invalid params for "user"')
+        })
+      })
+
       it('keeps extra properties like state and replace from target location', () => {
         const resolver = createFixedResolver([
           { name: 'home', path: EMPTY_PATH_PATTERN_MATCHER },
@@ -971,7 +1006,7 @@ describe('fixed resolver', () => {
             params: {},
             query: { count: 'invalid', other: 'value' }, // Not a number
           })
-        ).toThrow(MatchMiss)
+        ).toThrowError('Invalid params for "search"')
       })
 
       it('ignores the hash if a parser is provided', () => {
@@ -1738,9 +1773,9 @@ describe('fixed resolver', () => {
           },
         },
       ])
-      expect(() => resolver.resolve({ name: 'broken', params: {} })).toThrow(
-        MatchMiss
-      )
+      expect(() =>
+        resolver.resolve({ name: 'broken', params: {} })
+      ).toThrowError('Invalid params for "broken"')
       expect('VUE_ROUTER_R0126').toHaveBeenWarnedTimes(1)
       expect('VUE_ROUTER_R0125').toHaveBeenWarnedTimes(1)
     })

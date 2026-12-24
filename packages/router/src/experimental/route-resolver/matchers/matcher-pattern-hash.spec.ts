@@ -211,9 +211,9 @@ describe('hash param extraction', () => {
       params: { fragment: '' },
     })
     expect(resolver.resolve('/page').name).toBe('fallback')
-    expect(() => resolver.resolve({ name: 'required', params: {} })).toThrow(
-      MatchMiss
-    )
+    expect(() =>
+      resolver.resolve({ name: 'required', params: {} })
+    ).toThrowError('Invalid params for "required"')
     expect('VUE_ROUTER_R0125').toHaveBeenWarnedTimes(1)
   })
 
