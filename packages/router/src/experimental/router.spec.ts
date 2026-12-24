@@ -41,9 +41,11 @@ import {
 import type { RouteComponent } from '../types'
 import {
   experimental_createRouter,
+  createDynamicResolver,
   createFixedResolver,
   MatcherPatternPathStatic,
   MatcherPatternPathDynamic,
+  type EXPERIMENTAL_ResolverDynamic,
   type EXPERIMENTAL_RouteRecord_Matchable,
   type EXPERIMENTAL_RouterOptions,
   normalizeRouteRecord,
@@ -1850,6 +1852,16 @@ describe('Experimental Router', () => {
         path: '/parent-with-redirect',
       })
     })
+  })
+
+  it('uses the routes added to `options.resolver` after a hot update', async () => {
+    const { router } = await newRouter()
+    router._hmrReplaceResolver!(createDynamicResolver([]))
+
+    const resolver = router.options.resolver as EXPERIMENTAL_ResolverDynamic
+    resolver.addRoute({ name: 'about', path: '/about', components })
+
+    expect(router.resolve('/about').name).toBe('about')
   })
 
   describe('base', () => {
