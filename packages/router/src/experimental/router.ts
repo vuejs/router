@@ -399,7 +399,8 @@ export function normalizeRouteRecord(
   // logged or anything. It's just used for internal
   // advanced use cases like data loaders
   Object.defineProperty(normalizedRecord, 'mods', {
-    value: {},
+    // aliases share their components, which are only loaded once
+    value: record.aliasOf?.mods || {},
   })
 
   return normalizedRecord as
