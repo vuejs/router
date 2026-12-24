@@ -1440,7 +1440,7 @@ export function experimental_createRouter(
 
   if (__DEV__) {
     router._hmrReplaceResolver = newResolver => {
-      resolver = newResolver
+      options.resolver = resolver = newResolver
     }
   }
 
