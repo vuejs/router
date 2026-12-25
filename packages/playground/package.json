@@ -10,12 +10,12 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
-    "vue": "^3.6.0-rc.18"
+    "vue": "^3.6.0-rc.21"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
     "@vitejs/plugin-vue": "^6.1.1",
-    "@vue/compiler-sfc": "^3.6.0-rc.18",
+    "@vue/compiler-sfc": "^3.6.0-rc.21",
     "@vue/tsconfig": "^0.9.1",
     "vite": "^8.4.1",
     "vue-router": "workspace:*",
