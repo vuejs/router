@@ -19,7 +19,7 @@
     "vitepress-plugin-group-icons": "^1.8.2",
     "vitepress-plugin-llms": "^1.15.0",
     "vitepress-translation-helper": "^0.2.2",
-    "vue": "^3.6.0-rc.18",
+    "vue": "^3.6.0-rc.21",
     "vue-router": "workspace:*"
   }
 }
