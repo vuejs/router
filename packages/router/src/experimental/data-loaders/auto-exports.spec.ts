@@ -77,7 +77,7 @@ describe('auto-exports', () => {
     it('uses the current root when the plugin is reused with another config', () => {
       const options = {
         transformFilter: /pages\/.*\.vue$/,
-        loadersPathsGlobs: '/workspace/shared/loaders/*',
+        loadersPathsGlobs: ['src/loaders/*', '/workspace/shared/loaders/*'],
         root: '/workspace/web',
       }
       const plugin = AutoExportLoaders(options)
@@ -85,23 +85,25 @@ describe('auto-exports', () => {
       const transform = plugin.transform as {
         handler: (code: string, id: string) => { code: string } | undefined
       }
+      const loadersExport =
+        'export const __loaders = [\nuseUser,\nuseShared\n];'
 
       configResolved({ command: 'serve' })
       expect(
         transform.handler(
-          `import { useShared } from '../shared/loaders/auth.ts'`,
+          `import { useUser } from '/src/loaders/user.ts'\nimport { useShared } from '../shared/loaders/auth.ts'`,
           '/workspace/web/src/pages/index.vue'
         )?.code
-      ).toContain('__loaders')
+      ).toContain(loadersExport)
 
       options.root = '/workspace/apps/admin'
       configResolved({ command: 'serve' })
       expect(
         transform.handler(
-          `import { useShared } from '../../shared/loaders/auth.ts'`,
+          `import { useUser } from '/src/loaders/user.ts'\nimport { useShared } from '../../shared/loaders/auth.ts'`,
           '/workspace/apps/admin/src/pages/index.vue'
         )?.code
-      ).toContain('__loaders')
+      ).toContain(loadersExport)
     })
   })
 })
