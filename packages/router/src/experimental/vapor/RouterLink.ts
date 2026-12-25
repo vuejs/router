@@ -84,7 +84,7 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
       ])
     )
     setInsertionState(a)
-    createSlot('default', { $: [() => link] })
+    createSlot('default', link)
     return a
   },
 })

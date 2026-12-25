@@ -122,30 +122,26 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
           // component must reuse the view
           view = createComponent(
             Component,
-            {
-              $: [
-                () => {
-                  const route = routeToDisplay.value
-                  const routePropsOption =
-                    matchedRouteRef.value!.props[props.name]
-                  return assign(
-                    {},
-                    routePropsOption
-                      ? routePropsOption === true
-                        ? route.params
-                        : typeof routePropsOption === 'function'
-                          ? routePropsOption(route)
-                          : routePropsOption
-                      : null,
-                    attrs
-                  )
-                },
-              ],
+            () => {
+              const route = routeToDisplay.value
+              const routePropsOption = matchedRouteRef.value!.props[props.name]
+              return assign(
+                {},
+                routePropsOption
+                  ? routePropsOption === true
+                    ? route.params
+                    : typeof routePropsOption === 'function'
+                      ? routePropsOption(route)
+                      : routePropsOption
+                  : null,
+                attrs
+              )
             },
             null,
-            // the only root of this RouterView: with SSR, it hydrates the
-            // nodes the server rendered for the view
-            true
+            // SINGLE_ROOT: the only root of this RouterView. With SSR, it
+            // hydrates the nodes the server rendered for the view.
+            // DYNAMIC_PROPS: each route has its own set of props.
+            1 | 8
           )
           setRef(view, viewRef)
           // VDOM component through vaporInteropPlugin
@@ -184,7 +180,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
 
     // a slot outlet, as the server renders the slot
     return slots.default
-      ? createSlot('default', { $: [() => slotProps] })
+      ? createSlot('default', slotProps)
       : createDynamicComponent(() => slotProps.Component)
   },
 })

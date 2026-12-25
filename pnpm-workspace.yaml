@@ -5,11 +5,11 @@ shamefullyHoist: true
 
 overrides:
   '@types/node': '^26.6.11'
-  '@vue/compiler-sfc': '^3.6.0-rc.18'
-  '@vue/runtime-dom': '^3.6.0-rc.18'
-  '@vue/server-renderer': '^3.6.0-rc.18'
+  '@vue/compiler-sfc': 'https://pkg.pr.new/@vue/compiler-sfc@16798'
+  '@vue/runtime-dom': 'https://pkg.pr.new/@vue/runtime-dom@16798'
+  '@vue/server-renderer': 'https://pkg.pr.new/@vue/server-renderer@16798'
   'vite': '^8.4.1'
-  'vue': '^3.6.0-rc.18'
+  'vue': 'https://pkg.pr.new/vue@16798'
 
 allowBuilds:
   chromedriver: true
