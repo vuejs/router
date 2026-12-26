@@ -4,7 +4,7 @@ Unit tests and stories often create their own router. They fail only when you ch
 
 ## Phase 1: the Vitest config
 
-A test that imports `vue-router/auto-routes` or `vue-router/auto-resolver`, or a page with `definePage()`, needs the `VueRouter()` plugin in the Vitest config too. Give it the same options as the Vite config. If Vitest runs from another directory (for example `projects` in a monorepo), set `root` ([file-based-routing.md](file-based-routing.md#1-set-up-the-plugin)).
+A test that imports `vue-router/auto-routes` or `vue-router/auto-resolver`, or a page with `definePage()`, needs the `VueRouter()` plugin in the Vitest config too. Give it the same options as the Vite config. If the Vitest config has a different `root`, set the `root` option of the plugin ([file-based-routing.md](file-based-routing.md#1-set-up-the-plugin)).
 
 ## Phase 2: test routers
 

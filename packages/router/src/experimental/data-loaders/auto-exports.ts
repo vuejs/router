@@ -84,12 +84,11 @@ export interface AutoExportLoadersOptions {
  * @experimental - This API is experimental and can be changed in the future. It's used internally by `experimental.autoExportsDataLoaders`
 
  */
-export function AutoExportLoaders({
-  transformFilter,
-  loadersPathsGlobs,
-  root = process.cwd(),
-}: AutoExportLoadersOptions): Plugin {
-  const filterPaths = createLoaderPathFilter(loadersPathsGlobs, root)
+export function AutoExportLoaders(options: AutoExportLoadersOptions): Plugin {
+  // created on the first transform after `configResolved()`, where vue-router
+  // updates the options with the root of Vite
+  let root: string
+  let filterPaths: ReturnType<typeof createLoaderPathFilter> | undefined
   // sourcemaps are only needed for builds that emit them, vite plugins can
   // return a `null` map in dev (vite core transforms do the same)
   let needsSourcemap = true
@@ -98,15 +97,22 @@ export function AutoExportLoaders({
     name: PLUGIN_NAME,
     configResolved(config) {
       needsSourcemap = config.command === 'build' && !!config.build.sourcemap
+      // the root can change if the plugin instance is reused
+      filterPaths = undefined
     },
 
     transform: {
       order: 'post',
       filter: {
-        id: transformFilter,
+        id: options.transformFilter,
       },
 
       handler(code) {
+        if (!filterPaths) {
+          root = options.root ?? process.cwd()
+          filterPaths = createLoaderPathFilter(options.loadersPathsGlobs, root)
+        }
+
         const loadersToExports = extractLoadersToExport(code, filterPaths, root)
 
         if (loadersToExports.length <= 0) return
