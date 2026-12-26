@@ -179,7 +179,7 @@ export default { useData }
       expect(code).toContain('/about-us')
       // both transforms apply to the pages
       expect(code).not.toContain('definePage(')
-      expect(code).toContain('__loaders')
+      expect(code).toContain('__loaders = [useData]')
       expect(await readDts()).toContain("'src/pages/about.js'")
     })
 

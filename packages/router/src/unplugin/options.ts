@@ -228,10 +228,10 @@ export interface Options {
   routeBlockLang?: 'yaml' | 'yml' | 'json5' | 'json'
 
   /**
-   * Should we generate d.ts files or ont. Defaults to `true` if `typescript` can be resolved from the `root`. Can
+   * Should we generate d.ts files or not. Defaults to `true` if `typescript` can be resolved from the `root`. Can
    * be set to a string of the filepath to write the d.ts files to. By default it will generate a file named
    * `typed-router.d.ts`.
-   * @default `true`
+   * @default `true` if `typescript` is installed
    */
   dts?: boolean | string
 
