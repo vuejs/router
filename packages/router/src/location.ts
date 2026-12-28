@@ -209,8 +209,16 @@ function isSameRouteLocationParamsValue(
     ? isEquivalentArray(a, b)
     : isArray(b)
       ? isEquivalentArray(b, a)
-      : // TODO: update to ?.valueOf() when we target ES2020
-        (a && a.valueOf()) === (b && b.valueOf())
+      : isSameParamValue(a, b)
+}
+
+/** @internal */
+export function isSameParamValue(a: unknown, b: unknown): boolean {
+  return toParamValue(a) === toParamValue(b)
+}
+
+function toParamValue(value: unknown) {
+  return value && typeof value.valueOf === 'function' ? value.valueOf() : value
 }
 
 /**
@@ -222,8 +230,9 @@ function isSameRouteLocationParamsValue(
  */
 function isEquivalentArray<T>(a: readonly T[], b: readonly T[] | T): boolean {
   return isArray(b)
-    ? a.length === b.length && a.every((value, i) => value === b[i])
-    : a.length === 1 && a[0] === b
+    ? a.length === b.length &&
+        a.every((value, i) => isSameParamValue(value, b[i]))
+    : a.length === 1 && isSameParamValue(a[0], b)
 }
 
 /**

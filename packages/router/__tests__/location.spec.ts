@@ -401,6 +401,30 @@ describe('isSameRouteLocationParams', () => {
     expect(isSameRouteLocationParams({ a: ['2'] }, { a: '2' })).toBe(true)
     expect(isSameRouteLocationParams({ a: ['3'] }, { a: '2' })).toBe(false)
   })
+
+  const dict: object = Object.create(null)
+  const otherDict: object = Object.create(null)
+  const nonCallable = { valueOf: 1 }
+
+  it.each([
+    [new Date(0), new Date(0), true],
+    [new Date(0), new Date(1), false],
+    [[new Date(0)], [new Date(0)], true],
+    [[new Date(0)], [new Date(1)], false],
+    [[new Date(0)], new Date(0), true],
+    [new Date(0), [new Date(0)], true],
+    [[null, undefined], [null, undefined], true],
+    [[null], [undefined], false],
+    [dict, dict, true],
+    [dict, otherDict, false],
+    [[dict], [dict], true],
+    [[dict], [otherDict], false],
+    [nonCallable, nonCallable, true],
+    [nonCallable, { valueOf: 1 }, false],
+  ])('compares parsed params %o and %o -> %s', (a, b, expected) => {
+    // @ts-expect-error: experimental param parsers can return non-string values
+    expect(isSameRouteLocationParams({ id: a }, { id: b })).toBe(expected)
+  })
 })
 
 describe('isSameRouteLocation', () => {

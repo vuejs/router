@@ -20,7 +20,11 @@ import {
   type MaybeRef,
   type AnchorHTMLAttributes,
 } from 'vue'
-import { isSameRouteLocationParams, isSameRouteRecord } from './location'
+import {
+  isSameParamValue,
+  isSameRouteLocationParams,
+  isSameRouteRecord,
+} from './location'
 import { routerKey, routeLocationKey } from './injectionSymbols'
 import type { RouteRecord } from './matcher/types'
 import type { NavigationFailure } from './errors'
@@ -440,12 +444,13 @@ export function includesParams(
       if (
         !isArray(outerValue) ||
         outerValue.length !== innerValue.length ||
-        innerValue.some(
-          (value, i) => value.valueOf() !== outerValue[i].valueOf()
-        )
+        innerValue.some((value, i) => !isSameParamValue(value, outerValue[i]))
       )
         return false
-    } else if (innerValue !== outerValue) {
+    } else if (
+      isArray(outerValue) ||
+      !isSameParamValue(innerValue, outerValue)
+    ) {
       return false
     }
   }
