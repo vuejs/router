@@ -145,7 +145,7 @@ src/pages/
 
 ## 命名视图
 
-可以通过在文件名后附加 `@` + 名称来定义 [命名视图](https://router.vuejs.org/guide/essentials/named-views.html#named-views)，例如名为 `src/pages/index@aux.vue` 的文件将生成一个路由：
+可以通过在文件名后附加 `@` + 名称来定义 [命名视图](../guide/essentials/named-views.md#命名视图)，例如名为 `src/pages/index@aux.vue` 的文件将生成一个路由：
 
 ```js
 {
@@ -160,11 +160,11 @@ src/pages/
 
 ## 动态路由
 
-你可以通过用括号包裹 _参数名称_ 来添加 [路由参数](https://router.vuejs.org/guide/essentials/dynamic-matching.html)，例如 `src/pages/users/[id].vue` 将创建一个具有以下路径的路由：`/users/:id`。注意你可以在静态片段之间添加参数：`src/pages/users_[id].vue` -> `/users_:id`。你甚至可以添加多个参数：`src/pages/product_[skuId]_[seoDescription].vue`。
+你可以通过用括号包裹 _参数名称_ 来添加 [路由参数](../guide/essentials/dynamic-matching.md)，例如 `src/pages/users/[id].vue` 将创建一个具有以下路径的路由：`/users/:id`。注意你可以在静态片段之间添加参数：`src/pages/users_[id].vue` -> `/users_:id`。你甚至可以添加多个参数：`src/pages/product_[skuId]_[seoDescription].vue`。
 
-你可以通过用额外的一对括号包裹 _参数名称_ 来创建 [**可选参数**](https://router.vuejs.org/guide/essentials/route-matching-syntax.html#optional-parameters)，例如 `src/pages/users/[[id]].vue` 将创建一个具有以下路径的路由：`/users/:id?`。
+你可以通过用额外的一对括号包裹 _参数名称_ 来创建 [**可选参数**](../guide/essentials/route-matching-syntax.md#可选参数)，例如 `src/pages/users/[[id]].vue` 将创建一个具有以下路径的路由：`/users/:id?`。
 
-你可以通过在右括号后添加加号 (`+`) 来创建 [**可重复参数**](https://router.vuejs.org/guide/essentials/route-matching-syntax.html#repeatable-params)，例如 `src/pages/articles/[slugs]+.vue` 将创建一个具有以下路径的路由：`/articles/:slugs+`。
+你可以通过在右括号后添加加号 (`+`) 来创建 [**可重复参数**](../guide/essentials/route-matching-syntax.md#可重复的参数)，例如 `src/pages/articles/[slugs]+.vue` 将创建一个具有以下路径的路由：`/articles/:slugs+`。
 
 你可以将两者结合起来创建可选的可重复参数，例如 `src/pages/articles/[[slugs]]+.vue` 将创建一个具有以下路径的路由：`/articles/:slugs*`。
 

@@ -278,7 +278,7 @@ export const createApp = ViteSSG(
 
 ### 自动导入
 
-如果你使用 [unplugin-auto-import](https://github.com/unplugin/unplugin-auto-import)，请确保删除 `vue-router` 预设并使用 `vue-router` 导出的预设：
+如果你使用 [unplugin-auto-import](https://github.com/unplugin/unplugin-auto-import)，请确保删除 `vue-router` 预设并使用 `vue-router/unplugin` 导出的预设：
 
 <!-- prettier-ignore -->
 ```ts
