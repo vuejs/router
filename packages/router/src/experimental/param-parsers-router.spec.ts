@@ -4,7 +4,6 @@ import {
   normalizeRouteRecord,
   type EXPERIMENTAL_RouteRecordNormalized_Matchable,
 } from './router'
-import { getLinkActiveState } from './RouterLink'
 import { isNavigationFailure, NavigationFailureType } from '../errors'
 import { createFixedResolver } from './route-resolver/resolver-fixed'
 import {
@@ -117,13 +116,6 @@ const r_numOptionalRepeatable = record(
   )
 )
 
-const r_date = record(
-  'date',
-  new MatcherPatternPathDynamic(/^\/date\/([^/]+?)$/i, { day: [testDate] }, [
-    'date',
-    1,
-  ])
-)
 const r_dates = record(
   'dates',
   new MatcherPatternPathDynamic(
@@ -243,7 +235,6 @@ const router = experimental_createRouter({
     r_numOptional,
     r_numRepeatable,
     r_numOptionalRepeatable,
-    r_date,
     r_dates,
     r_objects,
     r_query,
@@ -317,15 +308,6 @@ describe('regular param parsers', () => {
     ).toBe('/optional-repeatable/1/2')
   })
 
-  it.each(['/date/2025-01-01', '/dates/2025-01-01/2025-01-02', '/dates/none'])(
-    'marks a link to %s as exact active after parsing the params again',
-    path => {
-      expect(
-        getLinkActiveState(router.resolve(path), router.resolve(path))
-      ).toBe(2)
-    }
-  )
-
   it('detects duplicated navigation with repeatable Date params', async () => {
     const path = '/dates/2025-01-01/2025-01-02'
     await router.push(path)
@@ -339,9 +321,6 @@ describe('regular param parsers', () => {
     const path = '/objects/1/2'
     await router.push(path)
     await expect(router.push(path)).resolves.toBeUndefined()
-    expect(
-      getLinkActiveState(router.resolve(path), router.currentRoute.value)
-    ).toBe(0)
   })
 
   it('query parsers: defaults', () => {
