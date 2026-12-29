@@ -839,7 +839,8 @@ export function createRouter(options: RouterOptions): Router {
             'beforeRouteEnter',
             to,
             from,
-            runWithContext
+            runWithContext,
+            () => pendingLocation !== to
           )
           guards.push(canceledNavigationCheck)
 

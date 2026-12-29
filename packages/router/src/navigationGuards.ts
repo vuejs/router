@@ -292,7 +292,8 @@ export function extractComponentsGuards(
   guardType: GuardType,
   to: RouteLocationNormalized,
   from: RouteLocationNormalizedLoaded,
-  runWithContext: <T>(fn: () => T) => T = fn => fn()
+  runWithContext: <T>(fn: () => T) => T = fn => fn(),
+  isCanceled?: () => boolean
 ) {
   const guards: Array<() => Promise<void>> = []
 
@@ -353,10 +354,18 @@ export function extractComponentsGuards(
 
       if (isRouteComponent(rawComponent)) {
         const guard = getOptionGuard(rawComponent, guardType)
-        guard &&
-          guards.push(
-            guardToPromiseFn(guard, to, from, record, name, runWithContext)
+        if (guard) {
+          const runGuard = guardToPromiseFn(
+            guard,
+            to,
+            from,
+            record,
+            name,
+            runWithContext
           )
+          // A previous view in the queue may have waited for a lazy component.
+          guards.push(() => (isCanceled?.() ? Promise.resolve() : runGuard()))
+        }
       } else {
         // start requesting the chunk already
         let componentPromise: Promise<
@@ -377,6 +386,8 @@ export function extractComponentsGuards(
               throw new Error(
                 `Couldn't resolve component "${name}" at "${record.path}"`
               )
+            // A newer navigation may be loading the same record through an alias.
+            if (isCanceled?.()) return
             const resolvedComponent = isESModule(resolved)
               ? resolved.default
               : resolved
@@ -432,6 +443,8 @@ export function loadRouteLocation(
                               )
                             )
 
+                          // A navigation may have filled the cache during this preload.
+                          if (record.components![name] !== rawComponent) return
                           const resolvedComponent = isESModule(resolved)
                             ? resolved.default
                             : resolved

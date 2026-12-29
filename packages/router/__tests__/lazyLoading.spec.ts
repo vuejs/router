@@ -1,5 +1,6 @@
 import { createRouter } from '../src/router'
 import { createMemoryHistory } from '../src/history/memory'
+import { loadRouteLocation } from '../src/navigationGuards'
 import type { RouterOptions } from '../src/router'
 import type { RouteComponent } from '../src/types'
 import { ticks } from './utils'
@@ -156,6 +157,83 @@ describe('Lazy Loading', () => {
 
     expect(component).toHaveBeenCalledTimes(1)
     expect(c2.component).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['cancelled first', 'cancelled last', 'preload last'])(
+    'keeps the active child when alias loads overlap (%s)',
+    async order => {
+      const first = Promise.withResolvers<RouteComponent>()
+      const second = Promise.withResolvers<RouteComponent>()
+      const component = vi
+        .fn(() => second.promise)
+        .mockReturnValueOnce(first.promise)
+      const { router } = newRouter({
+        routes: [
+          {
+            path: '/users',
+            alias: '/people',
+            children: [{ path: ':id', component }],
+          },
+        ],
+      })
+
+      const preload = order === 'preload last'
+      const pending = preload
+        ? loadRouteLocation(router.resolve('/users/1'))
+        : expect(router.push('/users/1')).resolves.toMatchObject({
+            type: NavigationFailureType.cancelled,
+          })
+      await ticks(1)
+      const navigation = router.push('/people/2')
+      await ticks(1)
+
+      if (order === 'cancelled first') {
+        first.resolve({})
+        await pending
+        const child = router.resolve('/people/2').matched[1]
+        expect(child.components!.default).toBe(component)
+      }
+      const active = {}
+      second.resolve(active)
+      await navigation
+      if (order !== 'cancelled first') {
+        first.resolve({})
+        await pending
+      }
+
+      const child = router.currentRoute.value.matched[1]
+      expect(child.components!.default).toBe(active)
+      expect(child.mods.default).toBe(active)
+    }
+  )
+
+  it('skips later views when navigation is cancelled during a lazy load', async () => {
+    const { component, resolve } = createLazyComponent()
+    const enter = vi.fn(() => '/redirect')
+    const { router } = newRouter({
+      routes: [
+        {
+          path: '/foo',
+          components: {
+            default: component,
+            sidebar: { beforeRouteEnter: enter },
+          },
+        },
+        { path: '/bar', component: {} },
+        { path: '/redirect', component: {} },
+      ],
+    })
+
+    const pending = router.push('/foo')
+    await ticks(1)
+    await router.push('/bar')
+    resolve()
+
+    await expect(pending).resolves.toMatchObject({
+      type: NavigationFailureType.cancelled,
+    })
+    expect(enter).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/bar')
   })
 
   it('avoid fetching async component if navigation is cancelled through beforeEnter', async () => {
