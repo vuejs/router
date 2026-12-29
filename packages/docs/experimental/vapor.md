@@ -32,7 +32,7 @@ app.mount('#app')
 ## Differences with the VDOM components
 
 - Vapor Mode has no Options API: `$router` and `$route` are not available in templates, and `beforeRouteEnter`, `beforeRouteUpdate`, and `beforeRouteLeave` component options are not called. Use `useRouter()`, `useRoute()`, `onBeforeRouteUpdate()`, and `onBeforeRouteLeave()` instead.
-- In the `<RouterView>` slot, `Component` is the route component instance. Render it with `<component :is="Component" />`. Props and slots passed to `<component>` are ignored: [pass props from the route](../guide/essentials/passing-props) or use the attributes of `<RouterView>` instead. Template refs, `:key`, `<KeepAlive>`, and `<Transition>` work.
+- In the `<RouterView>` slot, `Component` is a lazy dynamic block for the route component. Render it with `<component :is="Component" />`. Props, slots, template refs, `:key`, `<KeepAlive>`, and `<Transition>` all work on `<component>`.
 - VDOM route components render through `vaporInteropPlugin`. Without it, every route component must be a Vapor component.
 
 ## Server-Side Rendering
