@@ -197,7 +197,7 @@ You might only be interested in trying out Data Loaders. In that case, check out
 `DataLoaderPlugin` adds the [navigation guard](#The-Navigation-Guard) that handles the data loaders. It requires access to the router instance to attach the navigation guard as well as some other options:
 
 - `router`: The Vue Router instance.
-- `selectNavigationResult` (optional): Called wih an array of `NavigationResult` returned by loaders. It allows to decide the _fate_ of the navigation that was modified by loaders. See [NavigationResult](#Handling-multiple-navigation-results)
+- `selectNavigationResult` (optional): Called with an array of `NavigationResult` returned by loaders. It allows to decide the _fate_ of the navigation that was modified by loaders. See [NavigationResult](#Handling-multiple-navigation-results)
 
 ```ts{2,9}
 import { createApp } from 'vue'
