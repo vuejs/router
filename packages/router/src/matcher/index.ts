@@ -105,11 +105,6 @@ export function createRouterMatcher(
           // being non enumerable
           normalizeRouteRecord(
             assign({}, mainNormalizedRecord, {
-              // this allows us to hold a copy of the `components` option
-              // so that async components cache is hold on the original record
-              components: originalRecord
-                ? originalRecord.record.components
-                : mainNormalizedRecord.components,
               path: alias,
               // we might be the child of an alias
               aliasOf: originalRecord
@@ -438,7 +433,9 @@ export function normalizeRouteRecord(
     components:
       'components' in record
         ? record.components || null
-        : record.component && { default: record.component },
+        : record.aliasOf
+          ? record.aliasOf.components
+          : record.component && { default: record.component },
   }
 
   // mods contain modules and shouldn't be copied,

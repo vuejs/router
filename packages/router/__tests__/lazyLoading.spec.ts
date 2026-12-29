@@ -147,6 +147,12 @@ describe('Lazy Loading', () => {
     await router.push('/foo/c2')
     await router.push('/')
     await router.push('/foo/child')
+    const child = router.currentRoute.value.matched[1].components!.default
+
+    // Changing only the parent alias and query reuses the matched child.
+    await router.push('/bar/child?page=2')
+    expect(router.currentRoute.value.path).toBe('/bar/child')
+    expect(router.currentRoute.value.matched[1].components!.default).toBe(child)
 
     expect(component).toHaveBeenCalledTimes(1)
     expect(c2.component).toHaveBeenCalledTimes(1)
