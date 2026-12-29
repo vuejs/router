@@ -461,6 +461,19 @@ describe('resolveRelativePath', () => {
     expect(resolveRelativePath('../../../add', '/users/posva')).toBe('/add')
   })
 
+  it('resolves dot segments after ordinary segments', () => {
+    expect(resolveRelativePath('./guide/../api', '/docs/start')).toBe(
+      '/docs/api'
+    )
+    expect(resolveRelativePath('guide/./intro', '/docs/start')).toBe(
+      '/docs/guide/intro'
+    )
+    expect(resolveRelativePath('guide/..', '/docs/start')).toBe('/docs/')
+    expect(resolveRelativePath('guide/../../../api', '/docs/start')).toBe(
+      '/api'
+    )
+  })
+
   it('works with the root', () => {
     expect(resolveRelativePath('add', '/')).toBe('/add')
     expect(resolveRelativePath('./add', '/')).toBe('/add')
