@@ -124,6 +124,15 @@ describe('Vapor SSR hydration', () => {
       </main>`,
     ],
     [
+      'RouterView v-slot, with v-if and v-else',
+      `<main>
+        <RouterView v-slot="{ Component }">
+          <component v-if="Component" :is="Component" />
+          <p v-else>empty</p>
+        </RouterView>
+      </main>`,
+    ],
+    [
       'RouterView v-slot, in KeepAlive',
       `<main>
         <RouterView v-slot="{ Component }">

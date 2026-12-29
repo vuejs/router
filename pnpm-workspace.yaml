@@ -3,14 +3,15 @@ packages:
 
 shamefullyHoist: true
 virtualStoreType: global
+blockExoticSubdeps: false
 
 overrides:
   '@types/node': '^26.6.11'
-  '@vue/compiler-sfc': '^3.6.0-rc.21'
-  '@vue/runtime-dom': '^3.6.0-rc.21'
-  '@vue/server-renderer': '^3.6.0-rc.21'
+  '@vue/compiler-sfc': 'https://pkg.pr.new/vuejs/core/@vue/compiler-sfc@5b418be'
+  '@vue/runtime-dom': 'https://pkg.pr.new/vuejs/core/@vue/runtime-dom@5b418be'
+  '@vue/server-renderer': 'https://pkg.pr.new/vuejs/core/@vue/server-renderer@5b418be'
   'vite': '^8.4.1'
-  'vue': '^3.6.0-rc.21'
+  'vue': 'https://pkg.pr.new/vue@5b418be'
 
 allowBuilds:
   chromedriver: true

@@ -1,6 +1,8 @@
 /**
  * @vitest-environment happy-dom
  */
+import v8 from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   createVaporApp,
   defineComponent,
@@ -263,6 +265,86 @@ describe('Vapor RouterView', () => {
     expect(leave.mock.contexts[0]).toMatchObject({ msg: 'hi' })
   })
 
+  it('keeps the VDOM leave guard when a cached view has a template ref', async () => {
+    const leave = vi.fn(() => false)
+    const User = defineComponent({
+      props: { id: String },
+      expose: ['id'],
+      beforeRouteLeave: leave,
+      render() {
+        return h('p', this.id)
+      },
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/u/:id', component: User, props: true },
+        { path: '/other', component: staticPage('Other') },
+      ],
+    })
+    const view = ref()
+    await router.push('/u/1')
+    app = createVaporApp(
+      defineVaporComponent({
+        setup: () => ({ view }),
+        render: compileVapor(`<RouterView v-slot="{ Component }">
+          <KeepAlive><component :is="Component" ref="view" /></KeepAlive>
+        </RouterView>`),
+      })
+    )
+    app.use(vaporInteropPlugin).use(router)
+    app.component('RouterView', RouterView)
+    app.mount(host)
+    await nextTick()
+    expect(view.value.id).toBe('1')
+
+    await router.push('/u/2')
+    await nextTick()
+    expect(view.value.id).toBe('2')
+    await router.push('/other')
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(leave.mock.contexts[0]).toBe(view.value)
+    expect(router.currentRoute.value.path).toBe('/u/2')
+  })
+
+  it('keeps the VDOM leave guard exposed instance when <component> has a dynamic null ref', async () => {
+    const leave = vi.fn(() => false)
+    const User = defineComponent({
+      props: { id: String },
+      setup(props, { expose }) {
+        expose({ secret: () => props.id })
+        return () => h('p', props.id)
+      },
+      beforeRouteLeave: leave,
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/u/:id', component: User, props: true },
+        { path: '/other', component: staticPage('Other') },
+      ],
+    })
+    const dynamicRef = ref<unknown>(null)
+    await router.push('/u/1')
+    app = createVaporApp(
+      defineVaporComponent({
+        setup: () => ({ dynamicRef }),
+        render: compileVapor(`<RouterView v-slot="{ Component }">
+          <component :is="Component" :ref="dynamicRef" />
+        </RouterView>`),
+      })
+    )
+    app.use(vaporInteropPlugin).use(router)
+    app.component('RouterView', RouterView)
+    app.mount(host)
+    await nextTick()
+
+    await router.push('/other')
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect((leave.mock.contexts[0] as any)?.secret?.()).toBe('1')
+    expect(router.currentRoute.value.path).toBe('/u/1')
+  })
+
   it('renders VDOM route components of the experimental router', async () => {
     const leave = vi.fn()
     const page = (name: string) =>
@@ -477,6 +559,173 @@ describe('Vapor RouterView', () => {
       expect(dom()).toBe('1')
       expect(events).toContain('activated:Counter')
       expect(events).not.toContain('mounted:Counter')
+    })
+
+    it('keeps keyed views alive separately with KeepAlive and :key', async () => {
+      let setups = 0
+      const User = page(
+        'User',
+        `<button @click="count++">{{ count }}:{{ route.params.id }}</button>`,
+        () => setups++
+      )
+      const { go } = await setup(
+        [{ path: '/u/:id', component: User }],
+        `<RouterView v-slot="{ Component, route }">
+          <KeepAlive><component :is="Component" :key="route.path" /></KeepAlive>
+        </RouterView>`
+      )
+      await go('/u/1')
+      host.querySelector('button')!.click()
+      await nextTick()
+      expect(dom()).toBe('1:1')
+
+      await go('/u/2')
+      expect(dom()).toBe('0:2')
+      expect(setups).toBe(2)
+
+      await go('/u/1')
+      expect(dom()).toBe('1:1')
+      expect(setups).toBe(2)
+      expect(events).toContain('activated:User')
+    })
+
+    it('forwards props and slots passed to <component :is="Component">', async () => {
+      const Page = defineVaporComponent({
+        props: { id: String, extra: String },
+        render: compileVapor(
+          '<p>{{ $props.id }}:{{ $props.extra }}:<slot /></p>'
+        ),
+      })
+      const extra = ref('init')
+      const { go } = await setup(
+        [{ path: '/u/:id', component: Page, props: true }],
+        `<RouterView class="view" v-slot="{ Component }">
+          <component :is="Component" :extra="extra" class="slot-cls">child</component>
+        </RouterView>`,
+        () => ({ extra })
+      )
+      await go('/u/1')
+      const p = host.querySelector('p')!
+      expect(p.textContent).toBe('1:init:child')
+      expect(p.className).toBe('view slot-cls')
+
+      extra.value = 'next'
+      await nextTick()
+      expect(p.textContent).toBe('1:next:child')
+    })
+
+    it('defers incoming setup until outgoing leaves in Transition mode="out-in"', async () => {
+      const order: string[] = []
+      let finishLeave: (() => void) | undefined
+      const A = defineVaporComponent({
+        setup() {
+          order.push('setup:A')
+        },
+        render: compileVapor('<p>A</p>'),
+      })
+      const B = defineVaporComponent({
+        setup() {
+          order.push('setup:B')
+          onMounted(() => order.push('mounted:B'))
+        },
+        render: compileVapor('<p>B</p>'),
+      })
+      const { router } = await setup(
+        [
+          { path: '/a', component: A },
+          { path: '/b', component: B },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <Transition mode="out-in" :css="false" @leave="onLeave">
+            <component :is="Component" />
+          </Transition>
+        </RouterView>`,
+        () => ({
+          onLeave(_el: Element, done: () => void) {
+            order.push('leave:A')
+            finishLeave = done
+          },
+        })
+      )
+      await router.push('/a')
+      await nextTick()
+      finishLeave?.()
+      await nextTick()
+      await nextTick()
+      order.length = 0
+      finishLeave = undefined
+
+      await router.push('/b')
+      await nextTick()
+      expect(order).toEqual(['leave:A'])
+
+      finishLeave!()
+      await nextTick()
+      await nextTick()
+      expect(order).toEqual(['leave:A', 'setup:B', 'mounted:B'])
+      expect(dom()).toBe('B')
+    })
+
+    it('does not throw when leaving to an unmatched route under Transition', async () => {
+      let finishLeave: (() => void) | undefined
+      const runFinishLeave = () => finishLeave?.()
+      const Page = defineVaporComponent({
+        props: { id: String },
+        render: compileVapor('<p>{{ $props.id }}</p>'),
+      })
+      const { router } = await setup(
+        [{ path: '/u/:id', component: Page, props: true }],
+        `<RouterView v-slot="{ Component }">
+          <Transition mode="out-in" :css="false" @leave="onLeave">
+            <component :is="Component" />
+          </Transition>
+        </RouterView>`,
+        () => ({
+          onLeave(_el: Element, done: () => void) {
+            finishLeave = done
+          },
+        })
+      )
+      await router.push('/u/1')
+      await nextTick()
+      runFinishLeave()
+      await nextTick()
+      expect(dom()).toBe('1')
+
+      finishLeave = undefined
+      await router.push('/nope')
+      await nextTick()
+      runFinishLeave()
+      await nextTick()
+      expect(dom()).toBe('')
+    })
+
+    it('passes object and function route props and reacts to route prop updates', async () => {
+      const WithProps = defineVaporComponent({
+        props: { id: [String, Number], other: String },
+        render: compileVapor('<p>{{ $props.id }}:{{ $props.other }}</p>'),
+      })
+      const { go } = await setup([
+        {
+          path: '/obj',
+          component: WithProps,
+          props: { id: 'foo', other: 'fixed' },
+        },
+        {
+          path: '/fn/:id',
+          component: WithProps,
+          props: route => ({
+            id: Number(route.params.id) * 2,
+            other: String(route.query.q || ''),
+          }),
+        },
+      ])
+      await go('/obj')
+      expect(dom()).toBe('foo:fixed')
+      await go('/fn/3?q=hi')
+      expect(dom()).toBe('6:hi')
+      await go('/fn/4?q=next')
+      expect(dom()).toBe('8:next')
     })
 
     it('exposes the view through a template ref', async () => {
@@ -709,5 +958,257 @@ describe('Vapor RouterView', () => {
         expect(events).toEqual(['activated:A', 'settled:0:/a dom="A /a"'])
       )
     })
+  })
+
+  describe('memory cleanup', () => {
+    async function collectGarbage() {
+      // Flush Vue dev's 3s late-devtools event buffer (which stays active under
+      // happy-dom because its userAgent does not contain "jsdom").
+      const replay = (globalThis as any).__VUE_DEVTOOLS_HOOK_REPLAY__
+      if (replay) {
+        const noop = () => {}
+        const hook = {
+          emit: noop,
+          on: noop,
+          once: noop,
+          off: noop,
+          appRecords: [],
+        }
+        replay.forEach((cb: (h: typeof hook) => void) => cb(hook))
+        ;(globalThis as any).__VUE_DEVTOOLS_HOOK_REPLAY__ = null
+      }
+      // Yield a macrotask so WeakRef.deref() KeepDuringJob entries clear.
+      await new Promise(resolve => setTimeout(resolve, 0))
+      v8.setFlagsFromString('--expose-gc')
+      const gc = runInNewContext('gc') as () => void
+      gc()
+    }
+
+    // Create WeakRef in its own synchronous frame so the async test's suspended
+    // register file does not retain the temporary DOM element reference.
+    const captureElement = (selector: string) => {
+      const el = host.querySelector(selector)!
+      return new WeakRef(el)
+    }
+
+    it.each([
+      ['default outlet', '<RouterView />'],
+      [
+        'v-slot outlet',
+        `<RouterView v-slot="{ Component }">
+          <component :is="Component" />
+        </RouterView>`,
+      ],
+      [
+        'v-slot with v-if',
+        `<RouterView v-slot="{ Component }">
+          <component v-if="Component" :is="Component" />
+        </RouterView>`,
+      ],
+    ])(
+      'releases previous Vapor route components on navigation (%s)',
+      async (_, template) => {
+        const { go } = await setup(
+          [
+            { path: '/a', component: staticPage('A') },
+            { path: '/b', component: staticPage('B') },
+          ],
+          template
+        )
+        await go('/a')
+        const refA = captureElement('p')
+        expect(host.querySelector('p')?.textContent).toBe('A')
+
+        await go('/b')
+        expect(dom()).toBe('B')
+        await go('/a')
+        await go('/b')
+        await collectGarbage()
+
+        expect(refA.deref()).toBeUndefined()
+      }
+    )
+
+    it('releases evicted KeepAlive route components', async () => {
+      const { go } = await setup(
+        [
+          { path: '/a', component: staticPage('A') },
+          { path: '/b', component: staticPage('B') },
+          { path: '/c', component: staticPage('C') },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <KeepAlive :max="1"><component :is="Component" /></KeepAlive>
+        </RouterView>`
+      )
+      await go('/a')
+      const refA = captureElement('p')
+      expect(host.querySelector('p')?.textContent).toBe('A')
+
+      // Navigating to /b evicts /a from KeepAlive (max=1); /c clears any slot
+      await go('/b')
+      await go('/c')
+      expect(dom()).toBe('C')
+      await collectGarbage()
+
+      expect(refA.deref()).toBeUndefined()
+    })
+
+    it('does not instantiate route components hidden by v-if', async () => {
+      let setups = 0
+      const A = defineVaporComponent({
+        setup() {
+          setups++
+        },
+        render: compileVapor('<p>A</p>'),
+      })
+      const show = ref(false)
+      const { go } = await setup(
+        [
+          { path: '/a', component: A },
+          { path: '/b', component: staticPage('B') },
+        ],
+        `<RouterView v-slot="{ Component }">
+          <component v-if="Component && show" :is="Component" />
+        </RouterView>`,
+        () => ({ show })
+      )
+      await go('/a')
+      expect(setups).toBe(0)
+
+      show.value = true
+      await nextTick()
+      expect(setups).toBe(1)
+      expect(dom()).toBe('A')
+    })
+
+    it.each([
+      ['default outlet', '<RouterView />'],
+      [
+        'v-slot with v-if',
+        `<RouterView v-slot="{ Component }">
+          <component v-if="Component" :is="Component" />
+        </RouterView>`,
+      ],
+    ])(
+      'releases previous VDOM route components with vaporInteropPlugin (%s)',
+      async (_, template) => {
+        let setups = 0
+        const Vdom = (name: string) =>
+          defineComponent({
+            setup() {
+              setups++
+              return () => h('p', name)
+            },
+          })
+        const router = createRouter({
+          history: createMemoryHistory(),
+          routes: [
+            { path: '/a', component: Vdom('A') },
+            { path: '/b', component: Vdom('B') },
+          ],
+        })
+        app = createVaporApp(
+          defineVaporComponent({ render: compileVapor(template) })
+        )
+        app.use(vaporInteropPlugin).use(router)
+        app.component('RouterView', RouterView)
+        app.mount(host)
+
+        await router.push('/a')
+        await nextTick()
+        const refA = captureElement('p')
+        expect(host.querySelector('p')?.textContent).toBe('A')
+        expect(setups).toBe(1)
+
+        await router.push('/b')
+        await nextTick()
+        expect(dom()).toBe('B')
+        expect(setups).toBe(2)
+        await collectGarbage()
+
+        expect(refA.deref()).toBeUndefined()
+      }
+    )
+
+    it('releases evicted VDOM KeepAlive route components with vaporInteropPlugin', async () => {
+      let setupsA = 0
+      const Vdom = (name: string, onSetup?: () => void) =>
+        defineComponent({
+          setup() {
+            onSetup?.()
+            return () => h('p', name)
+          },
+        })
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/a', component: Vdom('A', () => setupsA++) },
+          { path: '/b', component: Vdom('B') },
+          { path: '/c', component: Vdom('C') },
+        ],
+      })
+      app = createVaporApp(
+        defineVaporComponent({
+          render: compileVapor(`<RouterView v-slot="{ Component }">
+            <KeepAlive :max="2"><component :is="Component" /></KeepAlive>
+          </RouterView>`),
+        })
+      )
+      app.use(vaporInteropPlugin).use(router)
+      app.component('RouterView', RouterView)
+      app.component('KeepAlive', VaporKeepAlive)
+      app.mount(host)
+
+      await router.push('/a')
+      await nextTick()
+      const refA = captureElement('p')
+      expect(host.querySelector('p')?.textContent).toBe('A')
+      expect(setupsA).toBe(1)
+
+      // Toggle /b -> /a (KeepAlive cache hit) -> /b -> /c (evicts /a)
+      await router.push('/b')
+      await nextTick()
+      await router.push('/a')
+      await nextTick()
+      expect(setupsA).toBe(1)
+      expect(dom()).toBe('A')
+      await router.push('/b')
+      await nextTick()
+      await router.push('/c')
+      await nextTick()
+      expect(dom()).toBe('C')
+      await collectGarbage()
+
+      expect(refA.deref()).toBeUndefined()
+    })
+
+    it.each(['out-in', 'in-out'])(
+      'preserves leave guards after Transition %s switches to a reused component',
+      async mode => {
+        const leave = vi.fn()
+        const Shared = page('S', undefined, () => onBeforeRouteLeave(leave))
+        const { go } = await setup(
+          [
+            { path: '/a', component: staticPage('A') },
+            { path: '/x', component: Shared },
+            { path: '/y', component: Shared },
+            { path: '/other', component: staticPage('Other') },
+          ],
+          `<RouterView v-slot="{ Component }">
+            <Transition mode="${mode}"><component :is="Component" /></Transition>
+          </RouterView>`
+        )
+        await go('/a')
+        await vi.waitFor(() => expect(dom()).toBe('A'))
+        await go('/x')
+        await vi.waitFor(() => expect(dom()).toBe('S /x'))
+        await go('/y')
+        await vi.waitFor(() => expect(dom()).toBe('S /y'))
+        expect(leave).toHaveBeenCalledTimes(1)
+        await go('/other')
+        await vi.waitFor(() => expect(dom()).toBe('Other'))
+        expect(leave).toHaveBeenCalledTimes(2)
+      }
+    )
   })
 })
