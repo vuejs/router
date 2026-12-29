@@ -238,6 +238,59 @@ describe('Vapor RouterLink', () => {
     expect('Unhandled error during execution of setup').toHaveBeenWarned()
   })
 
+  it('passes the target and the current route to linkClass', async () => {
+    const { classes, go } = await factory(
+      `<RouterLink to="/about?tab=info">info</RouterLink>`,
+      {
+        initial: '/about?tab=info',
+        router: createTestRouter({
+          linkClass: (_state, target, current) =>
+            target.fullPath === current.fullPath ? 'same' : null,
+        }),
+      }
+    )
+    expect(classes()).toEqual(['same'])
+    await go('/about?tab=team')
+    expect(classes()).toEqual([])
+  })
+
+  it('uses a custom aria-current-value', async () => {
+    const { find } = await factory(
+      `<RouterLink to="/about" aria-current-value="time">a</RouterLink>`,
+      { initial: '/about' }
+    )
+    expect(find('a').getAttribute('aria-current')).toBe('time')
+  })
+
+  it('replaces the current entry with replace', async () => {
+    const { find, router, go } = await factory(
+      `<RouterLink to="/about" replace>a</RouterLink>`
+    )
+    await go('/users/1')
+    find('a').click()
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe('/about')
+    )
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
+  })
+
+  it('does not re-run its render effect for inactive links on unrelated navigations', async () => {
+    const readLinkClass = vi.fn(() => undefined)
+    const router = createTestRouter()
+    Object.defineProperty(router.options, 'linkClass', { get: readLinkClass })
+    const { go } = await factory(
+      `<RouterLink to="/about">about</RouterLink><RouterView />`,
+      { initial: '/', router }
+    )
+    readLinkClass.mockClear()
+    await go('/users/1')
+    await go('/users/2')
+    expect(readLinkClass).not.toHaveBeenCalled()
+    await go('/about')
+    expect(readLinkClass).toHaveBeenCalledTimes(1)
+  })
+
   it('exposes useLink', () => {
     expect(RouterLink.useLink).toBe(useLink)
   })
