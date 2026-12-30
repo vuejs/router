@@ -83,4 +83,27 @@ describe('hash history edge cases', () => {
     // expect(spy).toHaveBeenCalledTimes(1)
     // expect(spy).toHaveBeenCalledWith(-1)
   })
+
+  it('correctly sets the url when it is manually changed but the redirect in guard is aborted', async () => {
+    const history = createMemoryHistory() as RouterHistory_Test
+    const router = createRouter({
+      history,
+      routes: [
+        { path: '/', component },
+        { path: '/foo', component },
+        { path: '/bar', component },
+      ],
+    })
+
+    await router.push('/foo')
+    router.beforeEach(to => {
+      if (to.path === '/') return '/bar'
+      return to.path !== '/bar'
+    })
+
+    history.changeURL('/')
+    await tick()
+    expect(router.currentRoute.value.fullPath).toBe('/foo')
+    expect(history.location).toBe('/foo')
+  })
 })
