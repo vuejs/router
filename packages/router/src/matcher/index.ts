@@ -201,6 +201,13 @@ export function createRouterMatcher(
       // }
     }
 
+    // A dynamically added child misses the parent's initial alias traversal.
+    if (parent && originalMatcher) {
+      for (const alias of parent.alias) {
+        addRoute(record, alias, originalMatcher)
+      }
+    }
+
     return originalMatcher
       ? () => {
           // since other matchers are aliases, they should be removed by the original matcher
