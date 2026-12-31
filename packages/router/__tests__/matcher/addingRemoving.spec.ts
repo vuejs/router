@@ -364,7 +364,12 @@ describe('Matcher: adding and removing records', () => {
       matcher.getRecordMatcher('admin')
     )
 
-    const paths = ['/admin/settings', '/admin/config', '/a/settings', '/a/config']
+    const paths = [
+      '/admin/settings',
+      '/admin/config',
+      '/a/settings',
+      '/a/config',
+    ]
     for (const path of paths) {
       expect(matcher.resolve({ path }, currentLocation).name).toBe('settings')
     }
