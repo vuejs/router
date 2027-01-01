@@ -11,6 +11,10 @@ import { isRouteComponent } from '../../src/utils'
 const FunctionalHome: FunctionalComponent = () => null
 FunctionalHome.displayName = 'Home'
 
+const FunctionalWithProps: FunctionalComponent<{ id: string }> = props =>
+  props.id
+FunctionalWithProps.props = ['id']
+
 const lazyHome = async () => components.Home
 const lazyFunctionalHome = async () => FunctionalHome
 
@@ -48,6 +52,9 @@ describe('loadRouteLocation', () => {
     await expectLoadedComponents([{ path: '/', component: FunctionalHome }])
     await expectLoadedComponents([
       { path: '/', components: { name: FunctionalHome } },
+    ])
+    await expectLoadedComponents([
+      { path: '/', component: FunctionalWithProps },
     ])
   })
 
