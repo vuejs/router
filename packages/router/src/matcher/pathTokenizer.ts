@@ -172,10 +172,19 @@ export function tokenizePath(path: string): Array<Token[]> {
         // is this really something people need since you can also write
         // /prefix_:p()_suffix
         if (char === ')') {
-          // handle the escaped )
-          if (customRe[customRe.length - 1] == '\\')
-            customRe = customRe.slice(0, -1) + char
-          else state = TokenizerState.ParamRegExpEnd
+          // An odd number of trailing backslashes escapes the paren for the
+          // tokenizer, so pairs of backslashes collapse to one in the regexp
+          // and the paren is kept. An even number leaves the paren closing
+          // the custom regexp, keeping every backslash.
+          let backslashes = 0
+          while (customRe[customRe.length - 1 - backslashes] === '\\')
+            backslashes++
+          if (backslashes % 2) {
+            customRe =
+              customRe.slice(0, customRe.length - backslashes) +
+              '\\'.repeat((backslashes - 1) / 2) +
+              char
+          } else state = TokenizerState.ParamRegExpEnd
         } else {
           customRe += char
         }

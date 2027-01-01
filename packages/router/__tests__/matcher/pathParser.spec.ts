@@ -253,6 +253,37 @@ describe('Path parser', () => {
       ])
     })
 
+    it('param custom re matching a literal closing paren', () => {
+      expect(tokenizePath('/:id(\\d+\\\\\\))')).toEqual([
+        [
+          {
+            type: TokenType.Param,
+            value: 'id',
+            regexp: '\\d+\\)',
+            repeatable: false,
+            optional: false,
+          },
+        ],
+      ])
+      const parser = tokensToParser(tokenizePath('/:id(\\d+\\\\\\))'))
+      expect(parser.parse('/42)')).toEqual({ id: '42)' })
+      expect(parser.parse('/42')).toBeNull()
+    })
+
+    it('param custom re ending with escaped backslash', () => {
+      expect(tokenizePath('/:id(\\\\)')).toEqual([
+        [
+          {
+            type: TokenType.Param,
+            value: 'id',
+            regexp: '\\\\',
+            repeatable: false,
+            optional: false,
+          },
+        ],
+      ])
+    })
+
     it('param custom re followed by static', () => {
       expect(tokenizePath('/:id(\\d+)hey')).toEqual([
         [
