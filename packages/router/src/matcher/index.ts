@@ -90,6 +90,10 @@ export function createRouterMatcher(
       // we might be the child of an alias
       assign({}, record, { aliasOf: originalRecord && originalRecord.record })
     )
+    // Share the resolved lazy components with the child on the original path.
+    if (originalRecord) {
+      mainNormalizedRecord.components = originalRecord.record.components
+    }
     if (__DEV__) {
       checkChildMissingNameWithEmptyPath(mainNormalizedRecord, parent)
     }
@@ -199,6 +203,13 @@ export function createRouterMatcher(
       // if (parent && isAliasRecord(originalRecord)) {
       //   parent.children.push(originalRecord)
       // }
+    }
+
+    // A dynamically added child misses the parent's initial alias traversal.
+    if (parent && originalMatcher) {
+      for (const alias of parent.alias) {
+        addRoute(record, alias, originalMatcher)
+      }
     }
 
     return originalMatcher

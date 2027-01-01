@@ -354,6 +354,32 @@ describe('Matcher: adding and removing records', () => {
     })
   })
 
+  it('adds and removes dynamic children under parent aliases', () => {
+    const matcher = createRouterMatcher(
+      [{ path: '/admin', name: 'admin', alias: '/a', component }],
+      {}
+    )
+    const remove = matcher.addRoute(
+      { path: 'settings', name: 'settings', alias: 'config', component },
+      matcher.getRecordMatcher('admin')
+    )
+
+    const paths = [
+      '/admin/settings',
+      '/admin/config',
+      '/a/settings',
+      '/a/config',
+    ]
+    for (const path of paths) {
+      expect(matcher.resolve({ path }, currentLocation).name).toBe('settings')
+    }
+
+    remove()
+    for (const path of paths) {
+      expect(matcher.resolve({ path }, currentLocation).matched).toHaveLength(0)
+    }
+  })
+
   it('removes all children alias when removing parent by name', () => {
     const matcher = createRouterMatcher([], {})
     matcher.addRoute({

@@ -1315,6 +1315,24 @@ describe('Router', () => {
       })
     })
 
+    it('loads a dynamic child only once across parent aliases', async () => {
+      const { router } = await newRouter()
+      const load = vi.fn(async () => components.Foo)
+      router.addRoute({
+        path: '/lazy-parent',
+        alias: '/lazy-alias',
+        name: 'lazy-parent',
+        component: components.Nested,
+      })
+      router.addRoute('lazy-parent', { path: 'child', component: load })
+
+      await router.push('/lazy-parent/child')
+      await router.push('/lazy-parent')
+      await router.push('/lazy-alias/child')
+      expect(router.currentRoute.value.matched).toHaveLength(2)
+      expect(load).toHaveBeenCalledTimes(1)
+    })
+
     it('checks if a route exists', async () => {
       const { router } = await newRouter()
       router.addRoute({
