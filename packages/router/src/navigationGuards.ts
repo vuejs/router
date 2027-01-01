@@ -420,7 +420,7 @@ export function loadRouteLocation(
                   const rawComponent = record.components![name]
                   if (
                     typeof rawComponent === 'function' &&
-                    !('displayName' in rawComponent)
+                    !isRouteComponent(rawComponent)
                   ) {
                     promises.push(
                       (rawComponent as Lazy<RouteComponent>)().then(
