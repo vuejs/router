@@ -83,7 +83,7 @@ In the example above we are exporting multiple loaders but we don't need to care
 **Caveat**: must call **and await** all nested loaders at the top of the parent loader (see `useUserData()` and `useCurrentUserData()`). You cannot put a different regular `await` in between. If you really need to await **anything that isn't a loader** in between, wrap the promise with `withLoaderContext()` to ensure the loader context is properly restored:
 
 ```ts{5}
-import { withLoaderContext } from 'vue-router/experimental'
+import { defineBasicLoader, withLoaderContext } from 'vue-router/experimental'
 
 export const useUserCommonFriends = defineBasicLoader(async (route) => {
   const user = await useUserData()

@@ -187,7 +187,12 @@ Pass `signal` to your listeners so they are removed when the app is unmounted. W
 To keep the default events and add your own, call `SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT`:
 
 ```ts
-import { SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT } from 'vue-router/experimental'
+import {
+  SCROLL_RESTORATION_CAPTURE_DEFAULT,
+  SCROLL_RESTORATION_RESTORE_DEFAULT,
+  SCROLL_RESTORATION_SETUP_LISTENERS_DEFAULT,
+  ScrollRestoration,
+} from 'vue-router/experimental'
 
 app.use(ScrollRestoration, {
   router,
