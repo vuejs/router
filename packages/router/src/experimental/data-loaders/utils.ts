@@ -49,10 +49,12 @@ export let currentContext: LoaderContext | undefined | null
 const AsyncStorage = (globalThis as any).process?.getBuiltinModule?.(
   'node:async_hooks'
 )?.AsyncLocalStorage
-const asyncStorage: {
-  getStore(): LoaderContext | null | undefined
-  enterWith(store: LoaderContext | null): void
-} = AsyncStorage && new AsyncStorage()
+let asyncStorage:
+  | {
+      getStore(): LoaderContext | null | undefined
+      enterWith(store: LoaderContext | null): void
+    }
+  | undefined = AsyncStorage && new AsyncStorage()
 
 /**
  * Get the context of the loader that is currently running. Returns an empty
@@ -78,8 +80,17 @@ export function setCurrentContext(
   context?: typeof currentContext | readonly []
 ) {
   const value = context?.length ? context : null
-  if (asyncStorage) asyncStorage.enterWith(value)
-  else currentContext = value
+  if (asyncStorage) {
+    try {
+      asyncStorage.enterWith(value)
+      return
+    } catch {
+      // some runtimes expose AsyncLocalStorage without implementing
+      // enterWith() (cloudflare/workerd#6924): give up on it and use the global
+      asyncStorage = undefined
+    }
+  }
+  currentContext = value
 }
 
 /**
