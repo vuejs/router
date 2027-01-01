@@ -1,22 +1,25 @@
 import {
   computed,
   createComponent,
+  createDynamicBlock,
   createDynamicComponent,
   createSlot,
   createTemplateRefSetter,
   defineVaporComponent,
   isVaporComponent,
+  mergeProps,
   nextTick,
   onActivated,
   onMounted,
+  onScopeDispose,
   onUnmounted,
-  queuePostFlushCb,
   watch,
   type AllowedComponentProps,
   type Block,
   type ComponentCustomProps,
   type VaporComponent,
   type VaporComponentInstance,
+  type VaporDynamicBlock,
   type VaporFragment,
   type VNodeProps,
 } from 'vue'
@@ -51,7 +54,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
       watch(
         () => [viewRef.value, matchedRouteRef.value, props.name] as const,
         ([instance, record, name]) => {
-          // only VDOM instances have `$`, Vapor refs are the exposed values
+          // only VDOM public instances have `$`
           if (
             record &&
             // records of the experimental router have no instances
@@ -77,101 +80,115 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
       return matchedRoute && matchedRoute.components![props.name]
     })
     const setRef = createTemplateRefSetter()
-    // last created view, undefined if nothing is displayed
-    let view: VaporComponentInstance | VaporFragment | undefined
-    // `view` was created by the render that is still running
-    let isFresh = false
+    // currently active view and its component type, undefined if nothing is displayed
+    let activeView: VaporComponentInstance | VaporFragment | undefined
+    let activeViewType: VaporComponent | undefined
     // views that have their hooks, as KeepAlive returns the ones it cached
     const tracked = new WeakSet<VaporComponentInstance>()
 
     const settleView = () => {
       const route = routeToDisplay.value
       nextTick(() => {
-        // mounted views: Transition out-in mounts them later
+        // mounted views matching the current route component: Transition out-in
+        // mounts the incoming view later, after the outgoing one leaves
         if (
-          view &&
-          (!isVaporComponent(view) || (view.isMounted && !view.isDeactivated))
+          activeView &&
+          activeViewType === ViewComponent.value &&
+          (!isVaporComponent(activeView) ||
+            (activeView.isMounted && !activeView.isDeactivated))
         ) {
           settle(route)
         }
       })
     }
-    // reused and activated views
+    // reused views (same component across param/query/record changes)
     watch(routeToDisplay, settleView, { flush: 'post' })
 
-    // the instance is created when read, so KeepAlive can cache it
+    const resolveRouteProps = () => {
+      const matched = matchedRouteRef.value
+      const routePropsOption = matched && matched.props[props.name]
+      return assign(
+        {},
+        routePropsOption
+          ? routePropsOption === true
+            ? routeToDisplay.value.params
+            : typeof routePropsOption === 'function'
+              ? routePropsOption(routeToDisplay.value)
+              : routePropsOption
+          : null,
+        attrs
+      )
+    }
+
+    // Lazy block factory so `<component :is="Component" />` instantiates the
+    // route component inside its own branch scope, KeepAlive key context,
+    // Transition out-in timing, and SSR hydration branch.
+    const boundComponent = computed<VaporDynamicBlock | undefined>(() => {
+      const Comp = ViewComponent.value as VaporComponent | undefined
+      if (!Comp) return undefined
+      return createDynamicBlock((rawProps, rawSlots, flags, once) => {
+        const created = createComponent(
+          Comp,
+          rawProps
+            ? () =>
+                mergeProps(
+                  resolveRouteProps(),
+                  typeof rawProps === 'function' ? rawProps() : rawProps
+                )
+            : resolveRouteProps,
+          rawSlots,
+          // DYNAMIC_PROPS: each route has its own set of props.
+          flags | 8,
+          once
+        )
+        activeView = created
+        activeViewType = Comp
+        onScopeDispose(() => {
+          if (activeView === created) {
+            activeView = undefined
+            viewRef.value = null
+          }
+        }, true)
+        // VDOM component through vaporInteropPlugin
+        if (!isVaporComponent(created)) {
+          setRef(created, viewRef)
+          settleView()
+        } else if (!tracked.has(created)) {
+          tracked.add(created)
+          const instance = created
+          const onViewMounted = () => {
+            viewRef.value = instance as any
+            if ((__DEV__ || __FEATURE_PROD_DEVTOOLS__) && isBrowser) {
+              const record = matchedRouteRef.value
+              // @ts-expect-error: internal
+              instance.__vrv_devtools = {
+                depth: depth!.value,
+                name: record!.name,
+                path: record!.path,
+                meta: record!.meta,
+              } satisfies RouterViewDevtoolsContext
+            }
+            settleView()
+          }
+          // a hydrated view is already mounted: its hook would not run.
+          // Later, as this callback must not track what the hook reads.
+          if (instance.isMounted) nextTick(onViewMounted)
+          else onMounted(onViewMounted, instance)
+          // a new function: the hook is wrapped once per function
+          onActivated(() => {
+            activeView = instance
+            activeViewType = Comp
+            viewRef.value = instance as any
+            settleView()
+          }, instance)
+        }
+        return created
+      })
+    })
+
     const slotProps = {
       get Component() {
-        const Component = ViewComponent.value as VaporComponent | undefined
-        if (!Component) return (view = undefined)
-        // a view created but not mounted yet is reused, e.g. when read by
-        // `v-if` and `:is`. A hydrated view is mounted when it is created,
-        // so it is reused until its render is over.
-        if (
-          !view ||
-          !isVaporComponent(view) ||
-          view.type !== Component ||
-          (view.isMounted && !isFresh)
-        ) {
-          isFresh = true
-          // freshness ends with the render that created the view: a later
-          // render (e.g. a keyed branch change) creates a new instance
-          // instead of reusing this mounted one.
-          queuePostFlushCb(() => (isFresh = false))
-          // only read ViewComponent: a new route record with the same
-          // component must reuse the view
-          view = createComponent(
-            Component,
-            () => {
-              const route = routeToDisplay.value
-              const routePropsOption = matchedRouteRef.value!.props[props.name]
-              return assign(
-                {},
-                routePropsOption
-                  ? routePropsOption === true
-                    ? route.params
-                    : typeof routePropsOption === 'function'
-                      ? routePropsOption(route)
-                      : routePropsOption
-                  : null,
-                attrs
-              )
-            },
-            null,
-            // SINGLE_ROOT: the only root of this RouterView. With SSR, it
-            // hydrates the nodes the server rendered for the view.
-            // DYNAMIC_PROPS: each route has its own set of props.
-            1 | 8
-          )
-          setRef(view, viewRef)
-          // VDOM component through vaporInteropPlugin
-          if (!isVaporComponent(view)) settleView()
-          // not cached by KeepAlive
-          else if (!tracked.has(view)) {
-            tracked.add(view)
-            const instance = view
-            const onViewMounted = () => {
-              if ((__DEV__ || __FEATURE_PROD_DEVTOOLS__) && isBrowser) {
-                const record = matchedRouteRef.value
-                // @ts-expect-error: internal
-                instance.__vrv_devtools = {
-                  depth: depth!.value,
-                  name: record!.name,
-                  path: record!.path,
-                  meta: record!.meta,
-                } satisfies RouterViewDevtoolsContext
-              }
-              settleView()
-            }
-            // a hydrated view is already mounted: its hook would not run.
-            // Later, as this getter must not track what the hook reads.
-            if (instance.isMounted) nextTick(onViewMounted)
-            else onMounted(onViewMounted, instance)
-            // a new function: the hook is wrapped once per function
-            onActivated(() => settleView(), instance)
-          }
-        }
-        return view
+        return boundComponent.value
       },
       get route() {
         return routeToDisplay.value
@@ -181,7 +198,14 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
     // a slot outlet, as the server renders the slot
     return slots.default
       ? createSlot('default', slotProps)
-      : createDynamicComponent(() => slotProps.Component)
+      : createDynamicComponent(
+          () => boundComponent.value,
+          null,
+          null,
+          // SINGLE_ROOT: the only root of this RouterView. With SSR, it
+          // hydrates the nodes the server rendered for the view.
+          1
+        )
   },
 })
 
@@ -200,7 +224,7 @@ export const RouterView = RouterViewImpl as unknown as {
          * Route component, rendered with `<component :is="Component" />`.
          * `undefined` if no component matches.
          */
-        Component: Block | undefined
+        Component: VaporDynamicBlock | undefined
         route: RouteLocationNormalizedLoaded
       }) => Block
     }

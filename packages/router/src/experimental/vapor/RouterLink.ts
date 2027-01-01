@@ -2,10 +2,11 @@ import {
   createSlot,
   defineVaporComponent,
   inject,
-  reactive,
   renderEffect,
-  setDynamicProps,
+  setAttr,
+  setClass,
   setInsertionState,
+  setListener,
   template,
   type Block,
   type PropType,
@@ -31,8 +32,6 @@ const t0 = /*#__PURE__*/ template('<a>', 1)
 
 export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
   name: 'RouterLink',
-  // attrs are merged with the props of the `a`
-  inheritAttrs: false,
   props: {
     to: {
       type: [String, Object] as PropType<RouteLocationRaw>,
@@ -54,37 +53,60 @@ export const RouterLinkImpl = /*#__PURE__*/ defineVaporComponent({
       diagnostics.VUE_ROUTER_R0051()
     }
     // props are reactive: toValue() reads them lazily
-    const link = reactive(useLink(props as UseLinkOptions))
+    const { route, href, isActive, isExactActive, navigate } = useLink(
+      props as UseLinkOptions
+    )
     // classic or experimental router
     const { options } = inject(routerKey) as unknown as {
       options: Partial<RouterOptions & EXPERIMENTAL_RouterOptions>
     }
     const currentRoute = inject(routerViewLocationKey)!
     // classic router: its class options are the fallback
-    const routerLinkClass =
-      options.linkClass ||
-      createLinkClass(options.linkActiveClass, options.linkExactActiveClass)
+    const defaultLinkClass = createLinkClass(
+      options.linkActiveClass,
+      options.linkExactActiveClass
+    )
 
     const a = t0() as HTMLAnchorElement
-    renderEffect(() =>
-      setDynamicProps(a, [
-        {
-          'aria-current': link.isExactActive ? props.ariaCurrentValue : null,
-          href: link.href,
-          // a user `onClick` is merged: both are called
-          onClick: link.navigate,
-          class: (props.linkClass || routerLinkClass)(
-            (+link.isActive + +link.isExactActive) as LinkActiveState,
-            // TODO: remove casts with WithExperimentalMatched
-            link.route as never,
-            currentRoute.value as never
-          ),
-        },
-        attrs,
-      ])
-    )
+    // a user `@click` falls through onto the same invoker layer, running after navigate
+    setListener(a, 'onClick', navigate)
+    renderEffect(() => {
+      const state = (+isActive.value + +isExactActive.value) as LinkActiveState
+      const linkClass = props.linkClass || options.linkClass
+      setAttr(
+        a,
+        'aria-current',
+        isExactActive.value ? props.ariaCurrentValue : null
+      )
+      setAttr(a, 'href', href.value)
+      setClass(
+        a,
+        linkClass
+          ? linkClass(
+              state,
+              // TODO: remove casts with WithExperimentalMatched
+              route.value as never,
+              currentRoute.value as never
+            )
+          : defaultLinkClass(state, null!, null!)
+      )
+    })
     setInsertionState(a)
-    createSlot('default', link)
+    createSlot('default', {
+      get route() {
+        return route.value
+      },
+      get href() {
+        return href.value
+      },
+      get isActive() {
+        return isActive.value
+      },
+      get isExactActive() {
+        return isExactActive.value
+      },
+      navigate,
+    })
     return a
   },
 })
