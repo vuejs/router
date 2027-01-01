@@ -252,30 +252,17 @@ export function resolveRelativePath(to: string, from: string): string {
     toSegments.push('')
   }
 
-  let position = fromSegments.length - 1
-  let toPosition: number
-  let segment: string
-
-  for (toPosition = 0; toPosition < toSegments.length; toPosition++) {
-    segment = toSegments[toPosition]
-
-    // we stay on the same position
-    if (segment === '.') continue
-    // go up in the from array
+  // Resolve against the directory containing the current location.
+  fromSegments.pop()
+  for (const segment of toSegments) {
     if (segment === '..') {
-      // we can't go below zero, but we still need to increment toPosition
-      if (position > 1) position--
-      // continue
+      if (fromSegments.length > 1) fromSegments.pop()
+    } else if (segment !== '.') {
+      fromSegments.push(segment)
     }
-    // we reached a non-relative path, we stop here
-    else break
   }
 
-  return (
-    fromSegments.slice(0, position).join('/') +
-    '/' +
-    toSegments.slice(toPosition).join('/')
-  )
+  return fromSegments.join('/')
 }
 
 /**

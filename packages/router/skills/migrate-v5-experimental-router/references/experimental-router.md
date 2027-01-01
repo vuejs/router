@@ -48,6 +48,7 @@ Every value in `route.query` is an array: `?q=vue` gives `['vue']`, and a missin
 | `{ query }` or `{ hash }` without `name` or `path` | replaces the query       | **merges** with the current query, keeps the hash |
 | `{ name }`                                         | keeps the current params | does **not** keep params, query, or hash          |
 
+- Relative paths resolve `.` and `..` even after a directory name. From `/docs/start`, both `'./guide/../api'` and `{ path: './guide/../api' }` resolve to `/docs/api`.
 - To replace the whole query, add the current path: `router.push({ path: route.path, query: {} })` clears it. `router.push({ query: {} })` keeps it.
 - Pass every required param in named locations: `{ name: '/users/[id]', params: { id: route.params.id } }`. The type check reports named locations without their required params.
 
