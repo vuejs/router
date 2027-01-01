@@ -93,7 +93,7 @@ Why doesn't this work?
 Since loaders happen within the context of a navigation, you can control the navigation by calling `reroute()`. This is similar to returning a value in a navigation guard. It throws internally, so execution stops immediately.
 
 ```ts{1,8,9}
-import { reroute } from 'vue-router/experimental'
+import { defineBasicLoader, reroute } from 'vue-router/experimental'
 
 const useDashboardStats = defineBasicLoader('/admin', async (to) => {
   try {
