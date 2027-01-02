@@ -632,7 +632,14 @@ export class TreeNode {
       re += '\\/?'
     }
 
-    return '/^' + re + (this.options.caseSensitive ? '$/' : '$/i')
+    try {
+      // `source` escapes the slashes of custom regexps
+      re = new RegExp(`^${re}$`).source
+    } catch (cause) {
+      throw diagnostics.VUE_ROUTER_B0043({ path: this.fullPath, cause })
+    }
+
+    return `/${re}/` + (this.options.caseSensitive ? '' : 'i')
   }
 
   /**

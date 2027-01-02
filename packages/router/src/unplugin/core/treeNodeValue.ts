@@ -222,10 +222,8 @@ class _TreeNodeValueBase {
         ? this.pathSegment
           ? splitSubSegments(this.subSegments)
           : []
-        : overridePath
-            .split('/')
-            .filter(Boolean)
-            .map(segment => parseRawPathSegment(segment)[2])
+        : // split after parsing: a custom regexp can contain a slash
+          splitSubSegments(parseRawPathSegment(overridePath)[2])
     ).map(subSegments =>
       subSegments.map(subSegment => {
         if (typeof subSegment === 'string') return subSegment
