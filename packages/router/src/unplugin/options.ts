@@ -213,8 +213,11 @@ export interface Options {
   importMode?: 'sync' | 'async' | ((filepath: string) => 'sync' | 'async')
 
   /**
-   * Root of the project. All paths are resolved relatively to this one.
-   * @default `process.cwd()`
+   * Root of the project. All paths are resolved relatively to this one. Defaults to the
+   * [`root` of Vite](https://vite.dev/config/shared-options.html#root) when using Vite, and to `process.cwd()` with
+   * other bundlers.
+   *
+   * @default `config.root` in Vite, `process.cwd()` otherwise
    */
   root?: string
 
@@ -225,9 +228,10 @@ export interface Options {
   routeBlockLang?: 'yaml' | 'yml' | 'json5' | 'json'
 
   /**
-   * Should we generate d.ts files or ont. Defaults to `true` if `typescript` is installed. Can be set to a string of
-   * the filepath to write the d.ts files to. By default it will generate a file named `typed-router.d.ts`.
-   * @default `true`
+   * Should we generate d.ts files or not. Defaults to `true` if `typescript` can be resolved from the `root`. Can
+   * be set to a string of the filepath to write the d.ts files to. By default it will generate a file named
+   * `typed-router.d.ts`.
+   * @default `true` if `typescript` is installed
    */
   dts?: boolean | string
 
@@ -568,6 +572,7 @@ export function resolveOptions(options: Options) {
   return {
     ...DEFAULT_OPTIONS,
     ...options,
+    dts: options.dts ?? isPackageInstalled('typescript', root),
     experimental,
     routesFolder,
     filePatterns,

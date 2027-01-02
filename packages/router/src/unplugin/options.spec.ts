@@ -1,8 +1,40 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import Module from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'pathe'
-import { isPackageInstalled } from './options'
+import { isPackageInstalled, resolveOptions } from './options'
+
+describe('resolveOptions', () => {
+  // applies the changes of `NODE_PATH`
+  const initNodePath = () =>
+    (Module as unknown as { _initPaths(): void })._initPaths()
+
+  // pnpm sets it, so typescript would resolve from any folder
+  beforeEach(() => {
+    vi.stubEnv('NODE_PATH', '')
+    initNodePath()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    initNodePath()
+  })
+
+  it('enables `dts` by default only if typescript is installed in the root', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'vue-router-dts-default-'))
+    try {
+      expect(resolveOptions({ root }).dts).toBe(false)
+
+      const packageDir = join(root, 'node_modules/typescript')
+      await mkdir(packageDir, { recursive: true })
+      await writeFile(join(packageDir, 'package.json'), '{}')
+      expect(resolveOptions({ root }).dts).toBe(true)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
 
 describe('isPackageInstalled', () => {
   it('returns true for installed packages and false for missing ones', () => {
