@@ -4,8 +4,17 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory } from '../history/memory'
 import { RouterView } from '../RouterView'
-import { RouterLink, type LinkClass } from './RouterLink'
+import {
+  createFixedResolver,
+  defineParamParser,
+  experimental_createRouter,
+  MatcherPatternPathDynamic,
+  normalizeRouteRecord,
+  RouterLink,
+  type LinkClass,
+} from './index'
 import { mockWarn } from '../tests/vitest-mock-warn'
 import {
   createLinkTestRouter,
@@ -142,6 +151,98 @@ describe('experimental RouterLink', () => {
         initial,
         setup: () => ({ to }),
       })
+      expect(classes()).toEqual([])
+    })
+  })
+
+  describe('custom param parsers', () => {
+    const date = defineParamParser<Date | null>({
+      get: value => (value === 'none' ? null : new Date(value)),
+      set: value => (value ? value.toISOString().slice(0, 10) : 'none'),
+    })
+    const item = defineParamParser<{ id: string }>({
+      get: id => Object.assign(Object.create(null), { id }),
+      set: value => value.id,
+    })
+    const resolver = createFixedResolver([
+      normalizeRouteRecord({
+        name: 'date',
+        path: new MatcherPatternPathDynamic(
+          /^\/date\/([^/]+)$/,
+          { day: [date] },
+          ['date', 1]
+        ),
+        components: { default: Page },
+      }),
+      normalizeRouteRecord({
+        name: 'dates',
+        path: new MatcherPatternPathDynamic(
+          /^\/dates\/(.+)$/,
+          { days: [date, true] },
+          ['dates', 1]
+        ),
+        components: { default: Page },
+      }),
+      normalizeRouteRecord({
+        name: 'objects',
+        path: new MatcherPatternPathDynamic(
+          /^\/objects\/(.+)$/,
+          { items: [item, true] },
+          ['objects', 1]
+        ),
+        components: { default: Page },
+      }),
+    ])
+    const createRouter = () =>
+      experimental_createRouter({ history: createMemoryHistory(), resolver })
+    const exactActive = ['router-link-active', 'router-link-exact-active']
+
+    it.each([
+      '/date/2025-01-01',
+      { name: 'date', params: { day: new Date('2025-01-01') } },
+    ])('compares Date params by value for %o', async to => {
+      const { wrapper, classes, go } = await factory(
+        `<RouterLink :to="to">date</RouterLink>`,
+        {
+          router: createRouter(),
+          initial: '/date/2025-01-01',
+          setup: () => ({ to }),
+        }
+      )
+      expect(classes()).toEqual(exactActive)
+      expect(wrapper.find('a').attributes('aria-current')).toBe('page')
+
+      await go('/date/2025-01-02')
+      expect(classes()).toEqual([])
+      expect(wrapper.find('a').attributes('aria-current')).toBeUndefined()
+    })
+
+    it('compares repeatable Date params by value', async () => {
+      const { wrapper, classes, go } = await factory(
+        `<RouterLink to="/dates/2025-01-01/2025-01-02">dates</RouterLink>`,
+        { router: createRouter(), initial: '/dates/2025-01-01/2025-01-02' }
+      )
+      expect(classes()).toEqual(exactActive)
+      expect(wrapper.find('a').attributes('aria-current')).toBe('page')
+
+      await go('/dates/2025-01-01/2025-01-03')
+      expect(classes()).toEqual([])
+    })
+
+    it('is exact active for a repeatable param containing null', async () => {
+      const { router, classes } = await factory(
+        `<RouterLink to="/dates/none">none</RouterLink>`,
+        { router: createRouter(), initial: '/dates/none' }
+      )
+      expect(router.currentRoute.value.params.days).toEqual([null])
+      expect(classes()).toEqual(exactActive)
+    })
+
+    it('compares repeatable params without a prototype by reference', async () => {
+      const { classes } = await factory(
+        `<RouterLink to="/objects/1/2">objects</RouterLink>`,
+        { router: createRouter(), initial: '/objects/1/2' }
+      )
       expect(classes()).toEqual([])
     })
   })

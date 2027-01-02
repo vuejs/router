@@ -4,6 +4,7 @@ import {
   normalizeRouteRecord,
   type EXPERIMENTAL_RouteRecordNormalized_Matchable,
 } from './router'
+import { isNavigationFailure, NavigationFailureType } from '../errors'
 import { createFixedResolver } from './route-resolver/resolver-fixed'
 import {
   MatcherPatternPathDynamic,
@@ -26,6 +27,16 @@ const testNum = defineParamParser<number>({
     return n
   },
   set: value => String(value),
+})
+
+const testDate = defineParamParser<Date | null>({
+  get: value => (value === 'none' ? null : new Date(value)),
+  set: value => (value ? value.toISOString() : 'none'),
+})
+
+const testObject = defineParamParser<{ id: string }>({
+  get: id => Object.assign(Object.create(null), { id }),
+  set: value => value.id,
 })
 
 const testCsv = defineParamParserRaw<string[]>({
@@ -102,6 +113,24 @@ const r_numOptionalRepeatable = record(
     /^\/optional-repeatable(?:\/(.+?))?$/i,
     { id: [testNum, true, true] },
     ['optional-repeatable', 1]
+  )
+)
+
+const r_dates = record(
+  'dates',
+  new MatcherPatternPathDynamic(
+    /^\/dates\/(.+?)$/i,
+    { days: [testDate, true] },
+    ['dates', 1]
+  )
+)
+
+const r_objects = record(
+  'objects',
+  new MatcherPatternPathDynamic(
+    /^\/objects\/(.+?)$/i,
+    { items: [testObject, true] },
+    ['objects', 1]
   )
 )
 
@@ -206,6 +235,8 @@ const router = experimental_createRouter({
     r_numOptional,
     r_numRepeatable,
     r_numOptionalRepeatable,
+    r_dates,
+    r_objects,
     r_query,
     r_csvRequired,
     r_csvOptional,
@@ -275,6 +306,21 @@ describe('regular param parsers', () => {
         params: { id: [1, 2] },
       }).path
     ).toBe('/optional-repeatable/1/2')
+  })
+
+  it('detects duplicated navigation with repeatable Date params', async () => {
+    const path = '/dates/2025-01-01/2025-01-02'
+    await router.push(path)
+    const failure = await router.push(path)
+    expect(isNavigationFailure(failure, NavigationFailureType.duplicated)).toBe(
+      true
+    )
+  })
+
+  it('compares repeatable params without a prototype by reference', async () => {
+    const path = '/objects/1/2'
+    await router.push(path)
+    await expect(router.push(path)).resolves.toBeUndefined()
   })
 
   it('query parsers: defaults', () => {
