@@ -72,6 +72,25 @@ declare module 'vue-router' {
 
 Route locations then have the experimental types everywhere, e.g. in `useRoute()`, `onBeforeRouteLeave()`, and data loaders. In `route.matched`, each record has a path matcher in `path`, not a string. A group record has no `path`.
 
+### Typed `<RouterLink>` and `<RouterView>`
+
+In templates, the global `<RouterLink>` and `<RouterView>` have the types of the classic components by default: `:link-class` is a type error, and props that no longer exist, like `active-class`, are accepted. Add the components that you registered to `TypesConfig` too:
+
+```ts{2,7,8}
+// src/main.ts
+import type { RouterLink, RouterView } from 'vue-router/experimental'
+
+declare module 'vue-router' {
+  export interface TypesConfig {
+    Router: typeof router
+    RouterLink: typeof RouterLink
+    RouterView: typeof RouterView
+  }
+}
+```
+
+If you already import the components to register them, use that import. In a [Vapor app](./vapor), import them from `vue-router/experimental/vapor`: their types are different.
+
 ## Query values are arrays
 
 In the experimental router, every key in `route.query` has an array value. A key without a value gives `['']`, like a key with an empty value: `?debug` and `?debug=` are the same. A missing key is `undefined`:
