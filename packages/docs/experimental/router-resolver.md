@@ -228,6 +228,30 @@ A repeatable param like `[path]+` is not a catch-all: with `'never'`, `/users/` 
 
 The router does not redirect a path that does not match. If you need a redirect, add it yourself, for example on your server.
 
+### Static hosts
+
+A static host that serves `/about` from `about/index.html` often redirects `/about` to `/about/`. With `'never'`, the first URL that the router reads then matches no route, or matches the catch-all route if there is one. Links inside the app still work, so you only see the problem when you open or reload the page.
+
+If the host adds the slash, set `trailingSlash: 'always'`. Named locations then build the URL that the host serves. Add the slash to string locations too: `/about/`, not `/about`.
+
+To keep URLs without a trailing slash, use `'never'` and correct the first URL before `app.use(router)`:
+
+```ts{7-9}
+// src/router/index.ts
+import { createWebHistory } from 'vue-router'
+import { experimental_createRouter as createRouter } from 'vue-router/experimental'
+import { resolver } from 'vue-router/auto-resolver'
+
+const history = createWebHistory()
+// `/about/?a=1#b` -> `/about?a=1#b`
+const url = history.location.replace(/^([^?#]+?)\/+(?=[?#]|$)/, '$1')
+if (url !== history.location) history.replace(url)
+
+export const router = createRouter({ history, resolver })
+```
+
+Do this only on the client: a server redirect that removes the slash can cause a loop with a host that adds it. The host still redirects each time it serves `/about`.
+
 ## Passing params as props
 
 Use `props` in `definePage()` to pass props to the page component. It applies only to the view of the page component. For example, `props` in `index@sidebar.vue` applies to the `sidebar` view:
