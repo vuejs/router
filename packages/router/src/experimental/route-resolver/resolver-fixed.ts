@@ -29,7 +29,7 @@ import { NO_MATCH_LOCATION } from './resolver-abstract'
 import type { MatcherPatternQuery } from './matchers/matcher-pattern-query'
 import { diagnostics } from '../../diagnostics'
 import { assign } from '../../utils'
-import { MatchMiss, miss } from './matchers/errors'
+import { MatchMiss } from './matchers/errors'
 
 /**
  * Base interface for a resolver record that can be extended.
@@ -274,15 +274,12 @@ export function createResolve<
 
       const name = to.name ?? currentLocation!.name
       // relative locations keep the current (possibly alias) record
-      const record = to.name
-        ? recordMap.get(name)!
-        : currentLocation!.matched.at(-1)!
+      const record =
+        to.name == null ? currentLocation!.matched.at(-1) : recordMap.get(name)
+
+      if (!record) throw new Error(`Record "${String(name)}" not found`)
 
       if (__DEV__) {
-        if (!record || !name) {
-          throw new Error(`Record "${String(name)}" not found`)
-        }
-
         // the current route was replaced without a new navigation
         const registered = recordMap.get(name)
         if (
@@ -360,7 +357,7 @@ export function createResolve<
         // Deliberate: a real error thrown by a matcher or parser is not
         // rethrown. Dev logs it (R0126). Prod stays small, and parsers are
         // the user's responsibility.
-        miss()
+        throw new Error(`Invalid params for "${String(name)}"`)
       }
       ;[matched, params] = validated
 

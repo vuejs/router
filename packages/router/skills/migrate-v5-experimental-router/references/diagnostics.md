@@ -28,6 +28,8 @@ This list has the codes that the migration usually causes.
 
 `Record "x" not found` (thrown, no code): the route name does not exist. Use the generated name.
 
+`Invalid params for "x"` (thrown, no code): the route rejects the params, query, or hash, for example because a required param is missing. In dev, `R0125` also shows.
+
 ## Build (file-based routing)
 
 | Code               | Cause                                                         |
