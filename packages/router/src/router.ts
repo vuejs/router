@@ -982,19 +982,20 @@ export function createRouter(options: RouterOptions): Router {
               // avoid an uncaught rejection, let push call triggerError
             )
               .then(failure => {
-                // manual change in hash history #916 ending up in the URL not
-                // changing, but it was changed by the manual url change, so we
-                // need to manually change it ourselves
+                // the redirect did not navigate but the URL already changed, so
+                // we need to restore it, unless a newer navigation started.
+                // Without a delta, it's a manual change in hash history #916
                 if (
                   isNavigationFailure(
                     failure,
                     ErrorTypes.NAVIGATION_ABORTED |
                       ErrorTypes.NAVIGATION_DUPLICATED
                   ) &&
-                  !info.delta &&
-                  info.type === NavigationType.pop
+                  (info.delta
+                    ? pendingLocation === failure.to
+                    : info.type === NavigationType.pop)
                 ) {
-                  routerHistory.go(-1, false)
+                  routerHistory.go(-info.delta || -1, false)
                 }
               })
               .catch(noop)

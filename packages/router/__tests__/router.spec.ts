@@ -804,6 +804,51 @@ describe('Router', () => {
       expect(router.currentRoute.value.fullPath).toBe('/foo')
       expect(history.location).toBe('/foo')
     })
+
+    it('restores the history entry if the redirect of a history navigation is aborted', async () => {
+      const { history, router } = await newRouter()
+      await router.push('/foo')
+      await router.push('/p/a')
+      await router.push('/p/b')
+      router.beforeEach(to => {
+        if (to.path === '/foo') return '/search'
+        return to.path !== '/search'
+      })
+
+      router.go(-2)
+      await expect(nextNavigation(router)).resolves.toMatchObject({
+        type: NavigationFailureType.aborted,
+      })
+      // the entry is restored after afterEach
+      await tick()
+      expect(router.currentRoute.value.fullPath).toBe('/p/b')
+      expect(history.location).toBe('/p/b')
+    })
+
+    it('keeps the history entry of a newer navigation if an older redirect is aborted', async () => {
+      const { history, router } = await newRouter()
+      await router.push('/foo')
+      await router.push('/p/a')
+      await router.push('/p/b')
+      const pending = Promise.withResolvers<void>()
+      router.beforeEach(async to => {
+        if (to.path === '/p/a') return '/search'
+        if (to.path !== '/search') return
+        await pending.promise
+        return false
+      })
+
+      router.back()
+      // wait for the redirect
+      await tick()
+      router.back()
+      await expect(nextNavigation(router)).resolves.toBe(undefined)
+      pending.resolve()
+      await nextNavigation(router)
+      await tick()
+      expect(router.currentRoute.value.fullPath).toBe('/foo')
+      expect(history.location).toBe('/foo')
+    })
   })
 
   describe('scrollBehavior', () => {
