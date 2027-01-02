@@ -22,7 +22,6 @@ export default defineConfig({
   // to handle replacements added in vue-router source code
   define: {
     __DEV__: 'true',
-    __BROWSER__: 'true',
     __FEATURE_PROD_DEVTOOLS__: 'false',
     __FEATURE_OPTIONS_API__: 'true',
     __STRIP_DEVTOOLS__: 'false',
