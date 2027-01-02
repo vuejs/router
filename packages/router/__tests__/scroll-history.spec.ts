@@ -231,6 +231,17 @@ describe.each([
       }
     )
 
+    it.each([undefined, ''])(
+      'skips JSON.parse when sessionStorage entry is %s',
+      async stored => {
+        if (stored !== undefined) sessionStorage['vue-router:scroll'] = stored
+        const parse = vi.spyOn(JSON, 'parse')
+        const { scrollBehavior } = await setup()
+        expect(parse).not.toHaveBeenCalled()
+        expect(scrollBehavior.mock.lastCall?.[2]).toBe(null)
+      }
+    )
+
     it('does not reuse a restored position after leaving with a native hash change', async () => {
       const { router, scrollBehavior, push, go } = await setup()
       await push('/b')

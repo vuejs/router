@@ -167,8 +167,9 @@ const SCROLL_KEY = 'vue-router:scroll'
 
 function readScrollPositions(): Record<string, _ScrollPositionNormalized> {
   try {
+    const saved = sessionStorage[SCROLL_KEY]
     // the stored value can be anything, e.g. a number
-    return assign({}, JSON.parse(sessionStorage[SCROLL_KEY]))
+    return saved ? assign({}, JSON.parse(saved)) : {}
   } catch {
     return {}
   }
