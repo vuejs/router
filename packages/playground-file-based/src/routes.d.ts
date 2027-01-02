@@ -82,42 +82,42 @@ declare module 'vue-router/auto-routes' {
     '/(packages)/package/[[org=npm-org]]/[pkgName]/[pkgVersion=semver]': RouteRecordInfo<
       '/(packages)/package/[[org=npm-org]]/[pkgName]/[pkgVersion=semver]',
       '/package/:org?/:pkgName/:pkgVersion',
-      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_semver, unknown[] | null> },
+      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string | number, 'pkgVersion': Exclude<Param_semver, unknown[] | null> },
       { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_semver, unknown[] | null> },
       | never
     >,
     '/(packages)/package-old/[[org]]/[pkgName]/[pkgVersion]': RouteRecordInfo<
       '/(packages)/package-old/[[org]]/[pkgName]/[pkgVersion]',
       '/package-old/:org?/:pkgName/:pkgVersion',
-      { 'org'?: string | null, 'pkgName': string, 'pkgVersion': string },
+      { 'org'?: string | number | null, 'pkgName': string | number, 'pkgVersion': string | number },
       { 'org': string | null, 'pkgName': string, 'pkgVersion': string },
       | never
     >,
     '/(packages)/package-range/[[org=npm-org]]/[pkgName]/[pkgVersion=version-range]': RouteRecordInfo<
       '/(packages)/package-range/[[org=npm-org]]/[pkgName]/[pkgVersion=version-range]',
       '/package-range/:org?/:pkgName/:pkgVersion',
-      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_versionRange, unknown[] | null> },
+      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string | number, 'pkgVersion': Exclude<Param_versionRange, unknown[] | null> },
       { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': Exclude<Param_versionRange, unknown[] | null> },
       | never
     >,
     '/(packages)/package-zod/[[org=npm-org]]/[pkgName]/[pkgVersion]': RouteRecordInfo<
       '/(packages)/package-zod/[[org=npm-org]]/[pkgName]/[pkgVersion]',
       '/package-zod/:org?/:pkgName/:pkgVersion',
-      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': string },
+      { 'org'?: Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string | number, 'pkgVersion': string | number },
       { 'org': Exclude<Param_npmOrg, unknown[] | null> | null, 'pkgName': string, 'pkgVersion': string },
       | never
     >,
     'not-found': RouteRecordInfo<
       'not-found',
       '/:path(.*)',
-      { 'active'?: boolean | undefined, 'multi'?: string[] | undefined, 'optionalWhen'?: Exclude<Param_date, unknown[]> | undefined, 'other'?: boolean | undefined, 'page'?: number | undefined, 'path': string, 'req'?: number | undefined, 'when'?: Exclude<Param_date, unknown[] | null> | undefined },
+      { 'active'?: boolean | undefined, 'multi'?: string[] | undefined, 'optionalWhen'?: Exclude<Param_date, unknown[]> | undefined, 'other'?: boolean | undefined, 'page'?: number | undefined, 'path': string | number, 'req'?: number | undefined, 'when'?: Exclude<Param_date, unknown[] | null> | undefined },
       { 'active': boolean, 'multi': string[], 'optionalWhen': Exclude<Param_date, unknown[]> | undefined, 'other': boolean | undefined, 'page': number, 'path': string, 'req': number, 'when': Exclude<Param_date, unknown[] | null> },
       | never
     >,
     '/a.[b].c.[d]': RouteRecordInfo<
       '/a.[b].c.[d]',
       '/a/:b/c/:d',
-      { 'b': number, 'd': string },
+      { 'b': number, 'd': string | number },
       { 'b': number, 'd': string },
       | never
     >,
@@ -138,14 +138,14 @@ declare module 'vue-router/auto-routes' {
     '/blog/[slug]+': RouteRecordInfo<
       '/blog/[slug]+',
       '/blog/:slug+',
-      { 'slug': string[] },
+      { 'slug': (string | number)[] },
       { 'slug': string[] },
       | never
     >,
     '/blog/[[slugOptional]]+': RouteRecordInfo<
       '/blog/[[slugOptional]]+',
       '/blog/:slugOptional*',
-      { 'slugOptional'?: string[] },
+      { 'slugOptional'?: (string | number)[] },
       { 'slugOptional': string[] },
       | never
     >,
@@ -159,7 +159,7 @@ declare module 'vue-router/auto-routes' {
     '/blog/info/[[section]]': RouteRecordInfo<
       '/blog/info/[[section]]',
       '/blog/info/:section?',
-      { 'section'?: string | null },
+      { 'section'?: string | number | null },
       { 'section': string | null },
       | never
     >,
@@ -208,7 +208,7 @@ declare module 'vue-router/auto-routes' {
     '/multi.[a].[b]': RouteRecordInfo<
       '/multi.[a].[b]',
       '/multi/:a/:b',
-      { 'a': string, 'b': string },
+      { 'a': string | number, 'b': string | number },
       { 'a': string, 'b': string },
       | never
     >,
@@ -376,21 +376,21 @@ declare module 'vue-router/auto-routes' {
     '/tests/[[optional]]/end': RouteRecordInfo<
       '/tests/[[optional]]/end',
       '/tests/:optional?/end',
-      { 'optional'?: string | null },
+      { 'optional'?: string | number | null },
       { 'optional': string | null },
       | never
     >,
     '/tests/users/[username]/(user-home)/(user-home)': RouteRecordInfo<
       '/tests/users/[username]/(user-home)/(user-home)',
       '/tests/users/:username',
-      { 'username': string },
+      { 'username': string | number },
       { 'username': string },
       | never
     >,
     '/tests/users/[username]/(user)/profile': RouteRecordInfo<
       '/tests/users/[username]/(user)/profile',
       '/tests/users/:username/profile',
-      { 'username': string },
+      { 'username': string | number },
       { 'username': string },
       | never
     >,
@@ -426,7 +426,7 @@ declare module 'vue-router/auto-routes' {
     '/users/sub-[first]-[second]': RouteRecordInfo<
       '/users/sub-[first]-[second]',
       '/users/sub-:first-:second',
-      { 'first': string, 'second': string },
+      { 'first': string | number, 'second': string | number },
       { 'first': string, 'second': string },
       | never
     >,

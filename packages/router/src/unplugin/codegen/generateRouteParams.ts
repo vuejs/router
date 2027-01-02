@@ -185,7 +185,18 @@ export function EXPERIMENTAL_generateRouteParams(
                   ? `Exclude<${type}, unknown[]>`
                   : `Exclude<${type}, unknown[] | null>`
           } else {
-            extractedType = `${type ?? 'string'}${isRepeatable ? '[]' : ''}`
+            extractedType = type ?? 'string'
+            // the router converts numbers to strings in path params
+            if (
+              isLoose &&
+              isTreePathParam(param) &&
+              extractedType === 'string'
+            ) {
+              extractedType = isRepeatable
+                ? '(string | number)'
+                : 'string | number'
+            }
+            if (isRepeatable) extractedType += '[]'
           }
 
           if (isTreePathParam(param)) {
